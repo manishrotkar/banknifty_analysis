@@ -1,0 +1,1072 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isoquant | Advanced Option Strategy Suite</title>
+    <link rel="stylesheet" href="{% static 'chain/advanced_strategy.css' %}?v={{ asset_version }}">
+</head>
+<body>
+<div class="container">
+    <form id="adv-csrf" hidden>{% csrf_token %}</form>
+
+    <nav class="top-nav">
+        <a href="/overview/">Overview</a>
+        <a href="/">Futures</a>
+        <a href="/options/">Option Chain</a>
+        <a href="/indicators/">Indicators</a>
+        <a href="/advanced-strategy/" class="active">Strategy Builder</a>
+        <a href="/backtesting/">Backtesting</a>
+        <a href="/rl-prediction/paper-trading/">Paper Trading</a>
+        <a href="/data-centre/">Data Centre</a>
+        <a href="/rl-agent/">RL Agent</a>
+        <a href="/rl-prediction/">RL Prediction</a>
+    </nav>
+
+    <div class="header-bar">
+        <div>
+            <h1>Advanced Option Strategy &amp; Analytics Suite</h1>
+            <div class="sub">
+                19-Tool Research &amp; Paper-Trading Workspace powered by your local FYERS Option Chain (`isoquant_options`) &amp; Futures (`isoquant_prediction`) databases
+            </div>
+        </div>
+        <div class="paper-pill">
+            PAPER TRADING &amp; SIMULATION ONLY &mdash; NO LIVE BROKER ORDERS
+        </div>
+    </div>
+
+    <!-- Global Instrument & Expiry Control Bar -->
+    <div class="global-bar">
+        <div class="field">
+            <label for="global-symbol">Underlying</label>
+            <select id="global-symbol">
+                {% for sym in supported_symbols %}
+                <option value="{{ sym }}" {% if sym == "BANKNIFTY" %}selected{% endif %}>{{ sym }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="global-expiry">Expiry</label>
+            <select id="global-expiry"></select>
+        </div>
+        <button id="btn-global-reload" type="button">Reload Data</button>
+        <button id="btn-pin-symbol" type="button" class="sec">+ Watchlist</button>
+
+        <div class="meta-strip" id="global-meta">
+            <div class="meta-item"><span>Spot</span><strong id="m-spot">—</strong></div>
+            <div class="meta-item"><span>ATM / Lot</span><strong id="m-atm">—</strong></div>
+            <div class="meta-item"><span>ATM IV / DTE</span><strong id="m-iv">—</strong></div>
+            <div class="meta-item"><span>1-SD Range</span><strong id="m-sd">—</strong></div>
+            <div class="meta-item"><span>Max Pain / PCR</span><strong id="m-pcr">—</strong></div>
+            <div class="meta-item"><span>Snapshot (IST)</span><strong id="m-ts">—</strong></div>
+        </div>
+    </div>
+
+    <!-- Clean Two-Row Tab Navigation Covering All 19 Tools -->
+    <div class="tab-groups">
+        <div class="tab-row">
+            <span class="tab-row-label">Trading Tools</span>
+            <button class="tab-btn active" data-tab="tab-builder">Strategy Builder &amp; Analyzer</button>
+            <button class="tab-btn" data-tab="tab-paper">Live Paper Portfolio (Eq/Fut/Opt)</button>
+            <button class="tab-btn" data-tab="tab-groups">Named Position Groups</button>
+            <button class="tab-btn" data-tab="tab-basket">Paper Basket</button>
+            <button class="tab-btn" data-tab="tab-watchlist">Watchlist</button>
+            <button class="tab-btn" data-tab="tab-wizard">Strategy Wizard</button>
+            <button class="tab-btn" data-tab="tab-expiry">Expiry Trades</button>
+            <button class="tab-btn" data-tab="tab-easy">Easy Options</button>
+        </div>
+        <div class="tab-row">
+            <span class="tab-row-label">Analysis Tools</span>
+            <button class="tab-btn" data-tab="tab-chain">Option Chain (Basic &amp; Adv)</button>
+            <button class="tab-btn" data-tab="tab-oi">Open Interest Charts</button>
+            <button class="tab-btn" data-tab="tab-multistrike">Multistrike OI &amp; Live Options Charts</button>
+            <button class="tab-btn" data-tab="tab-straddle">Multi Straddle-Strangle</button>
+            <button class="tab-btn" data-tab="tab-stocks">Stocks Data &amp; Heat Map</button>
+            <button class="tab-btn" data-tab="tab-screener">Options Screener</button>
+            <button class="tab-btn" data-tab="tab-technicals">Technical Signals</button>
+            <button class="tab-btn" data-tab="tab-fiidii">FII / DII Data</button>
+        </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- TAB 1: OPTIONS STRATEGY BUILDER + ANALYZE TRADES & POSITIONS     -->
+    <!-- ================================================================ -->
+    <section id="tab-builder" class="tab-pane active">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Options Strategy Builder &amp; What-If Trade Analyzer</h2>
+                <div class="inline-row" style="margin:0;">
+                    <input type="text" id="save-group-name" placeholder="Position Group Name (e.g. BN Dec Condor)" style="width:220px;">
+                    <button id="btn-save-group" type="button" class="teal">Save Group</button>
+                    <button id="btn-deploy-paper" type="button">Deploy to Live Paper Portfolio</button>
+                    <button id="btn-send-basket" type="button" class="sec">Send to Paper Basket</button>
+                </div>
+            </div>
+
+            <div class="preset-row" id="preset-row">
+                <button type="button" class="sec xs" data-preset="iron_condor">Iron Condor</button>
+                <button type="button" class="sec xs" data-preset="iron_fly">Iron Butterfly</button>
+                <button type="button" class="sec xs" data-preset="broken_wing_fly">Broken-Wing Fly</button>
+                <button type="button" class="sec xs" data-preset="call_butterfly">Call Butterfly (1-2-1)</button>
+                <button type="button" class="sec xs" data-preset="put_butterfly">Put Butterfly (1-2-1)</button>
+                <button type="button" class="sec xs" data-preset="jade_lizard">Jade Lizard</button>
+                <button type="button" class="sec xs" data-preset="rev_jade_lizard">Reverse Jade Lizard</button>
+                <button type="button" class="sec xs" data-preset="call_ratio">Call Ratio (1×2)</button>
+                <button type="button" class="sec xs" data-preset="put_ratio">Put Ratio (1×2)</button>
+                <button type="button" class="sec xs" data-preset="bull_call">Bull Call Spread</button>
+                <button type="button" class="sec xs" data-preset="bull_put">Bull Put Spread</button>
+                <button type="button" class="sec xs" data-preset="bear_put">Bear Put Spread</button>
+                <button type="button" class="sec xs" data-preset="bear_call">Bear Call Spread</button>
+                <button type="button" class="sec xs" data-preset="short_straddle">Short Straddle</button>
+                <button type="button" class="sec xs" data-preset="short_strangle">Short Strangle</button>
+                <button type="button" class="sec xs" data-preset="long_straddle">Long Straddle</button>
+                <button type="button" class="sec xs" data-preset="long_strangle">Long Strangle</button>
+                <button type="button" class="sec xs" data-preset="covered_fut_strangle">FUT + Short Strangle</button>
+                <button type="button" class="danger xs" id="btn-clear-legs">Clear All</button>
+            </div>
+
+            <div class="kpi-grid" id="builder-kpis"></div>
+
+            <div class="grid-2">
+                <div>
+                    <h3>Payoff Graph (Expiry Solid vs T+0 / What-If Dashed)</h3>
+                    <div class="canvas-box tall"><canvas id="payoff-canvas"></canvas></div>
+                    <div class="legend-bar">
+                        <span><i class="leg-dot" style="background:#22c55e;"></i>Expiry Profit</span>
+                        <span><i class="leg-dot" style="background:#ef4444;"></i>Expiry Loss</span>
+                        <span><i class="leg-dot" style="background:#38bdf8;"></i>Target / T+0 Black-Scholes Curve</span>
+                        <span><i class="leg-dot" style="background:#f59e0b;"></i>Current Spot / Simulated Spot</span>
+                    </div>
+
+                    <div class="slider-grid">
+                        <div class="slider-item">
+                            <label><span>Spot Shift</span><strong id="lbl-spot-shift">0.0%</strong></label>
+                            <input type="range" id="sl-spot" min="-10" max="10" step="0.5" value="0">
+                        </div>
+                        <div class="slider-item">
+                            <label><span>Days to Expiry (DTE)</span><strong id="lbl-dte">—</strong></label>
+                            <input type="range" id="sl-dte" min="0" max="35" step="0.5" value="7">
+                        </div>
+                        <div class="slider-item">
+                            <label><span>IV Shift</span><strong id="lbl-iv-shift">0.0%</strong></label>
+                            <input type="range" id="sl-iv" min="-10" max="10" step="0.5" value="0">
+                        </div>
+                    </div>
+                    <div style="margin-top:8px;">
+                        <button type="button" class="sec xs" id="btn-reset-sliders">Reset What-If Sliders</button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="panel-head" style="margin-bottom:8px;">
+                        <h3>Strategy Legs &amp; Live Greeks</h3>
+                        <button type="button" class="xs" id="btn-add-leg">+ Add Leg</button>
+                    </div>
+                    <div class="inline-row">
+                        <div class="field">
+                            <label>Side</label>
+                            <select id="new-leg-side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select>
+                        </div>
+                        <div class="field">
+                            <label>Type</label>
+                            <select id="new-leg-type"><option value="CE">CE</option><option value="PE">PE</option><option value="FUT">FUT</option></select>
+                        </div>
+                        <div class="field">
+                            <label>Strike</label>
+                            <select id="new-leg-strike"></select>
+                        </div>
+                        <div class="field">
+                            <label>Lots</label>
+                            <input type="number" id="new-leg-lots" value="1" min="1" max="100" style="width:68px;">
+                        </div>
+                    </div>
+
+                    <div class="table-wrap" style="max-height:360px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Leg</th>
+                                    <th>Lots</th>
+                                    <th>Entry ₹</th>
+                                    <th>Sim ₹</th>
+                                    <th>Sim P&amp;L</th>
+                                    <th>Δ</th>
+                                    <th>Θ/day</th>
+                                    <th>Vega</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="builder-legs-body">
+                                <tr><td colspan="9" class="muted">Pick a preset or add legs from the Option Chain.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 1B: LIVE PAPER PORTFOLIO (FYERS-STYLE GROUPED & SORTABLE)    -->
+    <!-- ================================================================ -->
+    <section id="tab-paper" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Live Paper Portfolio &mdash; Equity, Futures &amp; Options (SQLite DB)</h2>
+                <div class="inline-row" style="margin:0;">
+                    <span id="pp-source-badge" class="badge b-info">LIVE QUOTES</span>
+                    <select id="pp-autopoll">
+                        <option value="on" selected>Live Poll: 10s</option>
+                        <option value="off">Live Poll: Paused</option>
+                    </select>
+                    <button type="button" id="btn-pp-refresh">Refresh Live P&amp;L</button>
+                    <a id="lnk-pp-csv-pos" class="btn-dl" href="/advanced-strategy/api/paper-portfolio/export-positions.csv?segment=ALL">Positions CSV</a>
+                    <a class="btn-dl" href="/advanced-strategy/api/paper-portfolio/export-pnl.csv">Live P&amp;L CSV</a>
+                </div>
+            </div>
+
+            <!-- Fyers-Style Total P&L + Hit Rate Strip -->
+            <div class="fyers-top-strip">
+                <div>
+                    <div class="muted" style="text-transform:uppercase;letter-spacing:0.5px;">Total Portfolio P&amp;L</div>
+                    <div class="fyers-total-pnl" id="pp-hero-pnl">₹0.00 (0.00%)</div>
+                    <div class="fyers-sub-metrics" id="pp-hero-sub">
+                        <span>Invested: <strong>₹0</strong></span>
+                        <span>Current: <strong>₹0</strong></span>
+                        <span>Today's P&amp;L: <strong>₹0 (0.00%)</strong></span>
+                        <span>Unrealized: <strong>₹0</strong></span>
+                        <span>Realized: <strong>₹0</strong></span>
+                    </div>
+                </div>
+                <div class="hitrate-box">
+                    <div class="hitrate-head">
+                        <span>Win / Hit Rate</span>
+                        <strong id="pp-hitrate-lbl">0.0% (0W / 0L)</strong>
+                    </div>
+                    <div class="hitrate-bar"><div id="pp-hitrate-fill" class="hitrate-fill" style="width:50%;"></div></div>
+                    <div class="muted" style="margin-top:6px;" id="pp-updated-lbl">Not synced yet</div>
+                </div>
+            </div>
+
+            <!-- Category-Wise P&L Cards (Click to Filter — Every Card Shows ₹ AND %) -->
+            <div class="fyers-cat-grid" id="pp-summary-kpis"></div>
+
+            <!-- Fyers-Style Toolbar -->
+            <div class="fyers-toolbar">
+                <div class="filter-pills" id="pp-filter-pills">
+                    <button type="button" class="pill-btn active" data-seg="ALL">All</button>
+                    <button type="button" class="pill-btn" data-seg="EQUITY">Equity</button>
+                    <button type="button" class="pill-btn" data-seg="FUTURE">Futures</button>
+                    <button type="button" class="pill-btn" data-seg="OPTION">Options</button>
+                </div>
+                <div class="inline-row" style="margin:0;gap:8px;">
+                    <select id="pp-status-filter" title="Filter status">
+                        <option value="ALL" selected>All (Open + Closed)</option>
+                        <option value="OPEN">Open Only</option>
+                        <option value="CLOSED">Closed Only</option>
+                        <option value="GAINERS">Gainers Only</option>
+                        <option value="LOSERS">Losers Only</option>
+                    </select>
+                    <select id="pp-group-by" title="Group rows">
+                        <option value="CATEGORY" selected>Group: Category (Eq / Fut / Opt)</option>
+                        <option value="PRODUCT">Group: Session (Intraday / Overnight)</option>
+                        <option value="NONE">Flat Sorted List</option>
+                    </select>
+                    <input type="text" id="pp-search" placeholder="Search symbol..." style="width:140px;padding:6px 9px;">
+                    <button type="button" class="teal" id="btn-toggle-new-trade">+ New Paper Trade</button>
+                    <button type="button" class="sec" id="btn-toggle-smart-exit">Smart Exit (SL/Target)</button>
+                </div>
+            </div>
+
+            <!-- Collapsible Drawer: Open New Paper Position -->
+            <div id="pp-drawer-trade" class="panel collapsible-drawer open" style="background:#0e1622;">
+                <div class="rule-box" style="margin-bottom:10px;">
+                    <strong>NSE Auto Square-Off Rule:</strong> <strong>Equity Intraday</strong> auto squares off at <strong>15:15 IST</strong>. <strong>Equity Delivery (CARRY), Futures, &amp; Options</strong> remain open with no 15:15 auto square-off until closed manually, SL/Target hits, or expiry.
+                </div>
+                <div class="inline-row">
+                    <div class="field">
+                        <label>Segment</label>
+                        <select id="pp-seg">
+                            <option value="EQUITY">EQUITY (Cash)</option>
+                            <option value="FUTURE">FUTURE</option>
+                            <option value="OPTION" selected>OPTION</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Symbol</label>
+                        <select id="pp-sym">
+                            {% for sym in supported_symbols %}
+                            <option value="{{ sym }}" {% if sym == "BANKNIFTY" %}selected{% endif %}>{{ sym }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Side</label>
+                        <select id="pp-side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select>
+                    </div>
+                    <div class="field">
+                        <label>Product</label>
+                        <select id="pp-prod">
+                            <option value="INTRADAY">Intraday (Eq 15:15)</option>
+                            <option value="CARRY" selected>Overnight / Delivery</option>
+                        </select>
+                    </div>
+                    <div class="field" id="pp-opt-strike-wrap">
+                        <label>Strike</label>
+                        <select id="pp-strike"></select>
+                    </div>
+                    <div class="field" id="pp-opt-type-wrap">
+                        <label>Type</label>
+                        <select id="pp-opttype"><option value="CE">CE</option><option value="PE">PE</option></select>
+                    </div>
+                    <div class="field">
+                        <label id="pp-qty-lbl">Lots</label>
+                        <input type="number" id="pp-lots" value="1" min="1" max="50000" style="width:72px;">
+                    </div>
+                    <div class="field">
+                        <label>Entry ₹ (blank=Live)</label>
+                        <input type="number" id="pp-entry" step="0.05" placeholder="Auto Live" style="width:100px;">
+                    </div>
+                    <div class="field"><label>Scrip SL ₹</label><input type="number" id="pp-sl-px" step="0.05" placeholder="Opt" style="width:76px;"></div>
+                    <div class="field"><label>Scrip SL %</label><input type="number" id="pp-sl-pct" step="0.1" placeholder="2" style="width:66px;"></div>
+                    <div class="field"><label>Target ₹</label><input type="number" id="pp-tg-px" step="0.05" placeholder="Opt" style="width:76px;"></div>
+                    <div class="field"><label>Target %</label><input type="number" id="pp-tg-pct" step="0.1" placeholder="4" style="width:66px;"></div>
+                    <button type="button" class="teal" id="btn-pp-open">+ Place Trade</button>
+                </div>
+            </div>
+
+            <!-- Collapsible Drawer: Smart Exit (Scrip-Wise vs Combined SL & Target) -->
+            <div id="pp-drawer-sl" class="panel collapsible-drawer" style="background:#0e1622;">
+                <h3>Smart Exit &mdash; Choose Scrip-Wise SL/Target, Combined Portfolio SL/Target, or Both</h3>
+                <div class="inline-row">
+                    <div class="field">
+                        <label>SL / Target Mode</label>
+                        <select id="pp-sl-mode">
+                            <option value="SCRIP_WISE">Scrip-Wise Only</option>
+                            <option value="COMBINED">Combined Portfolio Only</option>
+                            <option value="BOTH" selected>Both (Scrip-Wise + Combined)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Combined Scope</label>
+                        <select id="pp-comb-scope">
+                            <option value="ALL">ALL Segments</option>
+                            <option value="EQUITY">EQUITY Only</option>
+                            <option value="FUTURE">FUTURE Only</option>
+                            <option value="OPTION">OPTION Only</option>
+                        </select>
+                    </div>
+                    <div class="field"><label>Combined SL ₹</label><input type="number" id="pp-comb-sl-inr" placeholder="5000" style="width:100px;"></div>
+                    <div class="field"><label>Combined SL %</label><input type="number" id="pp-comb-sl-pct" step="0.1" placeholder="2.0" style="width:85px;"></div>
+                    <div class="field"><label>Combined Target ₹</label><input type="number" id="pp-comb-tg-inr" placeholder="10000" style="width:105px;"></div>
+                    <div class="field"><label>Combined Target %</label><input type="number" id="pp-comb-tg-pct" step="0.1" placeholder="4.0" style="width:90px;"></div>
+                    <button type="button" id="btn-pp-save-settings">Save Smart Exit Rules</button>
+                    <button type="button" class="sec" id="btn-pp-clear-comb">Clear Combined</button>
+                </div>
+            </div>
+
+            <!-- Fyers-Style Grouped & Sortable Positions Container -->
+            <div id="pp-grouped-container">
+                <div class="muted" style="padding:14px;">Loading paper positions...</div>
+            </div>
+
+            <div style="margin-top:18px;">
+                <h3>Stored Live P&amp;L History (SQLite Snapshots &mdash; Total / Equity / Futures / Options ₹)</h3>
+                <div class="canvas-box"><canvas id="pp-pnl-canvas"></canvas></div>
+                <div class="legend-bar" id="pp-pnl-legend"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: NAMED POSITION GROUPS                                     -->
+    <!-- ================================================================ -->
+    <section id="tab-groups" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Named Position Groups (Saved Locally — Paper Only)</h2>
+                <div class="inline-row" style="margin:0;">
+                    <button type="button" class="sec" id="btn-export-groups">Export JSON</button>
+                    <label style="cursor:pointer;">
+                        <span class="tab-btn" style="display:inline-block;">Import JSON</span>
+                        <input type="file" id="inp-import-groups" accept=".json" hidden>
+                    </label>
+                </div>
+            </div>
+            <p class="muted">Save multi-leg option structures from the Strategy Builder to track, compare, and reload them anytime.</p>
+            <div id="groups-grid" class="grid-3"></div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 3: PAPER BASKET ORDERS (MANUAL TICKET)                       -->
+    <!-- ================================================================ -->
+    <section id="tab-basket" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Paper Basket &amp; Manual Execution Ticket (Zero Auto-Orders)</h2>
+                <div class="inline-row" style="margin:0;">
+                    <button type="button" id="btn-basket-deploy-paper">Deploy Basket to Live Paper Portfolio</button>
+                    <button type="button" class="teal" id="btn-copy-basket">Copy Manual Ticket</button>
+                    <button type="button" class="sec" id="btn-download-basket">Download CSV</button>
+                    <button type="button" class="danger" id="btn-clear-basket">Clear Basket</button>
+                </div>
+            </div>
+            <div class="kpi-grid" id="basket-kpis"></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol / Contract</th>
+                            <th>Side</th>
+                            <th>Strike / Type</th>
+                            <th>Expiry</th>
+                            <th>Lots (Qty)</th>
+                            <th>Ref Price ₹</th>
+                            <th>Est. Cashflow ₹</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="basket-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 4: WATCHLIST                                                 -->
+    <!-- ================================================================ -->
+    <section id="tab-watchlist" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Banking F&amp;O Watchlist</h2>
+                <button type="button" class="sec" id="btn-refresh-watchlist">Refresh Prices</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Futures LTP</th>
+                            <th>Day Chg %</th>
+                            <th>Futures OI Chg %</th>
+                            <th>Buildup</th>
+                            <th>Delivery %</th>
+                            <th>ATM IV %</th>
+                            <th>PCR (OI)</th>
+                            <th>Max Pain</th>
+                            <th>CE / PE Walls</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="watchlist-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 5: STRATEGY WIZARD                                           -->
+    <!-- ================================================================ -->
+    <section id="tab-wizard" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Strategy Wizard &mdash; Auto-Ranked Live Option Strategies</h2>
+            </div>
+            <div class="inline-row">
+                <div class="field">
+                    <label>Market View</label>
+                    <select id="wiz-view">
+                        <option value="bullish">Bullish (Up)</option>
+                        <option value="bearish">Bearish (Down)</option>
+                        <option value="neutral" selected>Neutral / Range-Bound</option>
+                        <option value="volatile">Volatile (Big Move Either Way)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Optional Target Price ₹</label>
+                    <input type="number" id="wiz-target" placeholder="e.g. spot + 2%" step="0.5" style="width:150px;">
+                </div>
+                <button type="button" id="btn-run-wizard">Find Best Strategies</button>
+            </div>
+            <div id="wizard-results" class="grid-3"></div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 6: EXPIRY TRADES                                             -->
+    <!-- ================================================================ -->
+    <section id="tab-expiry" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Expiry Trades &mdash; Max Pain, 1-SD &amp; OI-Wall Setups</h2>
+                <button type="button" id="btn-load-expiry">Scan Expiry Setups</button>
+            </div>
+            <div class="kpi-grid" id="expiry-kpis"></div>
+            <div id="expiry-results" class="grid-3"></div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 7: EASY OPTIONS                                              -->
+    <!-- ================================================================ -->
+    <section id="tab-easy" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Easy Options &mdash; 3-Click Guided Strategy Picker</h2>
+            </div>
+            <p class="muted">Pick where you expect <strong id="easy-sym-lbl">BANKNIFTY</strong> to move — we show Conservative, Balanced, and Aggressive defined-risk picks with plain-English risk/reward.</p>
+            <div class="preset-row">
+                <button type="button" class="buy-btn" data-easy="bullish">Going UP (Bullish)</button>
+                <button type="button" class="sell-btn" data-easy="bearish">Going DOWN (Bearish)</button>
+                <button type="button" class="teal" data-easy="neutral">Staying FLAT / Range-Bound</button>
+                <button type="button" class="sec" data-easy="volatile">Big Move Either Way</button>
+            </div>
+            <div id="easy-results" class="grid-3"></div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 8: BASIC & ADVANCED OPTION CHAIN                             -->
+    <!-- ================================================================ -->
+    <section id="tab-chain" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Option Chain (Basic &amp; Advanced Greeks + Buildup)</h2>
+                <div class="inline-row" style="margin:0;">
+                    <div class="field">
+                        <label>View Mode</label>
+                        <select id="chain-mode">
+                            <option value="advanced" selected>Advanced (Greeks + Bid/Ask + Buildup)</option>
+                            <option value="basic">Basic (LTP, OI, OI Chg, Vol, IV)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Strikes Around ATM</label>
+                        <select id="chain-depth">
+                            <option value="10">±10 Strikes</option>
+                            <option value="15" selected>±15 Strikes</option>
+                            <option value="999">All Strikes</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="table-wrap" style="max-height:640px;">
+                <table class="chain-table">
+                    <thead id="chain-thead"></thead>
+                    <tbody id="chain-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 9: OPEN INTEREST CHARTS                                      -->
+    <!-- ================================================================ -->
+    <section id="tab-oi" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Open Interest Charts &amp; Intraday PCR Trend</h2>
+                <div class="inline-row" style="margin:0;">
+                    <select id="oi-days">
+                        <option value="1">Last 1 Day</option>
+                        <option value="3" selected>Last 3 Days</option>
+                        <option value="7">Last 7 Days</option>
+                    </select>
+                    <button type="button" id="btn-load-oi">Refresh OI Charts</button>
+                </div>
+            </div>
+            <div class="grid-eq">
+                <div>
+                    <h3>Strike-wise Call OI (Red) vs Put OI (Green)</h3>
+                    <div class="canvas-box"><canvas id="oi-strike-canvas"></canvas></div>
+                </div>
+                <div>
+                    <h3>Strike-wise Call OI Change vs Put OI Change</h3>
+                    <div class="canvas-box"><canvas id="oi-chg-canvas"></canvas></div>
+                </div>
+            </div>
+            <div style="margin-top:16px;">
+                <h3>Aggregate Call OI vs Put OI &amp; PCR Over Time</h3>
+                <div class="canvas-box"><canvas id="oi-agg-canvas"></canvas></div>
+                <div class="legend-bar" id="oi-agg-legend"></div>
+            </div>
+            <div class="sub-table-box">
+                <h3>Strike-Wise Open Interest &amp; OI Change (%) Breakdown</h3>
+                <div class="table-wrap" style="max-height:320px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Strike</th>
+                                <th>Call OI</th>
+                                <th>Call OI Chg (%)</th>
+                                <th>Put OI</th>
+                                <th>Put OI Chg (%)</th>
+                                <th>Strike PCR (PE/CE)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="oi-breakdown-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 10: MULTISTRIKE OI + LIVE OPTIONS CHARTS                     -->
+    <!-- ================================================================ -->
+    <section id="tab-multistrike" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Multistrike Open Interest &amp; Live Options Charts (LTP / IV / OI)</h2>
+            </div>
+            <div class="inline-row">
+                <div class="field">
+                    <label>Metric</label>
+                    <select id="ms-metric">
+                        <option value="oi" selected>Open Interest (Multistrike OI)</option>
+                        <option value="oi_change">OI Change</option>
+                        <option value="ltp">Option Premium LTP (Live Options Chart)</option>
+                        <option value="iv_pct">Implied Volatility % (Live IV Chart)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Lookback</label>
+                    <select id="ms-days">
+                        <option value="1">1 Day</option>
+                        <option value="3" selected>3 Days</option>
+                        <option value="7">7 Days</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Add Strike</label>
+                    <select id="ms-add-strike"></select>
+                </div>
+                <div class="field">
+                    <label>Type</label>
+                    <select id="ms-add-type"><option value="CE">CE</option><option value="PE">PE</option></select>
+                </div>
+                <button type="button" class="sec" id="btn-ms-add">+ Add Line</button>
+                <button type="button" id="btn-ms-load">Plot Chart</button>
+                <button type="button" class="danger xs" id="btn-ms-reset">Reset to ATM</button>
+            </div>
+            <div class="preset-row" id="ms-selected-tags"></div>
+            <div class="canvas-box tall"><canvas id="ms-canvas"></canvas></div>
+            <div class="legend-bar" id="ms-legend"></div>
+            <div class="sub-table-box">
+                <h3>Selected Strikes Live Breakdown (Hover Chart Above for Exact Timestamp Values)</h3>
+                <div class="table-wrap" style="max-height:260px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Strike / Leg</th>
+                                <th>Metric</th>
+                                <th>Start Value</th>
+                                <th>Latest Value</th>
+                                <th>Change</th>
+                                <th>Change %</th>
+                                <th>Low / High</th>
+                                <th>Points</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ms-summary-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 11: MULTI STRADDLE-STRANGLE CHARTS                           -->
+    <!-- ================================================================ -->
+    <section id="tab-straddle" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Multi Straddle &amp; Strangle Combined Premium Decay Charts</h2>
+                <div class="inline-row" style="margin:0;">
+                    <select id="ss-days">
+                        <option value="1">1 Day</option>
+                        <option value="3" selected>3 Days</option>
+                        <option value="7">7 Days</option>
+                    </select>
+                    <button type="button" id="btn-load-ss">Refresh Straddle Charts</button>
+                </div>
+            </div>
+            <div class="kpi-grid" id="ss-kpis"></div>
+            <div class="canvas-box tall"><canvas id="ss-canvas"></canvas></div>
+            <div class="legend-bar" id="ss-legend"></div>
+            <div class="sub-table-box">
+                <h3>Straddle / Strangle Combined Premium Summary</h3>
+                <div class="table-wrap" style="max-height:240px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Strategy Pair</th>
+                                <th>Start Combined ₹</th>
+                                <th>Latest Combined ₹</th>
+                                <th>Change ₹</th>
+                                <th>Decay %</th>
+                                <th>Low / High ₹</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ss-summary-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stored Month-Wise, Week-Wise & Daily Seller Earnings Panel -->
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Short Straddle / Strangle Seller Earnings &mdash; Month-Wise, Week-Wise &amp; Daily (1 Lot)</h2>
+                <div class="inline-row" style="margin:0;">
+                    <select id="ss-month-filter"><option value="ALL">All Months</option></select>
+                    <select id="ss-strat-filter">
+                        <option value="ALL" selected>All Strategies</option>
+                        <option value="ATM_STRADDLE">ATM Straddle</option>
+                        <option value="STRANGLE_1">Strangle ±1</option>
+                        <option value="STRANGLE_2">Strangle ±2</option>
+                    </select>
+                    <button type="button" class="teal" id="btn-ss-sync">Sync Daily Decay</button>
+                    <a id="lnk-ss-csv" class="btn-dl" href="/advanced-strategy/api/straddle-monthly/export.csv?symbol=BANKNIFTY">Download CSV</a>
+                </div>
+            </div>
+            <p class="muted">
+                Locks morning ATM / ±1 / ±2 strikes at the day's first market-hours snapshot (no look-ahead) and holds to EOD close. Auto-logged daily at 15:48 IST into SQLite. Positive ₹ = Option Seller Profit.
+            </p>
+
+            <div class="kpi-grid" id="ss-overall-kpis"></div>
+
+            <div class="filter-pills" id="ss-period-pills" style="margin-bottom:12px;">
+                <button type="button" class="pill-btn active" data-period="monthly">Month-Wise Summary</button>
+                <button type="button" class="pill-btn" data-period="weekly">Week-Wise Summary</button>
+                <button type="button" class="pill-btn" data-period="daily">Day-by-Day Log</button>
+            </div>
+
+            <div id="ss-view-monthly" class="table-wrap" style="max-height:360px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Strategy</th>
+                            <th>Days</th>
+                            <th>Win Rate</th>
+                            <th>Avg Daily Decay %</th>
+                            <th>Gross Profit ₹ (1 Lot)</th>
+                            <th>Est. Costs ₹</th>
+                            <th>Net Profit ₹ (1 Lot)</th>
+                            <th>Best / Worst Day ₹</th>
+                            <th>Max Intraday DD ₹</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ss-monthly-body"></tbody>
+                </table>
+            </div>
+
+            <div id="ss-view-weekly" class="table-wrap" style="display:none;max-height:360px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Week (Mon–Fri)</th>
+                            <th>Strategy</th>
+                            <th>Days</th>
+                            <th>Win Rate</th>
+                            <th>Avg Daily Decay %</th>
+                            <th>Gross Profit ₹ (1 Lot)</th>
+                            <th>Est. Costs ₹</th>
+                            <th>Net Profit ₹ (1 Lot)</th>
+                            <th>Best / Worst Day ₹</th>
+                            <th>Max Intraday DD ₹</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ss-weekly-body"></tbody>
+                </table>
+            </div>
+
+            <div id="ss-view-daily" class="table-wrap" style="display:none;max-height:420px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date (IST)</th>
+                            <th>Strategy</th>
+                            <th>Strikes (CE/PE)</th>
+                            <th>Window</th>
+                            <th>Open → Close ₹</th>
+                            <th>Decay %</th>
+                            <th>Gross ₹ (1L)</th>
+                            <th>Net ₹ (1L)</th>
+                            <th>Max Intraday DD ₹</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ss-daily-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 12: STOCKS DATA & STOCKS HEAT MAP                            -->
+    <!-- ================================================================ -->
+    <section id="tab-stocks" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Banking Stocks Heat Map &amp; Futures/Options Data (All 12 Symbols)</h2>
+                <div class="inline-row" style="margin:0;">
+                    <select id="heatmap-metric">
+                        <option value="price_chg_pct" selected>Color by Day Price Chg %</option>
+                        <option value="fut_oi_chg_pct">Color by Futures OI Chg %</option>
+                        <option value="delivery_pct">Color by NSE Delivery %</option>
+                        <option value="pcr_oi">Color by Option PCR (OI)</option>
+                        <option value="atm_iv_pct">Color by ATM IV %</option>
+                    </select>
+                    <button type="button" id="btn-load-stocks">Refresh All 12</button>
+                </div>
+            </div>
+            <div class="heatmap-grid" id="heatmap-grid"></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Lot</th>
+                            <th>Futures LTP</th>
+                            <th>Day Chg %</th>
+                            <th>Futures OI</th>
+                            <th>OI Chg %</th>
+                            <th>Buildup</th>
+                            <th>Delivery %</th>
+                            <th>ATM IV %</th>
+                            <th>ATM Straddle</th>
+                            <th>PCR (OI)</th>
+                            <th>Max Pain</th>
+                            <th>CE Wall</th>
+                            <th>PE Wall</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stocks-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 13: OPTIONS SCREENER                                         -->
+    <!-- ================================================================ -->
+    <section id="tab-screener" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Cross-Market Options Screener (All 12 Banking Symbols)</h2>
+            </div>
+            <div class="inline-row">
+                <div class="field">
+                    <label>Symbol</label>
+                    <select id="scr-symbol">
+                        <option value="ALL" selected>ALL 12</option>
+                        {% for sym in supported_symbols %}
+                        <option value="{{ sym }}">{{ sym }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Type</label>
+                    <select id="scr-type"><option value="ALL">CE + PE</option><option value="CE">CE</option><option value="PE">PE</option></select>
+                </div>
+                <div class="field">
+                    <label>Moneyness</label>
+                    <select id="scr-mon"><option value="ALL">All</option><option value="OTM">OTM</option><option value="ATM">ATM</option><option value="ITM">ITM</option></select>
+                </div>
+                <div class="field">
+                    <label>Buildup</label>
+                    <select id="scr-buildup">
+                        <option value="ALL">All</option>
+                        <option value="Long Buildup">Long Buildup</option>
+                        <option value="Short Buildup">Short Buildup</option>
+                        <option value="Short Covering">Short Covering</option>
+                        <option value="Long Unwinding">Long Unwinding</option>
+                    </select>
+                </div>
+                <div class="field"><label>Min IV %</label><input type="number" id="scr-min-iv" placeholder="0" style="width:74px;"></div>
+                <div class="field"><label>Max IV %</label><input type="number" id="scr-max-iv" placeholder="100" style="width:74px;"></div>
+                <div class="field"><label>Min |Δ|</label><input type="number" id="scr-min-d" step="0.05" placeholder="0.1" style="width:70px;"></div>
+                <div class="field"><label>Max |Δ|</label><input type="number" id="scr-max-d" step="0.05" placeholder="0.9" style="width:70px;"></div>
+                <div class="field"><label>Min OI</label><input type="number" id="scr-min-oi" value="10000" style="width:90px;"></div>
+                <div class="field">
+                    <label>Sort By</label>
+                    <select id="scr-sort">
+                        <option value="oi" selected>Highest OI</option>
+                        <option value="oi_change">Largest |OI Chg|</option>
+                        <option value="volume">Highest Volume</option>
+                        <option value="iv">Highest IV %</option>
+                        <option value="theta">Highest |Theta|</option>
+                    </select>
+                </div>
+                <button type="button" id="btn-run-screener">Run Screener</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Strike</th>
+                            <th>Type</th>
+                            <th>Mon</th>
+                            <th>LTP ₹</th>
+                            <th>IV %</th>
+                            <th>OI</th>
+                            <th>OI Chg (%)</th>
+                            <th>Vol</th>
+                            <th>Δ</th>
+                            <th>Θ</th>
+                            <th>Buildup</th>
+                            <th>Builder</th>
+                        </tr>
+                    </thead>
+                    <tbody id="screener-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 14: TECHNICAL SIGNALS (v2 POWERED)                           -->
+    <!-- ================================================================ -->
+    <section id="tab-technicals" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Technical Signals &mdash; v2 Indicators Across All 12 Banking Symbols</h2>
+                <div class="inline-row" style="margin:0;">
+                    <select id="tech-tf">
+                        <option value="15m">15 Minutes</option>
+                        <option value="1h" selected>1 Hour</option>
+                        <option value="1d">1 Day</option>
+                    </select>
+                    <button type="button" id="btn-load-tech">Refresh Signals</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Close / LTP</th>
+                            <th>Regime</th>
+                            <th>Technical Signal</th>
+                            <th>RSI (14)</th>
+                            <th>Supertrend</th>
+                            <th>EMA9 %</th>
+                            <th>EMA9/21 %</th>
+                            <th>EMA50 %</th>
+                            <th>ATR %</th>
+                            <th>Candle Pattern</th>
+                            <th>Futures Buildup</th>
+                            <th>PCR %ile</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tech-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 15: FII / DII & NSE EXCHANGE DELIVERY % DATA                 -->
+    <!-- ================================================================ -->
+    <section id="tab-fiidii" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Live Official NSE FII / DII Cash, F&amp;O Participant OI &amp; Stock Delivery %</h2>
+                <div class="inline-row" style="margin:0;">
+                    <button type="button" class="teal" id="btn-nse-fii-refresh">Refresh Live NSE Data</button>
+                    <button type="button" class="sec" id="btn-fii-sample">Load Manual Sample</button>
+                    <button type="button" class="danger xs" id="btn-fii-clear">Clear Manual</button>
+                </div>
+            </div>
+
+            <div class="kpi-grid" id="nse-fii-kpis"></div>
+
+            <div class="grid-eq" style="margin-bottom:16px;">
+                <div>
+                    <h3>NSE Participant-Wise F&amp;O Open Interest (Contracts) <span class="muted" id="nse-part-date"></span></h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Participant</th>
+                                    <th>Idx Fut Net</th>
+                                    <th>Stk Fut Net</th>
+                                    <th>Idx Call Net</th>
+                                    <th>Idx Put Net</th>
+                                    <th>Total Long / Short</th>
+                                </tr>
+                            </thead>
+                            <tbody id="nse-part-tbody">
+                                <tr><td colspan="6" class="muted">Loading official NSE Participant OI...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div>
+                    <h3>NSE Banking Stocks Delivery % <span class="muted" id="nse-deliv-date"></span></h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Symbol</th>
+                                    <th>Close ₹</th>
+                                    <th>Traded Qty</th>
+                                    <th>Deliverable Qty</th>
+                                    <th>Delivery %</th>
+                                </tr>
+                            </thead>
+                            <tbody id="nse-deliv-tbody">
+                                <tr><td colspan="5" class="muted">Loading NSE Bhavcopy Delivery %...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <h3>Manual Historical FII / DII Log &amp; Chart (Optional Multi-Day History)</h3>
+            <p class="muted">
+                Paste historical daily rows as <code>YYYY-MM-DD, FII_Cash_Net_Cr, DII_Cash_Net_Cr, FII_IdxFut_Net_Cr, FII_IdxOpt_Net_Cr</code> — saved locally in browser storage.
+            </p>
+            <div class="grid-2">
+                <div>
+                    <textarea id="fii-input" rows="5" style="width:100%;" placeholder="2026-12-17, 1472.66, 1350.49, -98193, -196096"></textarea>
+                    <div class="inline-row" style="margin-top:8px;">
+                        <button type="button" class="teal" id="btn-fii-save">Parse &amp; Save Rows</button>
+                    </div>
+                </div>
+                <div>
+                    <h3>FII Cash (Blue) vs DII Cash (Green) Net Flow (₹ Cr)</h3>
+                    <div class="canvas-box"><canvas id="fii-canvas"></canvas></div>
+                </div>
+            </div>
+            <div class="table-wrap" style="margin-top:12px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>FII Cash Net (₹ Cr)</th>
+                            <th>DII Cash Net (₹ Cr)</th>
+                            <th>FII Index Fut Net</th>
+                            <th>FII Index Opt Net</th>
+                            <th>Combined Cash Net</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fii-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div id="status-toast" class="status-toast"></div>
+
+<script>
+    window.ADV_LOT_SIZES = {{ lot_sizes_json|safe }};
+</script>
+<script src="{% static 'chain/advanced_strategy.js' %}?v={{ asset_version }}"></script>
+</body>
+</html>

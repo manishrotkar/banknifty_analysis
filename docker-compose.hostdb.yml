@@ -1,0 +1,45 @@
+# =============================================================================
+# Local Host-DB Test Mode (Runs Dockerized ISOQUANT Web on Port 8001 against
+# your existing local Ubuntu PostgreSQL + ~/.local/share/isoquant without
+# disturbing your local runserver on port 8000!)
+#
+# Usage:
+#   docker compose -f docker-compose.hostdb.yml --env-file .env up -d --build
+#   # Open http://127.0.0.1:8001/overview/
+#   docker compose -f docker-compose.hostdb.yml down
+# =============================================================================
+
+services:
+  web-hostdb:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: isoquant-banknifty:latest
+    container_name: isoquant-web-hostdb
+    network_mode: host
+    command:
+      - gunicorn
+      - isoquant_django.wsgi:application
+      - --bind
+      - 127.0.0.1:8001
+      - --workers
+      - "2"
+      - --threads
+      - "4"
+      - --timeout
+      - "120"
+    environment:
+      TZ: Asia/Kolkata
+      ISOQUANT_DEBUG: "0"
+      ISOQUANT_AUTO_MIGRATE: "0"
+      ISOQUANT_ALLOWED_HOSTS: "localhost,127.0.0.1"
+      ISOQUANT_CSRF_TRUSTED_ORIGINS: "http://127.0.0.1:8001,http://localhost:8001"
+      PGHOST: ${PGHOST:-127.0.0.1}
+      PGPORT: ${PGPORT:-5432}
+      PGUSER: ${PGUSER:-banknifty_app}
+      PGPASSWORD: ${PGPASSWORD}
+      PGDATABASE: ${PGDATABASE:-banknifty_analysis}
+    volumes:
+      - /home/manish/.local/share/isoquant:/home/manish/.local/share/isoquant
+      - /home/manish/trading_project/auth:/home/manish/trading_project/auth:ro
+      - /home/manish/trading_project/banknifty_analysis/access.txt:/app/access.txt:ro

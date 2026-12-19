@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ISOQUANT | Strategy Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/chain/futures.css">
+  <link rel="stylesheet" href="/static/chain/strategy_builder.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">IQ</div>
+      <div>
+        <div class="eyebrow">ISOQUANT · OPTIONS RESEARCH</div>
+        <h1>Strategy Builder</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a href="/advanced-strategy/" style="padding:8px 14px;border-radius:8px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700;font-size:13px;">Open Full 18-Strategy Live Builder &amp; Greeks →</a>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <a href="/overview/">Overview</a>
+    <a href="/">Futures</a>
+    <a href="/options/">Option Chain</a>
+    <a href="/indicators/">Indicators</a>
+    <a href="/advanced-strategy/" class="active">Strategy Builder</a>
+    <a href="/backtesting/">Backtesting</a>
+    <a href="/rl-prediction/paper-trading/">Paper Trading</a>
+    <a href="/data-centre/">Data Centre</a>
+    <a href="/rl-agent/">RL Agent</a>
+    <a href="/rl-prediction/">RL Prediction</a>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">SCENARIO-BASED OPTIONS ANALYSIS</div>
+    
+
+
+  {% if selected_strategy %}
+        <h2>{{ selected_strategy.name }}</h2>
+        <p>{{ selected_strategy.description }}</p>
+      {% else %}
+        <h2>Build and compare option strategies</h2>
+        <p>Choose an instrument and strategy to open its workspace.</p>
+      {% endif %}
+    </div>
+    <div class="hero-meta">
+      <div>EXPIRY POLICY</div>
+      <strong>Current-month expiry only</strong>
+      <div class="subtle">Saved snapshots · No live feed</div>
+    </div>
+  </section>
+
+  <section class="panel analysis-panel">
+    <div class="panel-head">
+      <div>
+        <h3>Option Chain Analytics</h3>
+        <p class="subtle">Saved CE/PE premiums and implied volatility by strike</p>
+      </div>
+      <button type="button" id="reload-analysis" class="analysis-refresh">
+        Reload saved snapshot
+      </button>
+    </div>
+
+    <div id="analysis-status" class="notice" role="status">
+      Loading saved option-chain data...
+    </div>
+
+    <div class="analysis-summary">
+      <div class="detail"><label>Underlying spot</label><strong id="analysis-spot">—</strong></div>
+      <div class="detail"><label>ATM strike</label><strong id="analysis-atm">—</strong></div>
+      <div class="detail"><label>Expiry</label><strong id="analysis-expiry">—</strong></div>
+      <div class="detail"><label>Saved snapshot</label><strong id="analysis-timestamp">—</strong></div>
+    </div>
+
+
+    <div class="strike-controls">
+      <label>
+        <span>Call strike</span>
+        <select id="call-strike-select"></select>
+      </label>
+      <label>
+        <span>Put strike</span>
+        <select id="put-strike-select"></select>
+      </label>
+      <div class="detail">
+        <label>Selected combined premium</label>
+        <strong id="selected-combined-premium">—</strong>
+      </div>
+      <div class="detail">
+        <label>Estimated debit per unit</label>
+        <strong id="selected-debit">—</strong>
+      </div>
+    </div>
+    <div id="selection-debug" class="notice" role="status">
+      Waiting for strike selection...
+    </div>
+
+    <div class="chart-grid">
+      <article class="chart-card">
+        <div class="chart-card-heading">
+          <h4>Combined Premium (CE + PE)</h4>
+          <span>Both premiums at each strike</span>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="combined-chart"></canvas>
+        </div>
+      </article>
+
+      <article class="chart-card">
+        <div class="chart-card-heading">
+          <h4>Combined CE / PE Premium</h4>
+          <span>Premium by strike</span>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="premium-chart"></canvas>
+        </div>
+      </article>
+      <article class="chart-card">
+        <div class="chart-card-heading">
+          <h4>IV Smile / Skew</h4>
+          <span>Implied volatility (%) by strike</span>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="iv-chart"></canvas>
+        </div>
+      </article>
+    </div>
+
+    <p class="chart-footnote">
+      Saved snapshot only. IV is not a directional prediction. No automatic refresh or orders.
+    </p>
+  </section>
+
+  <section class="panel selector-panel">
+    <div class="panel-head">
+      <h3>Analysis configuration</h3>
+      <span class="pill">UI PHASE</span>
+    </div>
+    <div class="selector-grid">
+      <label>
+        <span>Underlying instrument</span>
+        <select id="symbol-select">
+          {% for symbol in instruments %}
+            <option value="{{ symbol }}" {% if selected_symbol == symbol %}selected{% endif %}>{{ symbol }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Expiry selection</span>
+        <input type="text" value="Current calendar month only" readonly>
+      </label>
+      <label>
+        <span>Data source</span>
+        <input type="text" value="Existing saved FYERS snapshots (read-only)" readonly>
+      </label>
+    </div>
+    <div class="notice">
+      Analysis uses the latest saved FYERS snapshot. Only unexpired contracts in the current calendar month are eligible. This page does not trigger a refresh or place orders.
+    </div>
+  </section>
+
+  {% if selected_strategy %}
+    <section class="stats">
+      <div class="stat">
+        <div class="stat-label">Maximum profit</div>
+        <div class="stat-value">—</div>
+        <div class="stat-sub">Awaiting database integration</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Maximum loss</div>
+        <div class="stat-value">—</div>
+        <div class="stat-sub">Awaiting database integration</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Breakeven</div>
+        <div class="stat-value">—</div>
+        <div class="stat-sub">Awaiting database integration</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Selected expiry</div>
+        <div class="stat-value">—</div>
+        <div class="stat-sub">Current-month contract only</div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Strategy legs</h3>
+          <span class="subtle">Leg configuration placeholder</span>
+        </div>
+        <div class="table-wrap">
+          <table class="contracts">
+            <thead>
+              <tr>
+                <th>Leg</th><th>Action</th><th>Option</th>
+                <th>Strike</th><th>Quantity</th><th>Premium</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for leg in selected_strategy.legs %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ leg.action }}</td>
+                <td>{{ leg.option }}</td>
+                <td>—</td><td>—</td><td>—</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="notice">
+          Strike selection, lot size, premium and quantities will be populated
+          from eligible saved data in the next phase.
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h3>Expiry payoff</h3></div>
+        <p class="chart-footnote">
+          Theoretical expiry P&L per underlying unit, calculated from the selected
+          strikes and saved premiums. Excludes costs and slippage.
+        </p>
+        <div class="chart-canvas-wrap payoff-canvas-wrap">
+          <canvas id="payoff-chart"></canvas>
+        </div>
+        <div class="details-grid">
+          <div class="detail"><label>Net debit per unit</label><strong id="payoff-debit">—</strong></div>
+          <div class="detail"><label>Maximum profit per unit</label><strong id="payoff-max-profit">—</strong></div>
+          <div class="detail"><label>Maximum loss per unit</label><strong id="payoff-max-loss">—</strong></div>
+          <div class="detail"><label>Lower breakeven</label><strong id="payoff-lower-be">—</strong></div>
+          <div class="detail"><label>Upper breakeven</label><strong id="payoff-upper-be">—</strong></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="back-link"><a href="/strategy/">← Back to all strategies</a></div>
+  {% else %}
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow">STRATEGY LIBRARY</div>
+        <h3>Choose your strategy</h3>
+      </div>
+      <span class="subtle">7 strategy workspaces</span>
+    </div>
+    <section class="strategy-grid">
+      {% for strategy in strategies %}
+      <a class="strategy-card" href="/strategy/{{ strategy.slug }}/">
+        <div class="strategy-card-top">
+          <span class="strategy-number">{{ forloop.counter|stringformat:"02d" }}</span>
+          <span class="strategy-arrow">↗</span>
+        </div>
+        <h3>{{ strategy.name }}</h3>
+        <p>{{ strategy.description }}</p>
+        <div class="strategy-card-bottom">
+          <span>{{ strategy.category }}</span>
+          <strong>Open workspace →</strong>
+        </div>
+      </a>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <footer class="footer">
+    <span>ISOQUANT · Strategy Research</span>
+    <span>Stored data planned · No live orders · No investment recommendation</span>
+  </footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="/static/chain/strategy_builder.js"></script>
+</body>
+</html>

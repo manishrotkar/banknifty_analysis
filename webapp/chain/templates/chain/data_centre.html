@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isoquant | Unified Data Centre</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 22px; background: #0e1520; color: #e5eaf2; font-family: Arial, sans-serif; }
+        .container { max-width: 1580px; margin: auto; }
+        .nav { display: flex; flex-wrap: wrap; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #2b3a4f; }
+        .nav a { color: #a9bdd8; text-decoration: none; font-size: 14px; }
+        .nav a:hover, .nav a.active { color: #fff; font-weight: 700; }
+        .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; }
+        h1 { margin: 0; font-size: 26px; }
+        .sub { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+
+        .health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 10px; margin-top: 16px; }
+        .db-card { background: #162233; border: 1px solid #2c3d55; border-radius: 8px; padding: 12px; cursor: pointer; transition: border-color 0.15s; }
+        .db-card:hover, .db-card.active { border-color: #38bdf8; background: #1a2a40; }
+        .db-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+        .db-name { font-weight: 700; font-size: 13.5px; color: #f8fafc; }
+        .db-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 700; background: #14532d; color: #86efac; }
+        .db-badge.FALLBACK { background: #78350f; color: #fde68a; }
+        .db-badge.ERR { background: #7f1d1d; color: #fca5a5; }
+        .db-meta { font-size: 11.5px; color: #94a3b8; margin-top: 5px; line-height: 1.4; }
+
+        .panel { background: #162233; border: 1px solid #2c3d55; border-radius: 10px; padding: 16px; margin-top: 16px; }
+        .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+        .field { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 11.5px; color: #a9bdd8; }
+        select, input { padding: 8px 10px; border-radius: 6px; border: 1px solid #3d4f69; background: #0f1826; color: #e5eaf2; font-size: 13px; }
+        button, a.btn { padding: 9px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; }
+        button.sec, a.btn.sec { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+        button:disabled { opacity: 0.55; }
+
+        .status-bar { margin-top: 12px; padding: 9px 12px; border-radius: 6px; background: #1e2c40; border-left: 4px solid #38bdf8; font-size: 13px; }
+        .status-bar.ok { border-left-color: #22c55e; }
+        .status-bar.err { border-left-color: #ef4444; }
+        .table-wrap { overflow-x: auto; max-height: 540px; margin-top: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { padding: 8px 10px; border-bottom: 1px solid #253449; text-align: left; white-space: nowrap; }
+        th { background: #101928; color: #9fb3cc; font-size: 11px; text-transform: uppercase; position: sticky; top: 0; }
+        tr:hover td { background: #1b2a3e; }
+        .muted { color: #94a3b8; font-size: 11.5px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <nav class="nav">
+        <a href="/overview/">Overview</a>
+        <a href="/">Futures</a>
+        <a href="/options/">Option Chain</a>
+        <a href="/indicators/">Indicators</a>
+        <a href="/advanced-strategy/">Strategy Builder</a>
+        <a href="/backtesting/">Backtesting</a>
+        <a href="/rl-prediction/paper-trading/">Paper Trading</a>
+        <a href="/data-centre/" class="active">Data Centre</a>
+        <a href="/rl-agent/">RL Agent</a>
+        <a href="/rl-prediction/">RL Prediction</a>
+    </nav>
+
+    <div class="header-row">
+        <div>
+            <h1>ISOQUANT Unified Data Centre</h1>
+            <div class="sub">All 9 Integrated PostgreSQL &amp; SQLite Databases in One Place — Select Database → Data Type (Futures / Options / Equity / Technicals / Backtests / Paper / Brain) → Scrip → Timeframe → Export CSV</div>
+        </div>
+        <button id="btn-refresh-health" type="button" class="sec">Refresh Database Health</button>
+    </div>
+
+    <div class="health-grid" id="health-grid">
+        <div class="db-card"><div class="db-name">Inspecting integrated databases...</div></div>
+    </div>
+
+    <section class="panel">
+        <div class="controls">
+            <div class="field">
+                <label>1. Select Database</label>
+                <select id="dc-db" style="min-width:300px;"></select>
+            </div>
+            <div class="field">
+                <label>2. Data Category (Futures / Options / Equity / Tech / etc.)</label>
+                <select id="dc-cat" style="min-width:260px;"></select>
+            </div>
+            <div class="field">
+                <label>3. Scrip (BANKNIFTY + 11 Banks)</label>
+                <select id="dc-sym">
+                    <option value="BANKNIFTY" selected>BANKNIFTY</option>
+                    <option value="ALL">ALL 12 SCRIPS</option>
+                    {% for sym in supported_symbols %}
+                        {% if sym != "BANKNIFTY" %}<option value="{{ sym }}">{{ sym }}</option>{% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>4. Timeframe</label>
+                <select id="dc-tf">
+                    <option value="1m">1 min</option>
+                    <option value="5m">5 min</option>
+                    <option value="15m">15 min</option>
+                    <option value="1h" selected>1 hour</option>
+                    <option value="1d">1 day</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>From Date</label>
+                <input type="date" id="dc-from">
+            </div>
+            <div class="field">
+                <label>To Date</label>
+                <input type="date" id="dc-to">
+            </div>
+            <div class="field">
+                <label>Rows</label>
+                <select id="dc-limit">
+                    <option value="50">50</option>
+                    <option value="150" selected>150</option>
+                    <option value="500">500</option>
+                    <option value="1000">1000</option>
+                </select>
+            </div>
+            <button id="btn-query" type="button">Load Data</button>
+            <a id="btn-csv" class="btn sec" href="#">Download CSV</a>
+        </div>
+
+        <div id="dc-status" class="status-bar">Click any database card above or pick filters to inspect stored data.</div>
+
+        <div class="table-wrap">
+            <table>
+                <thead id="dc-thead"></thead>
+                <tbody id="dc-tbody"><tr><td class="muted">Loading...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+const CATALOG = {{ catalog_json|safe }};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+
+const dbSel = document.getElementById("dc-db");
+const catSel = document.getElementById("dc-cat");
+const symSel = document.getElementById("dc-sym");
+const tfSel = document.getElementById("dc-tf");
+const fromInp = document.getElementById("dc-from");
+const toInp = document.getElementById("dc-to");
+const limSel = document.getElementById("dc-limit");
+const csvLink = document.getElementById("btn-csv");
+
+function initCatalog() {
+    dbSel.innerHTML = CATALOG.map(d => `<option value="${esc(d.db_key)}">${esc(d.label)}</option>`).join("");
+    populateCategories();
+}
+
+function populateCategories() {
+    const entry = CATALOG.find(d => d.db_key === dbSel.value) || CATALOG[0];
+    catSel.innerHTML = (entry.categories || []).map(c => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join("");
+    document.querySelectorAll(".db-card").forEach(el => el.classList.toggle("active", el.dataset.db === dbSel.value));
+}
+
+function buildQs() {
+    return new URLSearchParams({
+        db: dbSel.value,
+        category: catSel.value,
+        symbol: symSel.value,
+        timeframe: tfSel.value,
+        date_from: fromInp.value,
+        date_to: toInp.value,
+        limit: limSel.value,
+    }).toString();
+}
+
+async function loadHealth() {
+    try {
+        const resp = await fetch("/data-centre/api/health/");
+        const d = await resp.json();
+        const dbs = d.databases || [];
+        document.getElementById("health-grid").innerHTML = dbs.map(x => `
+            <div class="db-card ${x.db_key === dbSel.value ? 'active' : ''}" data-db="${esc(x.db_key)}">
+                <div class="db-card-head">
+                    <span class="db-name">${esc(x.name)}</span>
+                    <span class="db-badge ${esc(x.status)}">${esc(x.status)}</span>
+                </div>
+                <div class="db-meta">
+                    ${esc(x.engine)} · Size: <strong>${esc(x.size)}</strong><br>
+                    Rows: <strong>${esc(x.rows)}</strong><br>
+                    Latest: ${esc(x.latest)}
+                </div>
+            </div>
+        `).join("");
+        document.querySelectorAll(".db-card").forEach(card => {
+            card.addEventListener("click", () => {
+                dbSel.value = card.dataset.db;
+                populateCategories();
+                runQuery();
+            });
+        });
+    } catch { /* ignore */ }
+}
+
+async function runQuery() {
+    const btn = document.getElementById("btn-query");
+    const st = document.getElementById("dc-status");
+    btn.disabled = true;
+    const qs = buildQs();
+    csvLink.href = `/data-centre/api/export.csv?${qs}`;
+    st.className = "status-bar";
+    st.textContent = "Querying selected database...";
+    try {
+        const resp = await fetch(`/data-centre/api/query/?${qs}`);
+        const d = await resp.json();
+        if (!resp.ok || d.status !== "ok") throw new Error(d.error || "Query failed.");
+        const cols = d.columns || [];
+        const rows = d.rows || [];
+        document.getElementById("dc-thead").innerHTML = `<tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>`;
+        document.getElementById("dc-tbody").innerHTML = rows.length
+            ? rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")
+            : `<tr><td colspan="${Math.max(1, cols.length)}" class="muted">No records matched these filters.</td></tr>`;
+        st.className = "status-bar ok";
+        st.textContent = `Returned ${rows.length} rows from ${dbSel.value} (${catSel.value}) · Symbol: ${symSel.value} · TF: ${tfSel.value}.`;
+    } catch (e) {
+        st.className = "status-bar err";
+        st.textContent = `Error: ${e.message}`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+dbSel.addEventListener("change", () => { populateCategories(); runQuery(); });
+catSel.addEventListener("change", runQuery);
+symSel.addEventListener("change", runQuery);
+tfSel.addEventListener("change", runQuery);
+document.getElementById("btn-query").addEventListener("click", runQuery);
+document.getElementById("btn-refresh-health").addEventListener("click", loadHealth);
+
+initCatalog();
+loadHealth();
+runQuery();
+</script>
+</body>
+</html>

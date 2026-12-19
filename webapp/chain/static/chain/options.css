@@ -1,0 +1,166 @@
+.source-badge {
+    padding: 5px 8px;
+    border: 1px solid #274451;
+    border-radius: 6px;
+    background: #172632;
+    color: #b8d6df;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    font-weight: 800;
+}
+
+.source-badge.live {
+    border-color: #2e7055;
+    background: #142b23;
+    color: #94e4bb;
+}
+
+.source-badge.demo {
+    border-color: #786431;
+    background: #2c2617;
+    color: #f2d88e;
+}
+
+.source-badge.stored {
+    border-color: #315666;
+    background: #172d38;
+    color: #b8e4ef;
+}
+
+.option-notice {
+    margin-bottom: 18px;
+}
+
+.option-notice strong {
+    display: block;
+    margin-bottom: 3px;
+}
+
+.chain-table {
+    min-width: 1040px;
+}
+
+.chain-table th {
+    text-align: right;
+}
+
+.chain-table th.strike,
+.chain-table td.strike {
+    text-align: center;
+    background: #162333;
+    font-family: Manrope, sans-serif;
+    font-weight: 800;
+}
+
+.chain-table th.ce,
+.chain-table th.pe {
+    color: var(--cyan);
+}
+
+.chain-table th.pe {
+    color: #d9a7f2;
+}
+
+.chain-table td {
+    text-align: right;
+}
+
+.chain-table tbody tr.atm td {
+    background: rgba(104, 213, 206, 0.06);
+}
+
+.chain-table tbody tr.atm td.strike {
+    background: #1b4350;
+    color: #aaf0eb;
+}
+
+.chain-table .muted-cell {
+    color: var(--muted);
+}
+
+.chain-head {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.chain-head .filters {
+    margin: 0;
+}
+
+.chain-key {
+    display: flex;
+    gap: 13px;
+    align-items: center;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.chain-key i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cyan);
+    margin-right: 5px;
+}
+
+.chain-key i.pe-key {
+    background: #d9a7f2;
+}
+
+.metric-value {
+    font-size: 22px;
+}
+
+.refresh-button {
+    background: #18313c;
+    border-color: #315666;
+}
+
+.refresh-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.table-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 13px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.small-note {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+}
+
+.snapshot-meta {
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.snapshot-meta strong {
+    display: block;
+    margin-bottom: 3px;
+}
+
+@media (max-width: 600px) {
+    .chain-head {
+        align-items: flex-start;
+    }
+
+    .chain-head .filters select {
+        width: 100%;
+    }
+
+    .chain-key {
+        width: 100%;
+    }
+}

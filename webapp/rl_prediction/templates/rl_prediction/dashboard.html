@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isoquant | RL Prediction Agent</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #101722;
+            color: #e5eaf2;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        .navigation {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #344154;
+        }
+
+        .navigation a {
+            color: #a9bdd8;
+            text-decoration: none;
+        }
+
+        .navigation a:hover {
+            color: white;
+        }
+
+        h1 {
+            margin-top: 28px;
+            font-size: 27px;
+        }
+
+        .subtitle {
+            color: #9baabd;
+            margin-bottom: 25px;
+        }
+
+        .panel {
+            background: #192434;
+            border: 1px solid #344154;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 15px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            color: #a9bdd8;
+            font-size: 13px;
+        }
+
+        select,
+        button {
+            padding: 11px 14px;
+            border-radius: 6px;
+            border: 1px solid #43536b;
+            background: #111c2b;
+            color: #e5eaf2;
+            font-size: 14px;
+        }
+
+        button {
+            background: #2563eb;
+            border-color: #2563eb;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .status {
+            padding: 12px;
+            border-radius: 6px;
+            background: #263449;
+            margin-top: 18px;
+            line-height: 1.5;
+        }
+
+        .status.ok {
+            border-left: 4px solid #22c55e;
+        }
+
+        .status.warning {
+            border-left: 4px solid #eab308;
+        }
+
+        .status.error {
+            border-left: 4px solid #ef4444;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+
+        .metric {
+            background: #111c2b;
+            padding: 16px;
+            border-radius: 8px;
+            min-width: 0;
+        }
+
+        .metric-name {
+            color: #9baabd;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .metric-value {
+            font-size: 20px;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .section-title {
+            font-size: 18px;
+            margin: 0 0 18px;
+        }
+
+        .terminal {
+            background: #0b111a;
+            color: #a8e6b0;
+            padding: 16px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 13px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            min-height: 100px;
+        }
+
+        .muted {
+            color: #9baabd;
+        }
+
+        .notice {
+            color: #facc15;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <nav class="navigation">
+            <a href="/overview/">Overview</a>
+            <a href="/">Futures</a>
+            <a href="/options/">Option Chain</a>
+            <a href="/indicators/">Indicators</a>
+            <a href="/advanced-strategy/">Strategy Builder</a>
+            <a href="/backtesting/">Backtesting</a>
+            <a href="/rl-prediction/paper-trading/">Paper Trading</a>
+            <a href="/data-centre/">Data Centre</a>
+            <a href="/rl-agent/">RL Agent</a>
+            <a href="/rl-prediction/" style="color:#fff;font-weight:700;">RL Prediction</a>
+        </nav>
+
+        <h1>Independent RL Prediction Agent</h1>
+
+        <p class="subtitle">
+            Independent market-feature monitoring and prediction research system
+        </p>
+
+        <section class="panel">
+            <h2 class="section-title">Prediction Market Data Refresh</h2>
+            <p class="muted">
+                Synchronizes current and next futures contracts, collects 1-minute
+                candles, and updates 5m, 15m, 1h and 1d aggregates.
+            </p>
+            <form id="market-refresh-csrf" hidden>
+                {% csrf_token %}
+            </form>
+            <button id="refresh-market-data" type="button">
+                Refresh Market Data
+            </button>
+            <div id="market-refresh-status" class="status" aria-live="polite">
+                Checking refresh status...
+            </div>
+            <p class="muted">
+                Manual refresh and scheduled refresh (every 5 minutes during market hours) use the same protected process.
+            </p>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">Instrument Selection</h2>
+
+            <div class="controls">
+
+                <div class="control-group">
+                    <label for="symbol">Instrument</label>
+
+                    <select id="symbol">
+                        {% for symbol in supported_symbols %}
+                        <option value="{{ symbol }}" {% if symbol == "BANKNIFTY" %}selected{% endif %}>
+                            {{ symbol }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="timeframe">Timeframe</label>
+
+                    <select id="timeframe">
+                        <option value="5m">5 Minutes</option>
+                        <option value="15m">15 Minutes</option>
+                        <option value="1h" selected>1 Hour</option>
+                        <option value="1d">1 Day</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="mode">v2 Mode</label>
+                    <select id="mode">
+                        <option value="long_only" selected>Long Only + Neutral</option>
+                        <option value="short_only">Short Only + Neutral</option>
+                        <option value="both_flat">Both + Neutral</option>
+                        <option value="legacy">Legacy (No Flat Exit)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="timesteps">Timesteps</label>
+                    <select id="timesteps">
+                        <option value="50000" selected>50,000</option>
+                        <option value="100000">100,000</option>
+                    </select>
+                </div>
+
+                <button id="refresh-analysis" type="button">
+                    Refresh Analysis
+                </button>
+
+                <button id="start-training" type="button">
+                    Start PPO Training
+                </button>
+
+            </div>
+
+            <div id="agent-status" class="status">
+                Waiting for market data...
+            </div>
+
+            <p class="muted" id="last-updated">Not yet updated</p>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">Futures Market Data</h2>
+            <div class="grid" id="futures-metrics">
+                <div class="metric">
+                    <div class="metric-name">Status</div>
+                    <div class="metric-value">Waiting</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">Technical Features</h2>
+            <div class="grid" id="technical-metrics"></div>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">Options Market Features</h2>
+            <div class="grid" id="options-metrics"></div>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">Data Sources and Contract Status</h2>
+            <div class="grid" id="source-metrics"></div>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">Agent Analysis Terminal</h2>
+            <div id="agent-terminal" class="terminal">
+                Waiting for first feature extraction...
+            </div>
+
+            <h3> PPO Training Progress </h3>
+            <div id="training-terminal" class="terminal" aria-live="polite">
+                No training run selected.
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">v2 Paper-Trading Signal &amp; Learned Model Weights</h2>
+            <div id="v2-prediction-status" class="status">Loading v2 paper signal...</div>
+            <div class="grid" id="v2-prediction-metrics"></div>
+            <h3>v2 Technicals, Positioning &amp; S/R Walls</h3>
+            <div class="grid" id="v2-indicators-metrics"></div>
+            <h3>Learned Validation Group Weights</h3>
+            <div id="v2-weights-terminal" class="terminal">Waiting for model weights...</div>
+            <p class="notice">
+                PAPER SIMULATION ONLY — NO LIVE TRADING ORDERS. Use this signal for manual paper evaluation alongside live option S/R and market structure.
+            </p>
+        </section>
+
+    </div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            const symbolSelect = document.getElementById("symbol");
+            const timeframeSelect = document.getElementById("timeframe");
+            const refreshButton = document.getElementById("refresh-analysis");
+            const marketRefreshButton = document.getElementById("refresh-market-data");
+            const marketRefreshStatus = document.getElementById("market-refresh-status");
+            const trainingButton = document.getElementById("start-training");
+            const trainingTerminal = document.getElementById("training-terminal");
+            let trainingWasRunning = false;
+            const csrfToken = document.querySelector(
+                '#market-refresh-csrf [name=csrfmiddlewaretoken]'
+            ).value;
+            let refreshWasRunning = false;
+
+            
+            async function checkMarketRefreshStatus() {
+                try {
+                    const response = await fetch(
+                        "/rl-prediction/api/refresh/status/",
+                        {
+                            cache: "no-store",
+                            headers: {
+                                "Accept": "application/json"
+                            }
+                        }
+                    );
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error("Could not read refresh status.");
+                    }
+
+                    const running = data.status === "running";
+
+                    marketRefreshButton.disabled = running;
+                    marketRefreshButton.textContent = running
+                        ? "Refresh Running..."
+                        : "Refresh Market Data";
+
+                    marketRefreshStatus.className =
+                        "status " + (running ? "warning" : "ok");
+
+                    if (running) {
+                        marketRefreshStatus.textContent =
+                            "Market-data refresh is running. You can continue using the dashboard.";
+
+                        refreshWasRunning = true;
+
+                    } else if (refreshWasRunning) {
+                        marketRefreshStatus.textContent =
+                            "Refresh process finished. Reloading market features...";
+
+                        // Prevent duplicate automatic reloads.
+                        refreshWasRunning = false;
+
+                        await loadFeatures();
+
+                        marketRefreshStatus.textContent =
+                            "Market-data refresh finished. Features reloaded.";
+
+                    } else {
+                        marketRefreshStatus.textContent =
+                            "No refresh is currently running.";
+                    }
+
+                } catch (error) {
+                    marketRefreshStatus.className = "status error";
+                    marketRefreshStatus.textContent = error.message;
+                }
+            }
+
+
+            async function startMarketRefresh() {
+                marketRefreshButton.disabled = true;
+                marketRefreshStatus.className = "status warning";
+                marketRefreshStatus.textContent = "Starting market-data refresh...";
+
+                try {
+                    const response = await fetch(
+                        "/rl-prediction/api/refresh/",
+                        {
+                            method: "POST",
+                            cache: "no-store",
+                            headers: {
+                                "Accept": "application/json",
+                                "X-CSRFToken": csrfToken
+                            }
+                        }
+                    );
+                    const data = await response.json();
+
+                    if (!response.ok && response.status !== 202) {
+                        throw new Error(data.error || "Could not start refresh.");
+                    }
+
+                    marketRefreshStatus.textContent = data.message ||
+                        "Refresh request accepted.";
+                    await checkMarketRefreshStatus();
+                } catch (error) {
+                    marketRefreshButton.disabled = false;
+                    marketRefreshStatus.className = "status error";
+                    marketRefreshStatus.textContent = error.message;
+                }
+            }
+
+            const statusBox = document.getElementById("agent-status");
+            const terminal = document.getElementById("agent-terminal");
+            const lastUpdated = document.getElementById("last-updated");
+
+            function formatValue(value) {
+                if (value === null || value === undefined || value === "") {
+                    return "N/A";
+                }
+
+                if (typeof value === "boolean") {
+                    return value ? "Yes" : "No";
+                }
+
+                if (typeof value === "number") {
+                    return value.toLocaleString("en-IN", {
+                        maximumFractionDigits: 4
+                    });
+                }
+
+                return String(value);
+            }
+
+            function createMetric(name, value) {
+                const card = document.createElement("div");
+                card.className = "metric";
+
+                const heading = document.createElement("div");
+                heading.className = "metric-name";
+                heading.textContent = name;
+
+                const content = document.createElement("div");
+                content.className = "metric-value";
+                content.textContent = formatValue(value);
+
+                card.appendChild(heading);
+                card.appendChild(content);
+
+                return card;
+            }
+
+            function renderMetrics(containerId, fields, features) {
+                const container = document.getElementById(containerId);
+                container.replaceChildren();
+
+                fields.forEach(function (field) {
+                    container.appendChild(
+                        createMetric(field.label, features[field.key])
+                    );
+                });
+            }
+
+            function renderEvents(events) {
+                terminal.textContent = "";
+
+                if (!events || events.length === 0) {
+                    terminal.textContent = "No events returned.";
+                    return;
+                }
+
+                terminal.textContent = events.join("\n");
+            }
+
+            function renderTrainingStatus(data) {
+                const lines = [
+                    "PPO TRAINING STATUS: " + String(data.status || "unknown").toUpperCase()
+                ];
+
+                if (data.run_id) lines.push("Run ID: " + data.run_id);
+                if (data.algorithm) lines.push("Algorithm: " + data.algorithm);
+                if (data.symbol) lines.push("Instrument: " + data.symbol);
+                if (data.timeframe) lines.push("Timeframe: " + data.timeframe);
+                if (data.mode) lines.push("Mode: " + data.mode);
+
+                const selectedSymbol = symbolSelect.value;
+                const selectedTimeframe = timeframeSelect.value;
+
+                if (
+                    (data.status === "running" || data.status === "starting") &&
+                    data.symbol && data.timeframe &&
+                    (data.symbol !== selectedSymbol ||
+                     data.timeframe !== selectedTimeframe)
+                ) {
+                    lines.push(
+                        "NOTICE: Active training is for " +
+                        data.symbol + " / " + data.timeframe +
+                        ", while the current selection is " +
+                        selectedSymbol + " / " + selectedTimeframe + "."
+                    );
+                }
+
+                const progress = data.progress || {};
+                if (progress.current_timesteps !== undefined) {
+                    lines.push(
+                        "Timesteps: " +
+                        formatValue(progress.current_timesteps) + " / " +
+                        formatValue(progress.total_timesteps)
+                    );
+                    lines.push(
+                        "Progress: " +
+                        formatValue(progress.progress_pct) + "%"
+                    );
+                    lines.push(
+                        "Elapsed: " +
+                        formatValue(progress.elapsed_seconds) + " seconds"
+                    );
+                    lines.push(
+                        "Mean Episode Reward: " +
+                        formatValue(progress.mean_episode_reward)
+                    );
+                }
+
+                if (data.training_samples) {
+                    lines.push("Training Samples: " + formatValue(data.training_samples));
+                }
+
+                if (data.reward_total !== undefined) {
+                    lines.push("Validation Reward: " + formatValue(data.reward_total));
+                }
+
+                if (data.validation) {
+                    lines.push("Validation Results:");
+                    lines.push(JSON.stringify(data.validation, null, 2));
+                }
+
+                if (data.artifact_path) {
+                    lines.push("Model Artifact: " + data.artifact_path);
+                }
+
+                if (data.error) lines.push("ERROR: " + data.error);
+                if (data.message) lines.push(data.message);
+
+                trainingTerminal.textContent = lines.join("\n");
+
+                const active = data.status === "running" ||
+                    data.status === "starting";
+
+                trainingButton.disabled = active;
+                trainingButton.textContent = active
+                    ? "PPO Training Running..."
+                    : "Start PPO Training";
+
+                trainingWasRunning = active;
+            }
+
+            async function loadTrainingStatus() {
+                try {
+                    const url = new URL(
+                        "/rl-prediction/api/training/status/",
+                        window.location.origin
+                    );
+                    url.searchParams.set("symbol", symbolSelect.value);
+                    url.searchParams.set("timeframe", timeframeSelect.value);
+                    const modeEl = document.getElementById("mode");
+                    if (modeEl) url.searchParams.set("mode", modeEl.value);
+
+                    const response = await fetch(url.toString(), {
+                        cache: "no-store",
+                        headers: { "Accept": "application/json" }
+                    });
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.error || "Could not read training status.");
+                    }
+
+                    renderTrainingStatus(data);
+                } catch (error) {
+                    trainingTerminal.textContent =
+                        "TRAINING STATUS ERROR\n" + error.message;
+                }
+            }
+
+            async function startTraining() {
+                if (trainingButton.disabled) return;
+
+                trainingButton.disabled = true;
+                trainingButton.textContent = "Starting PPO...";
+                trainingTerminal.textContent =
+                    "Submitting PPO training request...";
+
+                try {
+                    const body = new URLSearchParams();
+                    body.set("symbol", symbolSelect.value);
+                    body.set("timeframe", timeframeSelect.value);
+                    const modeEl = document.getElementById("mode");
+                    const stepsEl = document.getElementById("timesteps");
+                    if (modeEl) body.set("mode", modeEl.value);
+                    if (stepsEl) body.set("timesteps", stepsEl.value);
+
+                    const response = await fetch(
+                        "/rl-prediction/api/training/start/",
+                        {
+                            method: "POST",
+                            cache: "no-store",
+                            headers: {
+                                "Accept": "application/json",
+                                "Content-Type": "application/x-www-form-urlencoded",
+                                "X-CSRFToken": csrfToken
+                            },
+                            body: body.toString()
+                        }
+                    );
+
+                    const data = await response.json();
+
+                    if (response.status === 409) {
+                        await loadTrainingStatus();
+                        return;
+                    }
+
+                    if (!response.ok && response.status !== 202) {
+                        throw new Error(data.error || data.message ||
+                            "Could not start PPO training.");
+                    }
+
+                    trainingTerminal.textContent =
+                        data.message || "Training request accepted.";
+
+                    await loadTrainingStatus();
+                } catch (error) {
+                    trainingButton.disabled = false;
+                    trainingButton.textContent = "Start PPO Training";
+                    trainingTerminal.textContent =
+                        "TRAINING START ERROR\n" + error.message;
+                }
+            }
+
+            async function loadPrediction() {
+                const box = document.getElementById("v2-prediction-status");
+                const weightsBox = document.getElementById("v2-weights-terminal");
+                if (!box) return;
+                try {
+                    const url = new URL("/rl-prediction/api/predict/", window.location.origin);
+                    url.searchParams.set("symbol", symbolSelect.value);
+                    url.searchParams.set("timeframe", timeframeSelect.value);
+                    const modeEl = document.getElementById("mode");
+                    if (modeEl) url.searchParams.set("mode", modeEl.value);
+                    const resp = await fetch(url.toString(), { cache: "no-store", headers: { "Accept": "application/json" } });
+                    const data = await resp.json();
+                    if (!resp.ok || data.status !== "ok") {
+                        box.className = "status warning";
+                        box.textContent = data.message || data.error || "No trained v2 model for this selection.";
+                        renderMetrics("v2-prediction-metrics", [], {});
+                        renderMetrics("v2-indicators-metrics", [], {});
+                        if (weightsBox) weightsBox.textContent = "No trained v2 weights available for this selection.";
+                        return;
+                    }
+                    box.className = "status ok";
+                    box.textContent = "PAPER SIGNAL: " + data.signal + " (" + data.model_mode + " | Run " + data.model_run_id.slice(0, 8) + ")";
+                    const val = data.validation || {};
+                    const probs = data.probabilities || {};
+                    renderMetrics("v2-prediction-metrics", [
+                        { label: "Paper Signal", key: "signal" },
+                        { label: "Model Mode", key: "model_mode" },
+                        { label: "Contract", key: "contract_symbol" },
+                        { label: "Candle Time", key: "candle_time" },
+                        { label: "Prob Flat %", key: "p_flat" },
+                        { label: "Prob Long %", key: "p_long" },
+                        { label: "Prob Short %", key: "p_short" },
+                        { label: "Val Return %", key: "val_ret" },
+                        { label: "Val Drawdown %", key: "val_dd" },
+                        { label: "Val Trades", key: "val_trades" },
+                    ], {
+                        signal: data.signal, model_mode: data.model_mode,
+                        contract_symbol: data.contract_symbol, candle_time: data.candle_time,
+                        p_flat: probs.flat ?? probs.hold, p_long: probs.long, p_short: probs.short,
+                        val_ret: val.portfolio_return_pct, val_dd: val.worst_contract_drawdown_pct, val_trades: val.total_trades,
+                    });
+                    renderMetrics("v2-indicators-metrics", [
+                        { label: "Supertrend (10,3)", key: "supertrend" },
+                        { label: "RSI (14)", key: "rsi_14" },
+                        { label: "RSI 80/20 State", key: "rsi_signal" },
+                        { label: "EMA 9/21 Dist %", key: "ema_trend_dist_pct" },
+                        { label: "EMA 50 Dist %", key: "ema_50_dist_pct" },
+                        { label: "Candle Pattern+Vol", key: "candle_pattern" },
+                        { label: "Futures Buildup", key: "fut_buildup" },
+                        { label: "Long Buildup %", key: "fut_long_buildup_pct" },
+                        { label: "Short Buildup %", key: "fut_short_buildup_pct" },
+                        { label: "CE-PE OI Diff %", key: "ce_pe_oi_diff_pct" },
+                        { label: "PCR Reversal %ile", key: "pcr_oi_percentile" },
+                        { label: "Round Level Dist %", key: "round_level_dist_pct" },
+                    ], data.v2_indicators || {});
+                    if (weightsBox) weightsBox.textContent = JSON.stringify(data.learned_weights_pct || {}, null, 2);
+                } catch (err) {
+                    box.className = "status error";
+                    box.textContent = "Prediction load error: " + err.message;
+                }
+            }
+            const _modeSel = document.getElementById("mode");
+            if (_modeSel) { _modeSel.addEventListener("change", () => { loadPrediction(); loadTrainingStatus(); }); }
+
+            async function loadFeatures() {
+                const symbol = symbolSelect.value;
+                const timeframe = timeframeSelect.value;
+
+                refreshButton.disabled = true;
+                refreshButton.textContent = "Loading...";
+
+                statusBox.className = "status";
+                statusBox.textContent = "Extracting market features...";
+
+                try {
+                    const url = new URL(
+                        "/rl-prediction/api/features/",
+                        window.location.origin
+                    );
+
+                    url.searchParams.set("symbol", symbol);
+                    url.searchParams.set("timeframe", timeframe);
+
+                    const response = await fetch(url.toString(), {
+                        method: "GET",
+                        cache: "no-store",
+                        headers: {
+                            "Accept": "application/json"
+                        }
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok || data.status === "error") {
+                        throw new Error(data.error || "Feature extraction failed.");
+                    }
+
+                    const features = data.features || {};
+
+                    statusBox.className = "status " +
+                        (data.status === "ok" ? "ok" : "warning");
+
+                    statusBox.textContent =
+                        "Feature extraction status: " + data.status +
+                        " | Futures: " + formatValue(features.futures_status) +
+                        " | Options: " + formatValue(features.options_status);
+
+                    renderMetrics("futures-metrics", [
+                        { label: "Current Contract", key: "current_contract" },
+                        { label: "Current Expiry", key: "current_expiry" },
+                        { label: "Next Contract", key: "next_contract" },
+                        { label: "Next Expiry", key: "next_expiry" },
+                        { label: "Futures Status", key: "futures_status" },
+                        { label: "Latest Candle Time", key: "candle_time" },
+                        { label: "Open", key: "open" },
+                        { label: "High", key: "high" },
+                        { label: "Low", key: "low" },
+                        { label: "Close", key: "close" },
+                        { label: "Volume", key: "volume" },
+                        { label: "Open Interest", key: "open_interest" },
+                        { label: "OI Change", key: "futures_oi_change" },
+                        { label: "Candle Age (minutes)", key: "futures_age_minutes" },
+                        { label: "Completed Candles", key: "candle_count" }
+                    ], features);
+
+                    renderMetrics("technical-metrics", [
+                        { label: "EMA 12", key: "ema_12" },
+                        { label: "EMA 26", key: "ema_26" },
+                        { label: "RSI 14", key: "rsi_14" },
+                        { label: "Return %", key: "return_pct" },
+                        { label: "Index Close", key: "index_close" },
+                        { label: "Index Available", key: "index_available" },
+                        { label: "Index Candle Count", key: "index_candle_count" },
+                        { label: "Index Candle Age", key: "index_age_minutes" }
+                    ], features);
+
+                    
+                    renderMetrics("options-metrics", [
+                        { label: "Options Status", key: "options_status" },
+                        { label: "Options Available", key: "options_available" },
+                        { label: "Options Age (minutes)", key: "options_age_minutes" },
+                        { label: "Options Stale", key: "options_stale" },
+                        { label: "Option Expiry", key: "option_expiry" },
+                        { label: "Option Contracts", key: "option_contract_count" },
+
+                        { label: "CE Total OI", key: "ce_total_oi" },
+                        { label: "PE Total OI", key: "pe_total_oi" },
+                        { label: "CE OI Change", key: "ce_oi_change" },
+                        { label: "PE OI Change", key: "pe_oi_change" },
+
+                        { label: "Prediction-aligned PCR", key: "pcr_oi" },
+                        { label: "Prediction PCR Source", key: "pcr_source" },
+                        { label: "Contract PCR (Diagnostic)", key: "contract_pcr_oi" },
+
+                        { label: "Latest Market PCR", key: "latest_options_pcr_oi" },
+                        { label: "Latest PCR Source", key: "latest_options_pcr_source" },
+                        { label: "Latest PCR Snapshot", key: "latest_options_snapshot_time" },
+                        { label: "Latest PCR Expiry", key: "latest_options_expiry" },
+                        { label: "Latest CE Aggregate OI", key: "latest_options_call_oi" },
+                        { label: "Latest PE Aggregate OI", key: "latest_options_put_oi" },
+                        { label: "Latest PCR Age (minutes)", key: "latest_options_age_minutes" },
+
+                        { label: "PCR Volume", key: "pcr_volume" },
+                        { label: "CE Maximum OI Wall", key: "ce_max_oi_wall" },
+                        { label: "PE Maximum OI Wall", key: "pe_max_oi_wall" },
+
+                        { label: "Average IV", key: "average_iv" },
+                        { label: "Average Delta", key: "average_delta" },
+                        { label: "Average Gamma", key: "average_gamma" },
+                        { label: "Average Theta", key: "average_theta" },
+                        { label: "Average Vega", key: "average_vega" }
+                    ], features);
+
+                    renderMetrics("source-metrics", [
+                        { label: "Futures Source", key: "futures_data_source" },
+                        { label: "Index Source", key: "index_data_source" },
+                        { label: "Options Source", key: "options_data_source" },
+                        { label: "Futures Detail", key: "futures_status_detail" },
+                        { label: "Options Detail", key: "options_status_detail" },
+                        { label: "Options Snapshot Time", key: "option_snapshot_time" }
+                    ], features);
+
+                    renderEvents(data.events);
+                    await loadPrediction();
+
+                    lastUpdated.textContent =
+                        "Last updated: " + formatValue(data.timestamp);
+
+                } catch (error) {
+                    statusBox.className = "status error";
+                    statusBox.textContent = "Error: " + error.message;
+
+                    terminal.textContent =
+                        "FEATURE EXTRACTION ERROR\n" + error.message;
+
+                } finally {
+                    refreshButton.disabled = false;
+                    refreshButton.textContent = "Refresh Analysis";
+                }
+            }
+
+            refreshButton.addEventListener("click", loadFeatures);
+            trainingButton.addEventListener("click", startTraining);
+            window.setInterval(loadTrainingStatus, 3000);
+            symbolSelect.addEventListener("change", loadTrainingStatus);
+            timeframeSelect.addEventListener("change", loadTrainingStatus);
+            loadTrainingStatus();
+            marketRefreshButton.addEventListener("click", startMarketRefresh);
+            checkMarketRefreshStatus();
+            window.setInterval(checkMarketRefreshStatus, 10000);
+            window.setInterval(loadFeatures, 300000);
+
+            symbolSelect.addEventListener("change", loadFeatures);
+
+            timeframeSelect.addEventListener("change", loadFeatures);
+
+            loadFeatures();
+        })();
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,5 @@
+Django==6.1.2
+djangorestframework==3.18.3
+fyers-apiv3==3.2.0
+psycopg[binary]>=3.2,<4
+python-dotenv>=1,<2

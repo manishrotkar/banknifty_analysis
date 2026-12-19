@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isoquant | Market Overview (5-Second Pulse)</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 22px; background: #0e1520; color: #e5eaf2; font-family: Arial, sans-serif; }
+        .container { max-width: 1560px; margin: auto; }
+        .nav { display: flex; flex-wrap: wrap; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #2b3a4f; }
+        .nav a { color: #a9bdd8; text-decoration: none; font-size: 14px; }
+        .nav a:hover, .nav a.active { color: #fff; font-weight: 700; }
+        .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin-top: 18px; }
+        h1 { margin: 0; font-size: 26px; }
+        .sub { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+        .mood-banner { padding: 12px 18px; border-radius: 10px; font-weight: 700; font-size: 15px; border: 1px solid #334155; }
+        .mood-bull { background: #14532d; color: #86efac; border-color: #22c55e; }
+        .mood-bear { background: #7f1d1d; color: #fca5a5; border-color: #ef4444; }
+        .mood-neutral { background: #451a03; color: #fde68a; border-color: #f59e0b; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 16px; }
+        .kpi { background: #162233; border: 1px solid #2c3d55; border-radius: 10px; padding: 14px; }
+        .kpi-lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+        .kpi-val { font-size: 21px; font-weight: 700; margin-top: 6px; color: #f8fafc; }
+        .kpi-sub { font-size: 11.5px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
+
+        .panel { background: #162233; border: 1px solid #2c3d55; border-radius: 10px; padding: 16px; margin-top: 16px; }
+        .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+        .panel h2 { margin: 0; font-size: 16px; color: #f1f5f9; }
+        .two-col { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; }
+        .three-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+        .heat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px; }
+        .heat-card { border-radius: 8px; padding: 11px 12px; border: 1px solid #334155; background: #0f1826; transition: transform 0.12s; }
+        .heat-card:hover { transform: translateY(-2px); }
+        .heat-up { background: linear-gradient(145deg, rgba(20,83,45,0.65), #0f1826); border-color: #22c55e; }
+        .heat-dn { background: linear-gradient(145deg, rgba(127,29,29,0.65), #0f1826); border-color: #ef4444; }
+        .heat-sym { font-weight: 700; font-size: 14px; color: #f8fafc; display: flex; justify-content: space-between; }
+        .heat-px { font-size: 15px; font-weight: 700; margin-top: 4px; }
+        .heat-meta { font-size: 11px; color: #cbd5e1; margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { padding: 8px 9px; border-bottom: 1px solid #263549; text-align: left; }
+        th { color: #9fb3cc; font-size: 11px; text-transform: uppercase; background: #111b2a; }
+        .pos { color: #4ade80; font-weight: 700; }
+        .neg { color: #f87171; font-weight: 700; }
+        .muted { color: #94a3b8; font-size: 11.5px; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+        .b-long { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
+        .b-short { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; }
+        .b-exit { background: #9a3412; color: #fed7aa; border: 1px solid #f97316; }
+        .b-flat { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; }
+        .quick-links { display: flex; flex-wrap: wrap; gap: 8px; }
+        .btn { padding: 8px 12px; border-radius: 6px; border: 1px solid #3b82f6; background: #2563eb; color: #fff; font-weight: 600; font-size: 12.5px; cursor: pointer; text-decoration: none; }
+        .btn.ghost { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+        @media (max-width: 1024px) { .two-col { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <nav class="nav">
+        <a href="/overview/" class="active">Overview</a>
+        <a href="/">Futures</a>
+        <a href="/options/">Option Chain</a>
+        <a href="/indicators/">Indicators</a>
+        <a href="/advanced-strategy/">Strategy Builder</a>
+        <a href="/backtesting/">Backtesting</a>
+        <a href="/rl-prediction/paper-trading/">Paper Trading</a>
+        <a href="/data-centre/">Data Centre</a>
+        <a href="/rl-agent/">RL Agent</a>
+        <a href="/rl-prediction/">RL Prediction</a>
+    </nav>
+
+    <div class="header-row">
+        <div>
+            <h1>ISOQUANT Market Overview &mdash; 5-Second Broad-Based Pulse</h1>
+            <div class="sub">BANKNIFTY + 11 Banking Stocks · Breadth, Options PCR/Straddle Decay, FII/DII Flows, Adaptive Brain Signals &amp; Auto-Expiry Rollover</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <div id="mood-banner" class="mood-banner mood-neutral">Loading Market Pulse...</div>
+            <button id="btn-reload" class="btn" type="button">Refresh Pulse</button>
+        </div>
+    </div>
+
+    <div class="kpi-grid" id="overview-kpis">
+        <div class="kpi"><div class="kpi-lbl">Loading</div><div class="kpi-val">...</div></div>
+    </div>
+
+    <div class="two-col">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>BANKNIFTY + 11 Banking Stocks Heatmap (Spot, % Move, PCR, Max Pain &amp; Buildup)</h2>
+                <span class="muted" id="ov-updated">Loading...</span>
+            </div>
+            <div class="heat-grid" id="heatmap-grid"></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Adaptive Brain Active &amp; Actionable Signals (1h)</h2>
+                <a class="btn ghost" href="/rl-prediction/paper-trading/">Open Live Paper Trading →</a>
+            </div>
+            <table>
+                <thead><tr><th>Scrip</th><th>Action</th><th>LTP / SL</th><th>LCB EV</th></tr></thead>
+                <tbody id="signals-body"><tr><td colspan="4" class="muted">Loading adaptive signals...</td></tr></tbody>
+            </table>
+            <div style="margin-top:14px;" class="quick-links">
+                <a class="btn ghost" href="/advanced-strategy/">Strategy Builder &amp; Paper Portfolio</a>
+                <a class="btn ghost" href="/backtesting/">Multi-Scenario Backtester</a>
+                <a class="btn ghost" href="/data-centre/">Unified Data Centre</a>
+                <a class="btn ghost" href="/indicators/">Advanced Indicators</a>
+            </div>
+        </section>
+    </div>
+
+    <div class="three-col">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>NSE Institutional Flow (FII / DII Cash &amp; Delivery Leaders)</h2>
+                <span class="muted">Official NSE Data</span>
+            </div>
+            <div id="fii-box" class="muted">Loading FII/DII flows...</div>
+            <table style="margin-top:10px;">
+                <thead><tr><th>Bank Stock</th><th>Delivery %</th><th>Day Chg %</th></tr></thead>
+                <tbody id="delivery-body"><tr><td colspan="3" class="muted">Loading...</td></tr></tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>BANKNIFTY Intraday Straddle &amp; Strangle Decay (Theta Pulse)</h2>
+                <a class="btn ghost" href="/advanced-strategy/">Full Decay Tracker →</a>
+            </div>
+            <table>
+                <thead><tr><th>Pair</th><th>Start ₹</th><th>Latest ₹</th><th>Decay %</th></tr></thead>
+                <tbody id="straddle-body"><tr><td colspan="4" class="muted">Loading straddle decay...</td></tr></tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Adaptive Brain Learned Drivers &amp; Auto-Expiry Rollover</h2>
+                <span class="muted" id="ov-best-tf">Best TF: —</span>
+            </div>
+            <div id="brain-roll-box" class="muted">Loading brain &amp; rollover status...</div>
+        </section>
+    </div>
+</div>
+
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+const pct = (v, d=2) => v == null ? "—" : `<span class="${Number(v) >= 0 ? "pos" : "neg"}">${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(d)}%</span>`;
+
+async function loadOverview() {
+    const btn = document.getElementById("btn-reload");
+    btn.disabled = true;
+    try {
+        const resp = await fetch("/overview/api/summary/");
+        const d = await resp.json();
+        if (!resp.ok || d.status !== "ok") throw new Error(d.error || "Failed to load overview");
+
+        const mv = d.market_verdict || {};
+        const bn = mv.banknifty || {};
+        const ro = d.expiry_rollover || {};
+        const inst = d.institutional || {};
+        const sigs = d.adaptive_signals || {};
+
+        const banner = document.getElementById("mood-banner");
+        banner.className = `mood-banner mood-${mv.tone || "neutral"}`;
+        banner.textContent = `${mv.mood || "MARKET PULSE"} · ${mv.advances ?? 0}▲ / ${mv.declines ?? 0}▼`;
+        document.getElementById("ov-updated").textContent = `Updated: ${d.generated_at_ist}`;
+
+        const fiiNet = inst.fii_cash ? Number(inst.fii_cash.net_value_cr || 0) : null;
+        const diiNet = inst.dii_cash ? Number(inst.dii_cash.net_value_cr || 0) : null;
+
+        document.getElementById("overview-kpis").innerHTML = `
+            <div class="kpi">
+                <div class="kpi-lbl">BANKNIFTY Spot &amp; Move</div>
+                <div class="kpi-val">₹${bn.spot ? Number(bn.spot).toLocaleString("en-IN") : "—"} ${pct(bn.change_pct)}</div>
+                <div class="kpi-sub">PCR: <strong>${bn.pcr_oi ?? "—"}</strong> · ATM IV: <strong>${bn.atm_iv_pct ?? "—"}%</strong> · Max Pain: <strong>${bn.max_pain ?? "—"}</strong></div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-lbl">Banking Breadth (12 Scrips)</div>
+                <div class="kpi-val"><span class="pos">${mv.advances ?? 0} Up</span> / <span class="neg">${mv.declines ?? 0} Down</span></div>
+                <div class="kpi-sub">Sector Avg Move: ${pct(mv.avg_change_pct)} · Tech Regime: <strong>${esc(mv.market_regime)}</strong></div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-lbl">NSE FII / DII Cash Flow</div>
+                <div class="kpi-val" style="font-size:17px;">FII: <span class="${(fiiNet||0)>=0?'pos':'neg'}">${fiiNet!=null ? `${fiiNet>=0?'+':''}₹${fiiNet.toFixed(0)}Cr` : "—"}</span></div>
+                <div class="kpi-sub">DII: <span class="${(diiNet||0)>=0?'pos':'neg'}">${diiNet!=null ? `${diiNet>=0?'+':''}₹${diiNet.toFixed(0)}Cr` : "—"}</span> (${esc(inst.fii_cash?.date || "Latest")})</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-lbl">Active Expiry (Auto-Rollover)</div>
+                <div class="kpi-val" style="font-size:16px;">${esc(ro.active_expiry_date || "—")} (${ro.days_to_expiry ?? "—"}d)</div>
+                <div class="kpi-sub">${esc(ro.active_contract || "—")}<br>Next Roll: ${esc(ro.next_contract || "Armed")}</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-lbl">Adaptive Brain Signals (1h)</div>
+                <div class="kpi-val">${sigs.counts?.actionable_now ?? 0} Actionable</div>
+                <div class="kpi-sub"><span class="pos">${sigs.counts?.active_long ?? 0}L</span> / <span class="neg">${sigs.counts?.active_short ?? 0}S</span> / ${sigs.counts?.flat ?? 0}F · Best Overall TF: <strong>${esc(sigs.overall_best_tf)}</strong></div>
+            </div>
+        `;
+
+        // Heatmap
+        const rows = d.heatmap_rows || [];
+        document.getElementById("heatmap-grid").innerHTML = rows.map(r => {
+            const chg = Number(r.change_pct || 0);
+            const cls = chg > 0.15 ? "heat-up" : (chg < -0.15 ? "heat-dn" : "");
+            return `
+                <div class="heat-card ${cls}">
+                    <div class="heat-sym"><span>${esc(r.symbol)}</span><span>${pct(chg)}</span></div>
+                    <div class="heat-px">₹${r.spot ? Number(r.spot).toLocaleString("en-IN") : "—"}</div>
+                    <div class="heat-meta">
+                        <span>PCR: <strong>${r.pcr_oi ?? "—"}</strong></span>
+                        <span>IV: ${r.atm_iv_pct ?? "—"}%</span>
+                    </div>
+                    <div class="heat-meta">
+                        <span>MP: ${r.max_pain ?? "—"}</span>
+                        <span>${esc(r.oi_buildup || r.sentiment || "")}</span>
+                    </div>
+                </div>
+            `;
+        }).join("") || `<div class="muted">No stock snapshots loaded yet.</div>`;
+
+        // Adaptive signals
+        const acts = sigs.actionable_and_open || [];
+        document.getElementById("signals-body").innerHTML = acts.length ? acts.map(a => `
+            <tr>
+                <td><strong>${esc(a.symbol)}</strong><div class="muted">${esc(a.prev_position)} → ${esc(a.target_signal)}</div></td>
+                <td><span class="badge b-${esc(a.tone || "flat")}">${esc(a.action)}</span></td>
+                <td>₹${a.live_price ?? "—"}<div class="muted">${a.sl ? `SL ₹${a.sl}` : "Exit/Flat"}</div></td>
+                <td>${a.ev != null ? pct(a.ev, 3) : "—"}</td>
+            </tr>
+        `).join("") : `<tr><td colspan="4" class="muted">All 12 symbols currently FLAT (Adaptive LCB gate avoiding noisy churn).</td></tr>`;
+
+        // FII / Delivery
+        document.getElementById("fii-box").innerHTML = inst.fii_cash
+            ? `FII Buy ₹${Number(inst.fii_cash.buy_value_cr||0).toFixed(0)}Cr · Sell ₹${Number(inst.fii_cash.sell_value_cr||0).toFixed(0)}Cr · Net <strong>₹${Number(inst.fii_cash.net_value_cr||0).toFixed(0)}Cr</strong>`
+            : "NSE FII/DII cached snapshot unavailable.";
+        const deliv = inst.top_delivery || [];
+        document.getElementById("delivery-body").innerHTML = deliv.length ? deliv.map(x => `
+            <tr><td><strong>${esc(x.symbol)}</strong></td><td><strong>${Number(x.delivery_pct||0).toFixed(1)}%</strong></td><td>${pct(x.price_change_pct)}</td></tr>
+        `).join("") : `<tr><td colspan="3" class="muted">No delivery rows cached yet.</td></tr>`;
+
+        // Straddle decay
+        const str = (d.banknifty_straddle && d.banknifty_straddle.summary) || [];
+        document.getElementById("straddle-body").innerHTML = str.length ? str.map(s => `
+            <tr><td><strong>${esc(s.label)}</strong></td><td>₹${Number(s.start_combined||0).toFixed(1)}</td><td>₹${Number(s.latest_combined||0).toFixed(1)}</td><td>${pct(s.decay_pct)}</td></tr>
+        `).join("") : `<tr><td colspan="4" class="muted">No intraday straddle snapshots for today yet.</td></tr>`;
+
+        // Brain + rollover
+        document.getElementById("ov-best-tf").textContent = `Best Overall TF: ${sigs.overall_best_tf || "1d"}`;
+        const gw = sigs.group_weights_pct || {};
+        document.getElementById("brain-roll-box").innerHTML = `
+            <div style="margin-bottom:10px; line-height:1.55;">
+                <strong>Active Futures:</strong> ${esc(ro.active_contract || "—")} (Exp ${esc(ro.active_expiry_date || "—")})<br>
+                <strong>Active Options:</strong> Exp ${esc(ro.option_expiry_date || "—")}<br>
+                <strong>Auto-Rollover Target:</strong> ${esc(ro.next_contract || "Pending")} (${esc(ro.next_expiry_date || "—")})
+            </div>
+            <div style="font-size:12px; color:#cbd5e1;">
+                <strong>Adaptive Brain Learned Feature Shares:</strong><br>
+                ${Object.entries(gw).map(([k, v]) => `${esc(k)}: <strong>${v}%</strong>`).join(" · ") || "Not trained yet"}
+            </div>
+        `;
+    } catch (e) {
+        document.getElementById("mood-banner").textContent = `Error: ${e.message}`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+document.getElementById("btn-reload").addEventListener("click", loadOverview);
+loadOverview();
+</script>
+</body>
+</html>

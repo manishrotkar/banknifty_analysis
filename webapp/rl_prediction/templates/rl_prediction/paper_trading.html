@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isoquant | v2 Adaptive Live Paper Trading & Next Action</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #101722;
+            color: #e5eaf2;
+            font-family: Arial, sans-serif;
+        }
+        .container { max-width: 1560px; margin: auto; }
+        .navigation {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid #344154;
+        }
+        .navigation a { color: #a9bdd8; text-decoration: none; }
+        .navigation a:hover, .navigation a.active { color: #ffffff; font-weight: 700; }
+
+        .header-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-top: 22px;
+        }
+        h1 { margin: 0; font-size: 26px; }
+        .subtitle { color: #9baabd; margin: 6px 0 0 0; font-size: 13.5px; }
+
+        .paper-banner {
+            background: #1e293b;
+            border: 1px solid #f59e0b;
+            border-left: 5px solid #f59e0b;
+            color: #fde68a;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .panel {
+            background: #192434;
+            border: 1px solid #344154;
+            border-radius: 10px;
+            padding: 18px;
+            margin-top: 18px;
+        }
+        .panel-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .section-title {
+            margin: 0 0 14px 0;
+            font-size: 17px;
+            color: #f1f5f9;
+        }
+        .panel-header .section-title { margin: 0; }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 12px;
+        }
+        .control-group { display: flex; flex-direction: column; gap: 5px; }
+        label { color: #a9bdd8; font-size: 12px; }
+        select, button {
+            padding: 9px 12px;
+            border-radius: 6px;
+            border: 1px solid #43536b;
+            background: #111c2b;
+            color: #e5eaf2;
+            font-size: 13px;
+        }
+        button {
+            background: #2563eb;
+            border-color: #2563eb;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        button:hover { background: #1d4ed8; }
+        button.secondary { background: #0f766e; border-color: #0f766e; }
+        button.secondary:hover { background: #115e59; }
+        button.purple { background: #6d28d9; border-color: #7c3aed; }
+        button.purple:hover { background: #5b21b6; }
+        button.amber { background: #b45309; border-color: #d97706; }
+        button.amber:hover { background: #92400e; }
+        button.ghost { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+        button.ghost:hover { background: #334155; }
+        a.btn-link {
+            display: inline-block;
+            padding: 9px 12px;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            background: #1e293b;
+            color: #e2e8f0;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        a.btn-link:hover { background: #334155; }
+        .sl-line { color: #fbbf24; font-size: 11px; font-weight: 700; margin-top: 3px; }
+        .ev-line { color: #38bdf8; font-size: 11px; font-weight: 700; margin-top: 2px; }
+        .tag-pill {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            background: #1e3a5f;
+            color: #93c5fd;
+            border: 1px solid #3b82f6;
+        }
+        .tag-pill.guarded { background: #451a03; color: #fcd34d; border-color: #f59e0b; }
+        .tag-pill.rollover { background: #1e1b4b; color: #c4b5fd; border-color: #8b5cf6; }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        .freshness-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 14px;
+            padding: 10px 14px;
+            background: #111c2b;
+            border: 1px solid #2c3a4f;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #cbd5e1;
+        }
+        .freshness-bar strong { color: #f8fafc; }
+
+        .status-msg {
+            margin-top: 12px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background: #243247;
+            border-left: 4px solid #38bdf8;
+            font-size: 13px;
+        }
+        .status-msg.ok { border-left-color: #22c55e; }
+        .status-msg.error { border-left-color: #ef4444; }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .kpi-card {
+            background: #111c2b;
+            border: 1px solid #2d3d54;
+            border-radius: 8px;
+            padding: 12px 14px;
+        }
+        .kpi-card.highlight { border-color: #7c3aed; background: #171a30; }
+        .kpi-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+        .kpi-val { font-size: 20px; font-weight: 700; margin-top: 6px; color: #f8fafc; }
+        .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+        .table-wrap { overflow-x: auto; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        th, td {
+            text-align: left;
+            padding: 10px 10px;
+            border-bottom: 1px solid #2a374b;
+            vertical-align: middle;
+        }
+        th {
+            color: #9fb3cc;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            background: #131e2e;
+            position: sticky;
+            top: 0;
+        }
+        tr:hover td { background: #1e2c40; }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+        }
+        .regime-ADAPTIVE { background: #3b0764; color: #e9d5ff; border: 1px solid #a855f7; }
+        .regime-UPTREND { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
+        .regime-DOWNTREND { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; }
+        .regime-CHOPPY { background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }
+
+        .act-long-action { background: #15803d; color: #ffffff; border: 1px solid #4ade80; font-size: 12px; padding: 6px 10px; }
+        .act-long-hold { background: #14532d; color: #bbf7d0; border: 1px solid #22c55e; }
+        .act-short-action { background: #b91c1c; color: #ffffff; border: 1px solid #f87171; font-size: 12px; padding: 6px 10px; }
+        .act-short-hold { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
+        .act-exit-action { background: #c2410c; color: #ffffff; border: 1px solid #fb923c; font-size: 12px; padding: 6px 10px; }
+        .act-flat-idle { background: #1e293b; color: #94a3b8; border: 1px solid #475569; }
+
+        .tf-best-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #14532d;
+            color: #86efac;
+            border: 1px solid #22c55e;
+        }
+        .tf-cell-best { background: rgba(34, 197, 94, 0.12); border-radius: 6px; padding: 4px 6px; border: 1px solid rgba(34, 197, 94, 0.35); }
+
+        .pos-LONG { color: #4ade80; font-weight: 700; }
+        .pos-SHORT { color: #f87171; font-weight: 700; }
+        .pos-FLAT { color: #94a3b8; }
+
+        .pnl-pos { color: #4ade80; font-weight: 700; }
+        .pnl-neg { color: #f87171; font-weight: 700; }
+        .muted { color: #94a3b8; font-size: 11px; }
+        .reason-line { color: #94a3b8; font-size: 11px; margin-top: 4px; max-width: 280px; line-height: 1.35; }
+        .ind-pills { display: flex; flex-wrap: wrap; gap: 4px; max-width: 290px; }
+        .ind-pill {
+            background: #111c2b;
+            border: 1px solid #2d3d54;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            color: #cbd5e1;
+            white-space: nowrap;
+        }
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+        .group-bar-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        .group-bar-label { width: 155px; color: #cbd5e1; }
+        .group-bar-track { flex: 1; height: 10px; background: #0f172a; border-radius: 5px; overflow: hidden; border: 1px solid #2d3d54; }
+        .group-bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #a855f7); border-radius: 5px; }
+        .group-bar-pct { width: 46px; text-align: right; font-weight: 700; color: #f8fafc; }
+
+        /* Signal Pop-Up Alert Modal */
+        .alert-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.78);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 18px;
+        }
+        .alert-modal-backdrop.open { display: flex; }
+        .alert-modal {
+            width: 100%;
+            max-width: 680px;
+            background: #162235;
+            border: 2px solid #f59e0b;
+            border-radius: 12px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            overflow: hidden;
+            animation: popIn 0.2s ease-out;
+        }
+        @keyframes popIn {
+            from { transform: scale(0.94); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .alert-modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+        }
+        .alert-modal-head h3 { margin: 0; font-size: 17px; color: #fde68a; }
+        .alert-modal-body {
+            padding: 16px 18px;
+            max-height: 62vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .alert-card {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-left: 5px solid #38bdf8;
+            border-radius: 8px;
+            padding: 12px 14px;
+        }
+        .alert-card.long { border-left-color: #22c55e; }
+        .alert-card.short { border-left-color: #ef4444; }
+        .alert-card.exit { border-left-color: #f97316; }
+        .alert-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .alert-modal-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 12px 18px;
+            background: #111c2b;
+            border-top: 1px solid #2d3d54;
+        }
+
+        @media (max-width: 1080px) {
+            .two-col { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <nav class="navigation">
+            <a href="/overview/">Overview</a>
+            <a href="/">Futures</a>
+            <a href="/options/">Option Chain</a>
+            <a href="/indicators/">Indicators</a>
+            <a href="/advanced-strategy/">Strategy Builder</a>
+            <a href="/backtesting/">Backtesting</a>
+            <a href="/rl-prediction/paper-trading/" class="active">Paper Trading</a>
+            <a href="/data-centre/">Data Centre</a>
+            <a href="/rl-agent/">RL Agent</a>
+            <a href="/rl-prediction/">RL Prediction</a>
+        </nav>
+
+        <div class="header-row">
+            <div>
+                <h1>v2 Autonomous Self-Learning Live Paper Trading &amp; Next Action</h1>
+                <p class="subtitle">
+                    Online Bayesian Meta-Agent (learns day-by-day across PPO, Options PCR, Futures Buildup, Learned Technicals &amp; NSE FII/Delivery) &nbsp;|&nbsp; Auto Next-Month Expiry Rollover &nbsp;|&nbsp; 5m/15m/1h/1d Best-Timeframe Matrix
+                </p>
+            </div>
+            <div class="paper-banner">
+                PAPER TRADING &amp; MANUAL GUIDANCE ONLY &mdash; NO LIVE BROKER ORDERS
+            </div>
+        </div>
+
+        <section class="panel">
+            <form id="paper-csrf" hidden>{% csrf_token %}</form>
+            <div class="controls">
+                <div class="control-group">
+                    <label for="regime-policy">Decision Engine</label>
+                    <select id="regime-policy">
+                        <option value="adaptive_brain" selected>Adaptive Self-Learning Brain (Recommended — All Data + Prob Math)</option>
+                        <option value="auto_symbol">Legacy: Auto Per-Symbol Technical Regime</option>
+                        <option value="auto_market">Legacy: BANKNIFTY Market Regime</option>
+                        <option value="uptrend">Force Uptrend (Long Only)</option>
+                        <option value="downtrend">Force Downtrend (Short Only)</option>
+                        <option value="choppy">Force Choppy / Neutral (Both Long &amp; Short)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="session-mode">Overnight Session Rule</label>
+                    <select id="session-mode">
+                        <option value="nse_hybrid" selected>NSE Hybrid (Stocks: Long O/N | BN: Both O/N)</option>
+                        <option value="intraday">Intraday Only (Exit All at 15:15 IST)</option>
+                        <option value="positional">Positional (Carry All Overnight)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="choppy-engine">Choppy / Neutral Engine</label>
+                    <select id="choppy-engine">
+                        <option value="specialists" selected>Long + Short Specialists</option>
+                        <option value="both_flat">1h both_flat PPO Model</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="alert-mode">Enter/Exit Pop-Up &amp; Beep</label>
+                    <select id="alert-mode">
+                        <option value="both" selected>ON (Pop-Up + Beep Sound)</option>
+                        <option value="popup">Pop-Up Only (Muted)</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="auto-refresh">Auto Refresh (60s)</label>
+                    <select id="auto-refresh">
+                        <option value="on" selected>Enabled</option>
+                        <option value="off">Paused</option>
+                    </select>
+                </div>
+                <button id="btn-refresh" type="button">Refresh Live Board</button>
+                <button id="btn-sync" type="button" class="secondary">Log &amp; Evaluate Outcomes</button>
+                <button id="btn-retrain" type="button" class="purple">Retrain Brain &amp; Timeframes</button>
+                <button id="btn-test-alert" type="button" class="amber">Test Pop-Up &amp; Beep</button>
+                <button id="btn-desktop-notif" type="button" class="ghost">Enable Desktop Pop-Up</button>
+                <a class="btn-link" href="/rl-prediction/api/paper-trading/export.csv?timeframe=1h">Export CSV</a>
+            </div>
+
+            <div class="freshness-bar" id="freshness-bar">
+                <span>Loading market data freshness &amp; active expiry contract...</span>
+            </div>
+            <div class="status-msg" id="board-status">Loading live v2 Adaptive Brain signals for all 12 symbols...</div>
+
+            <div class="kpi-grid" id="kpi-grid"></div>
+        </section>
+
+        <section class="panel">
+            <h2 class="section-title">All 12 Symbols &mdash; Live Next-Action Board (1h Completed Candles + Auto Expiry Rollover)</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symbol &amp; Contract</th>
+                            <th>Engine &amp; Regime</th>
+                            <th>Prev Pos</th>
+                            <th>NEXT ACTION (Manual Guide)</th>
+                            <th>Calibrated Prob / EV / Kelly</th>
+                            <th>Prices &amp; Open MTM</th>
+                            <th>Multi-Data Inputs</th>
+                            <th>Paper Log</th>
+                        </tr>
+                    </thead>
+                    <tbody id="action-board-body">
+                        <tr><td colspan="8" class="muted">Loading signals...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Autonomous Self-Learning Brain Diagnostics -->
+        <section class="panel" id="brain-panel">
+            <div class="panel-header">
+                <h2 class="section-title">Autonomous Self-Learning Bayesian Brain &mdash; Learned Weights, Causal Proof &amp; Symbol Reliability</h2>
+                <span class="muted" id="brain-trained-meta">Loading brain diagnostics...</span>
+            </div>
+            <div class="kpi-grid" id="brain-kpi-grid"></div>
+            <div class="two-col" style="margin-top: 16px;">
+                <div>
+                    <h3 style="margin:0 0 10px 0; font-size:14px; color:#cbd5e1;">Learned Multi-Data Group Influence (Not Fixed to Technicals!)</h3>
+                    <div id="brain-group-bars"></div>
+                    <h3 style="margin:18px 0 10px 0; font-size:14px; color:#cbd5e1;">Per-Symbol Bayesian Win-Rate Reliability</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Symbol</th>
+                                    <th>LONG Reliability</th>
+                                    <th>SHORT Reliability</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="brain-symbol-body">
+                                <tr><td colspan="4" class="muted">Loading symbol posteriors...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div>
+                    <h3 style="margin:0 0 10px 0; font-size:14px; color:#cbd5e1;">Learned Feature Weights &amp; Rolling Information Coefficient (IC)</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Feature</th>
+                                    <th>Group</th>
+                                    <th>Learned Weight</th>
+                                    <th>Share %</th>
+                                    <th>Rolling IC</th>
+                                    <th>Learned Role</th>
+                                </tr>
+                            </thead>
+                            <tbody id="brain-features-body">
+                                <tr><td colspan="6" class="muted">Loading learned features...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Multi-Timeframe (5m / 15m / 1h / 1d) Best Timeframe Per Scrip Matrix -->
+        <section class="panel" id="mtf-panel">
+            <div class="panel-header">
+                <h2 class="section-title">Best Timeframe Per Scrip &mdash; Causal Walk-Forward Comparison (`5m` vs `15m` vs `1h` vs `1d` after 0.14% NSE Costs)</h2>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <span class="muted" id="mtf-updated-meta">Loading timeframe comparison...</span>
+                    <button id="btn-refresh-mtf" type="button" class="ghost">Recompute 5m/15m/1h/1d Matrix</button>
+                </div>
+            </div>
+            <div class="kpi-grid" id="mtf-kpi-grid"></div>
+            <div class="table-wrap" style="margin-top: 14px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Scrip</th>
+                            <th>Best Timeframe</th>
+                            <th>5m (Net % / WR / Move÷Cost)</th>
+                            <th>15m (Net % / WR / Move÷Cost)</th>
+                            <th>1h (Net % / WR / Move÷Cost)</th>
+                            <th>1d (Net % / WR / Move÷Cost)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mtf-matrix-body">
+                        <tr><td colspan="6" class="muted">Loading multi-timeframe accuracy matrix...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="two-col">
+            <section class="panel">
+                <h2 class="section-title">Daily Paper Accuracy &amp; Net P&amp;L (Logged History)</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date (IST)</th>
+                                <th>Logged</th>
+                                <th>Eval</th>
+                                <th>Active</th>
+                                <th>Hit Rate</th>
+                                <th>Net % (1x)</th>
+                                <th>Port % (0.25x)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daily-accuracy-body">
+                            <tr><td colspan="7" class="muted">No logged sessions yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2 class="section-title">Per-Symbol Logged Paper Accuracy</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Logged</th>
+                                <th>Eval</th>
+                                <th>Active</th>
+                                <th>Hit Rate</th>
+                                <th>Net % (1x)</th>
+                                <th>Port % (0.25x)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="symbol-accuracy-body">
+                            <tr><td colspan="7" class="muted">No evaluated symbols yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <section class="panel">
+            <h2 class="section-title">Recent Logged Paper Signals &amp; Outcomes</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Candle Time (IST)</th>
+                            <th>Symbol</th>
+                            <th>Regime</th>
+                            <th>Model</th>
+                            <th>Logged Action</th>
+                            <th>Ref Price</th>
+                            <th>Next Bar Close</th>
+                            <th>Bar Move %</th>
+                            <th>Net Trade % (after 0.07%/side)</th>
+                            <th>Result</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-log-body">
+                        <tr><td colspan="10" class="muted">Click "Log &amp; Evaluate Outcomes" to start logging.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- Pop-Up Signal Alert Modal Window -->
+    <div class="alert-modal-backdrop" id="signal-alert-modal" role="dialog" aria-modal="true" aria-labelledby="alert-modal-title">
+        <div class="alert-modal">
+            <div class="alert-modal-head">
+                <h3 id="alert-modal-title">LIVE PAPER SIGNAL TRIGGERED</h3>
+                <button type="button" class="ghost" id="btn-close-modal-x" style="padding:4px 10px;">✕</button>
+            </div>
+            <div class="alert-modal-body" id="alert-modal-body"></div>
+            <div class="alert-modal-foot">
+                <button type="button" class="amber" id="btn-replay-beep">Replay Beep Sound</button>
+                <button type="button" id="btn-ack-modal">Acknowledge &amp; Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const boardBody = document.getElementById("action-board-body");
+        const dailyBody = document.getElementById("daily-accuracy-body");
+        const symbolBody = document.getElementById("symbol-accuracy-body");
+        const recentBody = document.getElementById("recent-log-body");
+        const kpiGrid = document.getElementById("kpi-grid");
+        const freshnessBar = document.getElementById("freshness-bar");
+        const statusEl = document.getElementById("board-status");
+
+        const brainKpiGrid = document.getElementById("brain-kpi-grid");
+        const brainGroupBars = document.getElementById("brain-group-bars");
+        const brainFeaturesBody = document.getElementById("brain-features-body");
+        const brainSymbolBody = document.getElementById("brain-symbol-body");
+        const brainTrainedMeta = document.getElementById("brain-trained-meta");
+
+        const mtfKpiGrid = document.getElementById("mtf-kpi-grid");
+        const mtfMatrixBody = document.getElementById("mtf-matrix-body");
+        const mtfUpdatedMeta = document.getElementById("mtf-updated-meta");
+
+        const sessionSel = document.getElementById("session-mode");
+        const regimeSel = document.getElementById("regime-policy");
+        const choppySel = document.getElementById("choppy-engine");
+        const alertModeSel = document.getElementById("alert-mode");
+        const autoRefreshSel = document.getElementById("auto-refresh");
+
+        const btnRefresh = document.getElementById("btn-refresh");
+        const btnSync = document.getElementById("btn-sync");
+        const btnRetrain = document.getElementById("btn-retrain");
+        const btnTestAlert = document.getElementById("btn-test-alert");
+        const btnDesktopNotif = document.getElementById("btn-desktop-notif");
+        const btnRefreshMtf = document.getElementById("btn-refresh-mtf");
+
+        const alertModal = document.getElementById("signal-alert-modal");
+        const alertModalTitle = document.getElementById("alert-modal-title");
+        const alertModalBody = document.getElementById("alert-modal-body");
+        const btnCloseModalX = document.getElementById("btn-close-modal-x");
+        const btnAckModal = document.getElementById("btn-ack-modal");
+        const btnReplayBeep = document.getElementById("btn-replay-beep");
+
+        const ALERT_STORAGE_KEY = "isoquant_v2_alerted_signals_v1";
+        let audioCtx = null;
+        let lastAlertTone = "long";
+        let latestBoardRows = [];
+
+        function esc(s) {
+            return String(s ?? "").replace(/[&<>"']/g, m => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+            }[m]));
+        }
+
+        function fmtPct(v, digits = 3) {
+            if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+            const n = Number(v);
+            const cls = n > 0 ? "pnl-pos" : (n < 0 ? "pnl-neg" : "muted");
+            const sign = n > 0 ? "+" : "";
+            return `<span class="${cls}">${sign}${n.toFixed(digits)}%</span>`;
+        }
+
+        function actionClass(act) {
+            if (!act) return "act-flat-idle";
+            if (act.tone === "exit") return "act-exit-action";
+            if (act.tone === "long") return act.urgency === "action" ? "act-long-action" : "act-long-hold";
+            if (act.tone === "short") return act.urgency === "action" ? "act-short-action" : "act-short-hold";
+            return "act-flat-idle";
+        }
+
+        // ---------- Web Audio Beep Synthesizer (Offline, Zero External Files) ----------
+        function playSignalBeep(tone = "long") {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!audioCtx) audioCtx = new AudioCtx();
+                if (audioCtx.state === "suspended") audioCtx.resume();
+
+                const now = audioCtx.currentTime;
+                const seq = tone === "long"
+                    ? [[660, 0.0, 0.14], [990, 0.17, 0.22]]
+                    : (tone === "short"
+                        ? [[880, 0.0, 0.14], [520, 0.17, 0.24]]
+                        : [[780, 0.0, 0.11], [780, 0.15, 0.11], [1040, 0.30, 0.18]]);
+
+                seq.forEach(([freq, offset, dur]) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = tone === "exit" ? "triangle" : "sine";
+                    osc.frequency.setValueAtTime(freq, now + offset);
+                    gain.gain.setValueAtTime(0.001, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.28, now + offset + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + dur + 0.02);
+                });
+            } catch (e) {
+                console.warn("Audio beep blocked until user interaction:", e);
+            }
+        }
+
+        function loadAlertedKeys() {
+            try {
+                const raw = localStorage.getItem(ALERT_STORAGE_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return new Set(Array.isArray(arr) ? arr.slice(-200) : []);
+            } catch {
+                return new Set();
+            }
+        }
+
+        function saveAlertedKeys(keySet) {
+            try {
+                localStorage.setItem(ALERT_STORAGE_KEY, JSON.stringify(Array.from(keySet).slice(-200)));
+            } catch { /* ignore */ }
+        }
+
+        function showSignalPopup(triggers, { isTest = false } = {}) {
+            if (!triggers || !triggers.length) return;
+            const firstTone = (triggers[0].next_action && triggers[0].next_action.tone) || "long";
+            lastAlertTone = firstTone;
+
+            alertModalTitle.textContent = isTest
+                ? "TEST ALERT — Signal Pop-Up & Beep Check"
+                : `NEW PAPER TRADING SIGNAL (${triggers.length} Trigger${triggers.length > 1 ? "s" : ""})`;
+
+            alertModalBody.innerHTML = triggers.map(r => {
+                const act = r.next_action || {};
+                const tone = act.tone || "exit";
+                const ad = r.adaptive || null;
+                const evTxt = ad ? `LCB EV: ${Number(ad.expected_ev_pct).toFixed(3)}% | Kelly: ${ad.kelly_pct}%` : `Conf: ${Number(r.confidence_pct || 0).toFixed(1)}%`;
+                const slTxt = r.suggested_stop_loss ? `Suggested SL (1.5×ATR): ₹${r.suggested_stop_loss} (${r.stop_loss_pct}%)` : "No open SL (Exit/Flat)";
+                return `
+                    <div class="alert-card ${esc(tone)}">
+                        <div class="alert-card-top">
+                            <div>
+                                <strong style="font-size:16px; color:#f8fafc;">${esc(r.symbol)}</strong>
+                                <span class="muted" style="margin-left:8px;">${esc(r.contract_symbol)} · ${esc(r.candle_time_ist)}</span>
+                            </div>
+                            <span class="badge ${actionClass(act)}">${esc(act.label)}</span>
+                        </div>
+                        <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px;">
+                            <span><strong>1h Close:</strong> ₹${r.reference_price}</span>
+                            <span><strong>1m LTP:</strong> ₹${r.live_price}</span>
+                            <span><strong>Prev:</strong> ${esc(r.prev_position)} → <strong>Target:</strong> ${esc(r.target_signal)}</span>
+                            <span style="color:#38bdf8;"><strong>${esc(evTxt)}</strong></span>
+                        </div>
+                        <div class="sl-line" style="margin-top:6px;">${esc(slTxt)}</div>
+                        <div class="muted" style="margin-top:6px; line-height:1.4;">${esc(r.decision_reason)}</div>
+                    </div>
+                `;
+            }).join("");
+
+            alertModal.classList.add("open");
+
+            const mode = alertModeSel.value;
+            if (mode === "both" || isTest) {
+                playSignalBeep(firstTone);
+            }
+
+            if (!isTest && "Notification" in window && Notification.permission === "granted") {
+                const top = triggers[0];
+                const label = (top.next_action && top.next_action.label) || top.target_signal;
+                new Notification(`Isoquant v2 Signal: ${top.symbol} — ${label}`, {
+                    body: `${top.contract_symbol} @ ₹${top.live_price} (${triggers.length} signal${triggers.length > 1 ? "s" : ""})`,
+                });
+            }
+        }
+
+        function checkAndFireNewSignalAlerts(rows) {
+            const mode = alertModeSel.value;
+            if (mode === "off" || !Array.isArray(rows)) return;
+            const seen = loadAlertedKeys();
+            const freshTriggers = [];
+            rows.forEach(r => {
+                if (r.status !== "ok" || !r.next_action || r.next_action.urgency !== "action") return;
+                const key = `${r.symbol}|${r.candle_time}|${r.next_action.code}`;
+                if (!seen.has(key)) {
+                    freshTriggers.push(r);
+                    seen.add(key);
+                }
+            });
+            if (freshTriggers.length > 0) {
+                saveAlertedKeys(seen);
+                showSignalPopup(freshTriggers, { isTest: false });
+            }
+        }
+
+        // ---------- Renderers ----------
+        function renderKpis(data) {
+            const c = data.counts || {};
+            const ov = (data.accuracy && data.accuracy.overall) || {};
+            const br = data.brain || {};
+            const wf = br.latest_walkforward || {};
+            const hitStr = ov.hit_rate_pct !== null && ov.hit_rate_pct !== undefined
+                ? `${ov.hit_rate_pct}% (${ov.active_hits}/${ov.active_evaluated})`
+                : "Pending";
+            const ro = data.expiry_rollover || {};
+            const expSub = ro.next_contract
+                ? `Next Roll: ${ro.next_contract} (${ro.next_expiry_date || ""})`
+                : "Auto-rollover armed";
+            kpiGrid.innerHTML = `
+                <div class="kpi-card highlight">
+                    <div class="kpi-label">Active Engine &amp; Market</div>
+                    <div class="kpi-val"><span class="badge regime-${esc(data.regime_policy === "adaptive_brain" ? "ADAPTIVE" : data.market_regime)}">${esc(data.regime_policy === "adaptive_brain" ? "ADAPTIVE BRAIN" : data.market_regime)}</span></div>
+                    <div class="kpi-sub">BN Tech Regime: ${esc(data.market_regime)} | Samples: ${br.samples_seen ?? 0}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Active Expiry (Auto-Roll)</div>
+                    <div class="kpi-val" style="font-size:15px;">${esc(ro.active_expiry_date || "N/A")} ${ro.days_to_expiry !== null && ro.days_to_expiry !== undefined ? `(${ro.days_to_expiry}d)` : ""}</div>
+                    <div class="kpi-sub">${esc(expSub)}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Actionable Now</div>
+                    <div class="kpi-val">${esc(c.actionable_now ?? 0)} / ${esc(c.total_symbols ?? 12)}</div>
+                    <div class="kpi-sub">Enter / Exit / Reverse triggers</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Target Positioning</div>
+                    <div class="kpi-val"><span class="pos-LONG">${c.active_long ?? 0}L</span> / <span class="pos-SHORT">${c.active_short ?? 0}S</span> / <span class="pos-FLAT">${c.flat ?? 0}F</span></div>
+                    <div class="kpi-sub">Long / Short / Flat across 12</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Causal Adaptive Gain</div>
+                    <div class="kpi-val">${wf.walkforward_net_pct !== undefined ? fmtPct(wf.walkforward_net_pct - wf.baseline_net_pct, 2) : "—"}</div>
+                    <div class="kpi-sub">Adaptive WR: ${wf.walkforward_hit_rate_pct ?? "—"}% vs Old: ${hitStr}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Logged History Net (1x)</div>
+                    <div class="kpi-val">${fmtPct(ov.net_return_pct ?? 0)}</div>
+                    <div class="kpi-sub">Costs: ${(ov.total_cost_pct ?? 0).toFixed(2)}% | Logged: ${ov.total_logged ?? 0}</div>
+                </div>
+            `;
+        }
+
+        function renderFreshness(data) {
+            const f = data.data_freshness || {};
+            const nc = data.next_close || {};
+            const ro = data.expiry_rollover || {};
+            const mins = nc.minutes_remaining ? ` (in ~${nc.minutes_remaining} min)` : "";
+            const rollTxt = ro.active_contract
+                ? `${ro.active_contract} (Exp ${ro.active_expiry_date || "?"}) → Auto-Next: ${ro.next_contract || "Pending"}`
+                : "N/A";
+            freshnessBar.innerHTML = `
+                <span><strong>Completed 1h Bar:</strong> ${esc(f.futures_completed_candle)}</span>
+                <span><strong>Latest 1m Futures:</strong> ${esc(f.futures_1m_latest)}</span>
+                <span><strong>Latest Options Chain:</strong> ${esc(f.options_snapshot_latest)}</span>
+                <span><strong>Active Contract &amp; Rollover:</strong> ${esc(rollTxt)}</span>
+                <span><strong>Next 1h Close:</strong> ${esc(nc.next_close_ist)}${mins}</span>
+                <span><strong>Updated:</strong> ${esc(data.generated_at_ist)}</span>
+            `;
+        }
+
+        function renderBoard(rows) {
+            latestBoardRows = rows || [];
+            if (!rows || !rows.length) {
+                boardBody.innerHTML = `<tr><td colspan="8" class="muted">No symbols available.</td></tr>`;
+                return;
+            }
+            boardBody.innerHTML = rows.map(r => {
+                if (r.status !== "ok") {
+                    return `<tr><td><strong>${esc(r.symbol)}</strong></td><td colspan="7" class="muted">${esc(r.message || "Unavailable")}</td></tr>`;
+                }
+                const ind = r.indicators || {};
+                const sp = r.specialists || {};
+                const act = r.next_action || {};
+                const probs = r.probabilities || {};
+                const ad = r.adaptive || null;
+                const ro = r.rollover_info || {};
+                const entryInfo = r.active_entry_price
+                    ? `<div class="muted">Entry: ₹${r.active_entry_price} | MTM: ${fmtPct(r.mtm_pnl_pct)}</div>`
+                    : `<div class="muted">No open paper position</div>`;
+                const slInfo = r.suggested_stop_loss
+                    ? `<div class="sl-line">Manual SL (1.5×ATR): ₹${r.suggested_stop_loss} (${r.stop_loss_pct}%)</div>`
+                    : "";
+                const guardTag = r.guarded
+                    ? `<div class="tag-pill guarded">GUARDED (raw: ${esc(r.raw_signal)})</div>`
+                    : "";
+                const onTag = r.overnight_tag
+                    ? `<div class="tag-pill">${esc(r.overnight_tag)}</div>`
+                    : "";
+                const rollTag = ro.stitched_warmup_bars > 0
+                    ? `<div class="tag-pill rollover">AUTO-ROLLED (${ro.stitched_warmup_bars} warm bars)</div>`
+                    : "";
+                const evBlock = ad
+                    ? `<div class="ev-line">LCB EV: ${ad.expected_ev_pct >= 0 ? "+" : ""}${Number(ad.expected_ev_pct).toFixed(3)}% | Kelly: ${ad.kelly_pct}%</div>
+                       <div class="muted">Sym Rel: L ${ad.sym_long_post_pct}% / S ${ad.sym_short_post_pct}%</div>`
+                    : "";
+
+                return `
+                    <tr>
+                        <td>
+                            <strong>${esc(r.symbol)}</strong>
+                            <div class="muted">${esc(r.contract_symbol)}</div>
+                            <div class="muted">Exp: ${esc(r.active_expiry_date || "—")} · ${esc(r.candle_time_ist)}</div>
+                            ${rollTag}
+                        </td>
+                        <td>
+                            <span class="badge regime-${esc(r.effective_regime)}">${esc(r.effective_regime)}</span>
+                            <div class="muted" style="margin-top:4px;">Model: <strong>${esc(r.model_used)}</strong></div>
+                            ${r.detected_regime !== r.effective_regime ? `<div class="muted">Tech: ${esc(r.detected_regime)}</div>` : ""}
+                        </td>
+                        <td><span class="pos-${esc(r.prev_position)}">${esc(r.prev_position)}</span></td>
+                        <td>
+                            <span class="badge ${actionClass(act)}">${esc(act.label)}</span>
+                            ${guardTag}${onTag}
+                            <div class="reason-line">${esc(r.decision_reason)}</div>
+                        </td>
+                        <td>
+                            <strong>${Number(r.confidence_pct || 0).toFixed(1)}%</strong>
+                            ${evBlock}
+                            <div class="muted">L:${probs.long ?? 0}% | S:${probs.short ?? 0}% | F:${probs.flat ?? 0}%</div>
+                            <div class="muted">PPO: L=${esc(sp.long_only)} (${sp.long_prob ?? 0}%) / S=${esc(sp.short_only)} (${sp.short_prob ?? 0}%)</div>
+                        </td>
+                        <td>
+                            <div>1h Close: <strong>₹${r.reference_price}</strong></div>
+                            <div class="muted">1m LTP: ₹${r.live_price}</div>
+                            ${entryInfo}
+                            ${slInfo}
+                        </td>
+                        <td>
+                            <div class="ind-pills">
+                                <span class="ind-pill">RSI ${ind.rsi_14}</span>
+                                <span class="ind-pill">ST ${esc(ind.supertrend)}</span>
+                                <span class="ind-pill">EMA9 ${ind.ema9_dist_pct > 0 ? "+" : ""}${ind.ema9_dist_pct}%</span>
+                                <span class="ind-pill">EMA9/21 ${ind.ema_trend_dist_pct > 0 ? "+" : ""}${ind.ema_trend_dist_pct}%</span>
+                                <span class="ind-pill">EMA50 ${ind.ema_50_dist_pct > 0 ? "+" : ""}${ind.ema_50_dist_pct}%</span>
+                                <span class="ind-pill">ATR ${ind.atr_pct}%</span>
+                                <span class="ind-pill">${esc(ind.fut_buildup)}</span>
+                                <span class="ind-pill">PCR ${ind.pcr_oi_percentile}%</span>
+                            </div>
+                        </td>
+                        <td>
+                            ${r.logged_for_candle
+                                ? `<span class="badge act-long-hold">LOGGED</span>`
+                                : `<span class="badge act-flat-idle">PENDING LOG</span>`}
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function renderBrainDiagnostics(brain) {
+            if (!brain) return;
+            const wf = brain.latest_walkforward || {};
+            const trainedTxt = brain.last_trained_at
+                ? `Trained: ${brain.last_trained_at.slice(0, 19).replace("T", " ")} IST | Samples: ${brain.samples_seen} (${brain.batches_seen ?? 0} bars)`
+                : "Not trained yet — click Retrain Brain";
+            brainTrainedMeta.textContent = trainedTxt;
+
+            const gain = (wf.walkforward_net_pct !== undefined && wf.baseline_net_pct !== undefined)
+                ? (Number(wf.walkforward_net_pct) - Number(wf.baseline_net_pct))
+                : null;
+
+            brainKpiGrid.innerHTML = `
+                <div class="kpi-card highlight">
+                    <div class="kpi-label">Causal Improvement vs Old</div>
+                    <div class="kpi-val">${gain !== null ? fmtPct(gain, 2) : "—"}</div>
+                    <div class="kpi-sub">Zero look-ahead walk-forward proof</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Adaptive Causal Net %</div>
+                    <div class="kpi-val">${wf.walkforward_net_pct !== undefined ? fmtPct(wf.walkforward_net_pct, 2) : "—"}</div>
+                    <div class="kpi-sub">vs Old Hardcoded: ${wf.baseline_net_pct !== undefined ? fmtPct(wf.baseline_net_pct, 2) : "—"}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Adaptive Causal Hit Rate</div>
+                    <div class="kpi-val">${wf.walkforward_hit_rate_pct !== null && wf.walkforward_hit_rate_pct !== undefined ? `${wf.walkforward_hit_rate_pct}%` : "—"}</div>
+                    <div class="kpi-sub">Active Bars: ${wf.walkforward_trades ?? 0} (anti-churn LCB gate)</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Learned Avg Up / Down Bar</div>
+                    <div class="kpi-val" style="font-size:17px;">+${brain.ewma_up_ret_pct ?? 0}% / -${brain.ewma_dn_ret_pct ?? 0}%</div>
+                    <div class="kpi-sub">Used dynamically for EV &amp; Quarter-Kelly</div>
+                </div>
+            `;
+
+            const gw = brain.group_weights_pct || {};
+            const gwEntries = Object.entries(gw);
+            brainGroupBars.innerHTML = gwEntries.length ? gwEntries.map(([grp, pct]) => `
+                <div class="group-bar-row">
+                    <span class="group-bar-label">${esc(grp)}</span>
+                    <div class="group-bar-track"><div class="group-bar-fill" style="width:${Math.min(100, Number(pct))}%"></div></div>
+                    <span class="group-bar-pct">${Number(pct).toFixed(1)}%</span>
+                </div>
+            `).join("") : `<div class="muted">No learned group weights yet.</div>`;
+
+            const feats = (brain.features || []).slice(0, 12);
+            brainFeaturesBody.innerHTML = feats.length ? feats.map(f => {
+                const wCls = f.weight > 0.01 ? "pnl-pos" : (f.weight < -0.01 ? "pnl-neg" : "muted");
+                const icCls = f.rolling_ic > 0.02 ? "pnl-pos" : (f.rolling_ic < -0.02 ? "pnl-neg" : "muted");
+                return `
+                    <tr>
+                        <td><strong>${esc(f.label)}</strong></td>
+                        <td class="muted">${esc(f.group)}</td>
+                        <td class="${wCls}">${f.weight > 0 ? "+" : ""}${Number(f.weight).toFixed(4)}</td>
+                        <td>${Number(f.importance_pct).toFixed(1)}%</td>
+                        <td class="${icCls}">${f.rolling_ic > 0 ? "+" : ""}${Number(f.rolling_ic).toFixed(4)}</td>
+                        <td class="muted">${esc(f.learned_role)}</td>
+                    </tr>
+                `;
+            }).join("") : `<tr><td colspan="6" class="muted">No features learned yet.</td></tr>`;
+
+            const sp = brain.symbol_posteriors || {};
+            const syms = Object.keys(sp).sort();
+            brainSymbolBody.innerHTML = syms.length ? syms.map(sym => {
+                const l = sp[sym].long ?? 50.0;
+                const s = sp[sym].short ?? 50.0;
+                const st = (l < 36 || s < 36) ? `<span class="tag-pill guarded">THROTTLED SIDE</span>` : `<span class="badge act-long-hold">ACTIVE</span>`;
+                return `
+                    <tr>
+                        <td><strong>${esc(sym)}</strong></td>
+                        <td class="${l >= 50 ? "pnl-pos" : (l < 38 ? "pnl-neg" : "")}">${l.toFixed(1)}%</td>
+                        <td class="${s >= 50 ? "pnl-pos" : (s < 38 ? "pnl-neg" : "")}">${s.toFixed(1)}%</td>
+                        <td>${st}</td>
+                    </tr>
+                `;
+            }).join("") : `<tr><td colspan="4" class="muted">No symbol reliability posteriors yet.</td></tr>`;
+
+            if (brain.mtf_accuracy) {
+                renderMtfMatrix(brain.mtf_accuracy);
+            }
+        }
+
+        function renderMtfMatrix(mtf) {
+            if (!mtf || !mtf.rows) {
+                mtfUpdatedMeta.textContent = "Click 'Recompute 5m/15m/1h/1d Matrix' to evaluate all 4 timeframes.";
+                return;
+            }
+            mtfUpdatedMeta.textContent = `Updated: ${mtf.updated_at_ist} | Overall Best: ${mtf.overall_best_timeframe} | ${mtf.cost_assumption}`;
+
+            const sum = mtf.timeframe_summary || [];
+            mtfKpiGrid.innerHTML = sum.map(s => {
+                const isBest = s.timeframe === mtf.overall_best_timeframe;
+                const m2cColor = s.avg_move_to_cost >= 1.5 ? "pnl-pos" : (s.avg_move_to_cost < 1.0 ? "pnl-neg" : "");
+                return `
+                    <div class="kpi-card ${isBest ? "highlight" : ""}">
+                        <div class="kpi-label">Timeframe ${esc(s.timeframe)} ${isBest ? "★ BEST OVERALL" : ""}</div>
+                        <div class="kpi-val">${fmtPct(s.avg_net_pct, 2)} <span class="muted" style="font-size:12px;">avg net</span></div>
+                        <div class="kpi-sub">
+                            Positive: <strong>${s.positive_symbols}/${s.symbols_evaluated}</strong> | Best for: <strong>${s.best_for_count}</strong> scrips<br>
+                            Avg WR: ${s.avg_hit_rate_pct ?? "—"}% | Move÷Cost: <span class="${m2cColor}">${s.avg_move_to_cost}×</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const tfs = ["5m", "15m", "1h", "1d"];
+            mtfMatrixBody.innerHTML = mtf.rows.map(r => {
+                const cells = tfs.map(tf => {
+                    const c = (r.timeframes || {})[tf];
+                    if (!c) return `<td class="muted">—</td>`;
+                    const isBest = r.best_timeframe === tf;
+                    const wrapCls = isBest ? "tf-cell-best" : "";
+                    const wrTxt = c.hit_rate_pct !== null && c.hit_rate_pct !== undefined ? `${c.hit_rate_pct}%` : "—";
+                    return `
+                        <td>
+                            <div class="${wrapCls}">
+                                <div>${fmtPct(c.net_pct, 2)} <span class="muted">(${wrTxt} WR)</span></div>
+                                <div class="muted">${c.entries} ent · Move÷Cost ${c.move_to_cost_ratio}× · Now: <strong>${esc(c.latest_dir)}</strong></div>
+                            </div>
+                        </td>
+                    `;
+                }).join("");
+                return `
+                    <tr>
+                        <td><strong>${esc(r.symbol)}</strong></td>
+                        <td><span class="tf-best-badge">${esc(r.best_timeframe)}</span></td>
+                        ${cells}
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function renderAccuracy(acc) {
+            const daily = (acc && acc.daily) || [];
+            dailyBody.innerHTML = daily.length ? daily.map(d => `
+                <tr>
+                    <td><strong>${esc(d.date)}</strong></td>
+                    <td>${d.logged}</td>
+                    <td>${d.evaluated}</td>
+                    <td>${d.active_trades}</td>
+                    <td>${d.hit_rate_pct !== null ? `${d.hit_rate_pct}% (${d.hits}/${d.active_trades})` : "—"}</td>
+                    <td>${fmtPct(d.net_pct)}</td>
+                    <td>${fmtPct(d.portfolio_net_pct)}</td>
+                </tr>
+            `).join("") : `<tr><td colspan="7" class="muted">No logged sessions yet.</td></tr>`;
+
+            const syms = (acc && acc.by_symbol) || [];
+            symbolBody.innerHTML = syms.length ? syms.map(s => `
+                <tr>
+                    <td><strong>${esc(s.symbol)}</strong></td>
+                    <td>${s.logged}</td>
+                    <td>${s.evaluated}</td>
+                    <td>${s.active_trades}</td>
+                    <td>${s.hit_rate_pct !== null ? `${s.hit_rate_pct}% (${s.hits}/${s.active_trades})` : "—"}</td>
+                    <td>${fmtPct(s.net_pct)}</td>
+                    <td>${fmtPct(s.portfolio_net_pct)}</td>
+                </tr>
+            `).join("") : `<tr><td colspan="7" class="muted">No evaluated symbols yet.</td></tr>`;
+
+            const recent = (acc && acc.recent) || [];
+            recentBody.innerHTML = recent.length ? recent.map(r => {
+                const o = r.outcome;
+                const resBadge = !o
+                    ? `<span class="badge act-flat-idle">AWAITING NEXT BAR</span>`
+                    : (o.hit === true
+                        ? `<span class="badge act-long-hold">HIT</span>`
+                        : (o.hit === false
+                            ? `<span class="badge act-short-hold">MISS</span>`
+                            : `<span class="badge act-flat-idle">FLAT</span>`));
+                return `
+                    <tr>
+                        <td>${esc(r.observed_at_ist)}</td>
+                        <td><strong>${esc(r.symbol)}</strong></td>
+                        <td><span class="badge regime-${esc(r.regime)}">${esc(r.regime)}</span></td>
+                        <td>${esc(r.model_used)}</td>
+                        <td>${esc(r.next_action)}</td>
+                        <td>₹${r.reference_price}</td>
+                        <td>${o ? `₹${o.actual_price}` : "—"}</td>
+                        <td>${o ? fmtPct(o.actual_return_pct) : "—"}</td>
+                        <td>${o ? fmtPct(o.net_return_pct) : "—"}</td>
+                        <td>${resBadge}</td>
+                    </tr>
+                `;
+            }).join("") : `<tr><td colspan="10" class="muted">No paper signals logged yet.</td></tr>`;
+        }
+
+        // ---------- API Calls ----------
+        async function loadBoard() {
+            btnRefresh.disabled = true;
+            try {
+                const qs = new URLSearchParams({
+                    timeframe: "1h",
+                    regime_policy: regimeSel.value,
+                    choppy_engine: choppySel.value,
+                    session_mode: sessionSel.value,
+                });
+                const resp = await fetch(`/rl-prediction/api/paper-trading/board/?${qs}`);
+                const data = await resp.json();
+                if (!resp.ok || data.status !== "ok") {
+                    throw new Error(data.error || "Failed to load paper-trading board.");
+                }
+                renderKpis(data);
+                renderFreshness(data);
+                renderBoard(data.rows);
+                renderBrainDiagnostics(data.brain);
+                renderAccuracy(data.accuracy);
+                checkAndFireNewSignalAlerts(data.rows);
+
+                statusEl.className = "status-msg ok";
+                statusEl.textContent = `Live paper board refreshed at ${data.generated_at_ist} (${data.regime_policy}). Actionable triggers now: ${data.counts.actionable_now}.`;
+            } catch (err) {
+                statusEl.className = "status-msg error";
+                statusEl.textContent = `Error: ${err.message}`;
+            } finally {
+                btnRefresh.disabled = false;
+            }
+        }
+
+        async function syncSignals() {
+            btnSync.disabled = true;
+            statusEl.className = "status-msg";
+            statusEl.textContent = "Logging completed 1h signals, evaluating outcomes, and auto-updating Adaptive Brain...";
+            try {
+                const csrf = document.querySelector("#paper-csrf input[name=csrfmiddlewaretoken]").value;
+                const body = new URLSearchParams({
+                    timeframe: "1h",
+                    regime_policy: regimeSel.value,
+                    choppy_engine: choppySel.value,
+                    session_mode: sessionSel.value,
+                });
+                const resp = await fetch("/rl-prediction/api/paper-trading/sync/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "X-CSRFToken": csrf,
+                    },
+                    body: body.toString(),
+                });
+                const data = await resp.json();
+                if (!resp.ok || data.status !== "ok") {
+                    throw new Error(data.error || "Sync failed.");
+                }
+                await loadBoard();
+                statusEl.className = "status-msg ok";
+                statusEl.textContent = `Sync complete: logged ${data.signals_logged} (${data.signals_backfilled ?? 0} backfilled), skipped ${data.signals_already_logged}, evaluated ${data.outcomes_evaluated}, brain_retrained=${data.brain_retrained}.`;
+            } catch (err) {
+                statusEl.className = "status-msg error";
+                statusEl.textContent = `Sync error: ${err.message}`;
+            } finally {
+                btnSync.disabled = false;
+            }
+        }
+
+        async function retrainBrain() {
+            btnRetrain.disabled = true;
+            statusEl.className = "status-msg";
+            statusEl.textContent = "Retraining Autonomous Bayesian Brain & recomputing 5m/15m/1h/1d per-scrip accuracy matrix...";
+            try {
+                const csrf = document.querySelector("#paper-csrf input[name=csrfmiddlewaretoken]").value;
+                const body = new URLSearchParams({ timeframe: "1h", refresh_mtf: "1" });
+                const resp = await fetch("/rl-prediction/api/paper-trading/retrain-brain/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "X-CSRFToken": csrf,
+                    },
+                    body: body.toString(),
+                });
+                const data = await resp.json();
+                if (!resp.ok || data.status !== "ok") {
+                    throw new Error(data.error || "Retrain failed.");
+                }
+                if (data.brain) renderBrainDiagnostics(data.brain);
+                if (data.mtf_accuracy) renderMtfMatrix(data.mtf_accuracy);
+                await loadBoard();
+                const wf = data.walkforward || {};
+                statusEl.className = "status-msg ok";
+                statusEl.textContent = `Adaptive Brain retrained (${wf.samples_learned ?? 0} samples): Causal Net ${wf.adaptive_net_pct}% vs Old ${wf.baseline_net_pct}% (gain ${wf.improvement_net_pct >= 0 ? "+" : ""}${wf.improvement_net_pct}%).`;
+            } catch (err) {
+                statusEl.className = "status-msg error";
+                statusEl.textContent = `Retrain error: ${err.message}`;
+            } finally {
+                btnRetrain.disabled = false;
+            }
+        }
+
+        async function refreshMtfOnly() {
+            btnRefreshMtf.disabled = true;
+            mtfUpdatedMeta.textContent = "Computing strict causal walk-forward across 5m, 15m, 1h, and 1d for all 12 scrips...";
+            try {
+                const resp = await fetch("/rl-prediction/api/paper-trading/timeframe-accuracy/?refresh=1");
+                const data = await resp.json();
+                if (!resp.ok || data.status !== "ok") throw new Error(data.error || "MTF refresh failed.");
+                renderMtfMatrix(data);
+            } catch (err) {
+                mtfUpdatedMeta.textContent = `Error: ${err.message}`;
+            } finally {
+                btnRefreshMtf.disabled = false;
+            }
+        }
+
+        // ---------- Events ----------
+        btnRefresh.addEventListener("click", loadBoard);
+        btnSync.addEventListener("click", syncSignals);
+        btnRetrain.addEventListener("click", retrainBrain);
+        btnRefreshMtf.addEventListener("click", refreshMtfOnly);
+        sessionSel.addEventListener("change", loadBoard);
+        regimeSel.addEventListener("change", loadBoard);
+        choppySel.addEventListener("change", loadBoard);
+
+        btnTestAlert.addEventListener("click", () => {
+            const sample = latestBoardRows.find(r => r.status === "ok" && r.next_action && r.next_action.urgency === "action")
+                || latestBoardRows.find(r => r.status === "ok")
+                || {
+                    symbol: "BANKNIFTY",
+                    contract_symbol: "NSE:BANKNIFTY26DECFUT",
+                    candle_time_ist: "TEST TRIGGER",
+                    reference_price: 64063,
+                    live_price: 64063,
+                    prev_position: "FLAT",
+                    target_signal: "LONG",
+                    suggested_stop_loss: 63665.2,
+                    stop_loss_pct: 0.62,
+                    confidence_pct: 64.5,
+                    adaptive: { expected_ev_pct: 0.145, kelly_pct: 7.2 },
+                    next_action: { code: "ENTER_LONG", label: "ENTER LONG (TEST)", urgency: "action", tone: "long" },
+                    decision_reason: "Sample Adaptive Brain trigger — pop-up window + ascending beep sound verified.",
+                };
+            showSignalPopup([sample], { isTest: true });
+        });
+
+        btnDesktopNotif.addEventListener("click", async () => {
+            if (!("Notification" in window)) {
+                statusEl.className = "status-msg error";
+                statusEl.textContent = "Browser Desktop Notifications are not supported in this browser.";
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            statusEl.className = perm === "granted" ? "status-msg ok" : "status-msg";
+            statusEl.textContent = perm === "granted"
+                ? "Desktop Pop-Up Notifications ENABLED! You will receive OS pop-ups even when this tab is in the background."
+                : `Desktop Notification permission: ${perm}`;
+        });
+
+        const closeModal = () => alertModal.classList.remove("open");
+        btnCloseModalX.addEventListener("click", closeModal);
+        btnAckModal.addEventListener("click", closeModal);
+        alertModal.addEventListener("click", e => { if (e.target === alertModal) closeModal(); });
+        btnReplayBeep.addEventListener("click", () => playSignalBeep(lastAlertTone));
+
+        loadBoard();
+        setInterval(() => {
+            if (autoRefreshSel.value === "on") {
+                loadBoard();
+            }
+        }, 60000);
+    </script>
+</body>
+
+</html>

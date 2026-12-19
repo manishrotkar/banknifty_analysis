@@ -1,0 +1,34 @@
+# Exclude local virtualenvs, secrets, backups, logs, git history, and temp artifacts
+.git/
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# NEVER bake local secrets or FYERS tokens into the Docker image!
+.env
+.env.*
+!.env.docker.example
+access.txt
+access.txt.*
+**/access_token*.json
+
+# Exclude large backups, logs, and scratch files
+webapp/backups/
+webapp/logs/
+webapp/staticfiles/
+webapp/db.sqlite3
+webapp/*.tar.gz
+webapp/threading
+webapp/0
+logs/
+*.log
+_run/
+_tool/
+_setup/
+_probe*.py
+_check_env*.py
+docker_bundles/

@@ -1,0 +1,37 @@
+# Credentials & environment secrets
+.env
+.env.*
+access.txt*
+*token*.json
+*secret*
+*credential*
+
+# Databases & dumps
+*.sqlite3
+*.db
+*.dump
+*.sql
+docker_bundles/
+
+# Docs & CSV exports
+*.md
+*.csv
+webapp/docs/
+
+# Local virtualenvs, binaries, logs & backups
+.venv/
+vendor/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+webapp/backups/
+webapp/staticfiles/
+webapp/logs/
+logs/
+*.log
+*.bak
+*.tmp
+*.backup*
+*.before_*
+*.pre_fix*
+*.bak*

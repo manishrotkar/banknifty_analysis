@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ISOQUANT | RL Agent</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #071014;
+            --panel: #101c22;
+            --border: #23343c;
+            --text: #e3edf0;
+            --muted: #8ba0aa;
+            --green: #42d6a0;
+            --red: #ff7777;
+            --amber: #f2c879;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 14px/1.6 system-ui, sans-serif;
+        }
+
+        main {
+            max-width: 1250px;
+            margin: auto;
+            padding: 24px;
+        }
+
+        a {
+            color: var(--green);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .brand {
+            font-weight: 800;
+            letter-spacing: 2px;
+        }
+
+        .muted,
+        small {
+            color: var(--muted);
+        }
+
+        nav {
+            display: flex;
+            gap: 22px;
+            flex-wrap: wrap;
+            padding: 18px 0;
+            margin: 16px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: clamp(26px, 4vw, 36px);
+            margin: 8px 0;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 0 0 16px;
+        }
+
+        h3 {
+            font-size: 14px;
+            margin: 18px 0 8px;
+        }
+
+        .eyebrow {
+            color: var(--green);
+            font-size: 11px;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+        }
+
+        .controls,
+        .panel,
+        .metric {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+
+        .controls {
+            padding: 16px;
+            display: flex;
+            gap: 12px;
+            align-items: end;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        label {
+            display: grid;
+            gap: 6px;
+            color: var(--muted);
+        }
+
+        select,
+        button {
+            background: #0a151a;
+            color: var(--text);
+            border: 1px solid #344851;
+            border-radius: 7px;
+            padding: 10px 12px;
+            font: inherit;
+        }
+
+        button {
+            background: #174a40;
+            border-color: #24745e;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .metric {
+            padding: 18px;
+            min-width: 0;
+        }
+
+        .metric-label {
+            color: var(--muted);
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+        .value {
+            font-size: 27px;
+            font-weight: 750;
+            margin: 8px 0 3px;
+            overflow-wrap: anywhere;
+        }
+
+        .positive {
+            color: var(--green);
+        }
+
+        .negative {
+            color: var(--red);
+        }
+
+        .neutral {
+            color: var(--amber);
+        }
+
+        .panel {
+            padding: 20px;
+            margin-bottom: 18px;
+            min-width: 0;
+        }
+
+        .component-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .component {
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            min-width: 0;
+        }
+
+        .component span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .component strong {
+            display: block;
+            margin-top: 5px;
+            overflow-wrap: anywhere;
+        }
+
+        .notice {
+            border: 1px solid #665532;
+            background: #211e15;
+            color: #f1d79d;
+            border-radius: 9px;
+            padding: 13px 15px;
+            margin-bottom: 16px;
+        }
+
+        .error {
+            border: 1px solid #763f48;
+            background: #29171b;
+            color: #ffb6bf;
+            border-radius: 9px;
+            padding: 14px;
+            margin: 18px 0;
+        }
+
+        .warning-list {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .warning-list li {
+            margin: 7px 0;
+        }
+
+        footer {
+            color: var(--muted);
+            font-size: 12px;
+            padding: 12px 0 24px;
+        }
+
+        @media (max-width: 850px) {
+
+            .grid,
+            .component-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 520px) {
+            main {
+                padding: 14px;
+            }
+
+            .grid,
+            .component-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            nav {
+                gap: 14px;
+            }
+
+            .value {
+                font-size: 22px;
+            }
+        }
+
+        /* RL Agent detail panels */
+        .rl-detail-panels {
+            margin-top: 18px;
+        }
+
+        .rl-detail-panels .table-wrap {
+            overflow-x: auto;
+            max-width: 100%;
+            margin: 12px 0 18px;
+        }
+
+        .rl-detail-panels table {
+            border-collapse: collapse;
+            width: 100%;
+            min-width: 680px;
+            font-size: 12px;
+        }
+
+        .rl-detail-panels th,
+        .rl-detail-panels td {
+            border-bottom: 1px solid var(--border);
+            padding: 9px 10px;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .rl-detail-panels th {
+            color: var(--muted);
+            font-weight: 650;
+            background: #0a151a;
+        }
+
+        .rl-detail-panels .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .rl-detail-panels .detail-item {
+            min-width: 0;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        .rl-detail-panels .detail-item span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .rl-detail-panels .detail-item strong {
+            display: block;
+            overflow-wrap: anywhere;
+            margin-top: 4px;
+        }
+
+        /* Options expiry comparison layout */
+        .options-expiry-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
+        }
+
+        .options-expiry-grid > .component {
+            min-width: 0;
+        }
+
+        .options-expiry-grid .detail-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .options-expiry-grid .detail-item strong {
+            overflow-wrap: anywhere;
+            word-break: normal;
+            line-height: 1.45;
+        }
+
+        .options-expiry-grid h3 {
+            margin-top: 0;
+            margin-bottom: 12px;
+        }
+
+        .rl-detail-panels .subnote {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 850px) {
+            .rl-detail-panels .detail-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .options-expiry-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .options-expiry-grid .detail-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <header>
+            <div>
+                <div class="brand">
+                    ISOQUANT <span class="muted">/ RL AGENT</span>
+                </div>
+                <div class="muted">Read-only quantitative research terminal</div>
+            </div>
+            <div class="eyebrow">Stored market data · No live refresh</div>
+        </header>
+        <nav aria-label="Dashboard navigation">
+            <a href="/">Futures</a>
+            <a href="/options/">Option Chain</a>
+            <a href="/indicators/">Indicators</a>
+            <a href="/overview/">Overview</a>
+            <a href="/rl-agent/"><strong>RL Agent</strong></a>
+            <a href="/rl-prediction/">RL Prediction</a>
+        </nav>
+        <div class="eyebrow">Directional analysis / Rule-based prototype</div>
+        <h1>RL Agent Dashboard</h1>
+        <p class="muted">
+            Scores range from -100 to +100. They represent directional strength,
+            not calibrated probabilities or guaranteed trading signals.
+        </p>
+        <form class="controls" method="get" action="/rl-agent/">
+            <label>
+                Analysis mode
+                <select name="mode" id="mode">
+                    <option value="intraday" {% if selected_mode == "intraday" %}selected{% endif %}>
+                        Intraday
+                    </option>
+                    <option value="positional" {% if selected_mode == "positional" %}selected{% endif %}>
+                        Positional
+                    </option>
+                </select>
+            </label>
+            <label>
+                Timeframe
+                <select name="timeframe" id="timeframe">
+                    {% for tf in dashboard.available_timeframes %}
+                    <option value="{{ tf }}" {% if selected_timeframe == tf %}selected{% endif %}>
+                        {{ tf }}
+                    </option>
+                    {% empty %}
+                    <option value="1m">1m</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                Instrument
+                <select name="symbol" id="symbol">
+                    {% for symbol in dashboard.symbols %}
+                    <option value="{{ symbol }}" {% if dashboard.selected_symbol == symbol %}selected{% endif %}>
+                        {{ symbol }}
+                    </option>
+                    {% empty %}
+                    <option value="BANKNIFTY">BANKNIFTY</option>
+                    <option value="SBIN">SBIN</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button type="submit">Apply selection</button>
+        </form>
+        {% if error_message %}
+        <div class="error">{{ error_message }}</div>
+        {% elif dashboard and selected_analysis %}
+        {% if not dashboard.overall.complete %}
+        <div class="notice">
+            Current signal coverage: {{ dashboard.overall.coverage_percent }}%.
+            {{ dashboard.overall.available_symbols }} of
+            {{ dashboard.overall.total_symbols }} instruments have usable
+            current scores. Historical scores are shown separately.
+        </div>
+        {% endif %}
+        <section class="grid">
+            <article class="metric">
+                <div class="metric-label">Overall directional score</div>
+                <div class="value">
+                    {{ dashboard.overall.score|default_if_none:"N/A" }}
+                </div>
+                <div>{{ dashboard.overall.label }}</div>
+                <small>
+                    {{ dashboard.overall.available_symbols }} /
+                    {{ dashboard.overall.total_symbols }} instruments available
+                </small>
+            </article>
+            <article class="metric">
+                <div class="metric-label">BANKNIFTY + selected</div>
+                <div class="value">
+                    {{ dashboard.selected_pair.score|default_if_none:"N/A" }}
+                </div>
+                <div>{{ dashboard.selected_pair.label }}</div>
+                <small>Combined directional score</small>
+            </article>
+            <article class="metric">
+                <div class="metric-label">
+                    {{ dashboard.selected_symbol }} current score
+                </div>
+                <div class="value">
+                    {{ selected_analysis.score|default_if_none:"N/A" }}
+                </div>
+                <div>{{ selected_analysis.label }}</div>
+                <small>Current usable components only</small>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Historical score</div>
+                <div class="value">
+                    {{ selected_analysis.historical_score|default_if_none:"N/A" }}
+                </div>
+                <div>Historical context only</div>
+                <small>Not a current trading signal</small>
+            </article>
+        </section>
+        <section class="panel">
+            <h2>Selected instrument: {{ dashboard.selected_symbol }}</h2>
+            <div class="component-grid">
+                <div class="component">
+                    <span>Mode / timeframe</span>
+                    <strong>{{ dashboard.mode }} / {{ dashboard.timeframe }}</strong>
+                </div>
+                <div class="component">
+                    <span>Futures directional score</span>
+                    <strong>{{ selected_analysis.components.futures.score|default_if_none:"N/A" }}</strong>
+                </div>
+                <div class="component">
+                    <span>Technical score</span>
+                    <strong>{{ selected_analysis.components.technical.score|default_if_none:"N/A" }}</strong>
+                </div>
+                <div class="component">
+                    <span>Options directional score</span>
+                    <strong>{{ selected_analysis.components.options.score|default_if_none:"N/A" }}</strong>
+                </div>
+                <div class="component">
+                    <span>Futures positioning</span>
+                    <strong>{{ selected_analysis.components.futures.buildup|default:"N/A" }}</strong>
+                </div>
+                <div class="component">
+                    <span>RSI (14)</span>
+                    <strong>{{ selected_analysis.components.technical.rsi14|default_if_none:"N/A" }}</strong>
+                </div>
+                <div class="component">
+                    <span>Options snapshot status</span>
+                    <strong>{{ selected_analysis.components.options.freshness.status|default:"N/A" }}</strong>
+                </div>
+                <div class="component">
+                    <span>Reversal assessment</span>
+                    <strong>{{ selected_analysis.components.reversal.label|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </section>
+        <div class="rl-detail-panels">
+            <section class="panel">
+                <h2>Futures contracts</h2>
+                <p class="muted">
+                    Each expiry is analysed separately. Current scores require fresh data;
+                    historical scores are shown only for context.
+                </p>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Role</th>
+                                <th>Contract</th>
+                                <th>Expiry</th>
+                                <th>Weight</th>
+                                <th>Current score</th>
+                                <th>Historical score</th>
+                                <th>Futures buildup</th>
+                                <th>Completed bars</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for contract in selected_analysis.components.contracts.contracts %}
+                            <tr>
+                                <td>{{ contract.role|default:"N/A" }}</td>
+                                <td>{{ contract.instrument.symbol|default:"N/A" }}</td>
+                                <td>{{ contract.instrument.expiry_date|default:"N/A" }}</td>
+                                <td>
+                                    {% if contract.weight != None %}
+                                    {{ contract.weight|floatformat:2 }}
+                                    {% else %}
+                                    N/A
+                                    {% endif %}
+                                </td>
+                                <td>{{ contract.score|default_if_none:"N/A" }}</td>
+                                <td>{{ contract.historical_score|default_if_none:"N/A" }}</td>
+                                <td>{{ contract.futures.buildup|default:"N/A" }}</td>
+                                <td>{{ contract.futures.available_bars|default_if_none:"N/A" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="8">No eligible futures contracts with stored candles.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if selected_analysis.components.contracts.warnings %}
+                <ul class="warning-list">
+                    {% for warning in selected_analysis.components.contracts.warnings %}<li>{{ warning }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+            </section>
+            <section class="panel">
+                <h2>Futures positioning breakdown</h2>
+                <p>Latest pattern: <strong>{{ selected_analysis.components.futures.buildup|default:"N/A" }}</strong></p>
+                <div class="detail-grid">
+                    <div class="detail-item"><span>Long buildup (%)</span><strong>{{ selected_analysis.components.futures.positioning.percentages.long_buildup|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Short buildup (%)</span><strong>{{ selected_analysis.components.futures.positioning.percentages.short_buildup|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Short covering (%)</span><strong>{{ selected_analysis.components.futures.positioning.percentages.short_covering|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Long unwinding (%)</span><strong>{{ selected_analysis.components.futures.positioning.percentages.long_unwinding|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Neutral / unclassified (%)</span><strong>{{ selected_analysis.components.futures.positioning.percentages.neutral_or_unclassified|default_if_none:"N/A" }}</strong>
+                    </div>
+                    <div class="detail-item"><span>Futures price change</span><strong>{{ selected_analysis.components.futures.price_change.absolute|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Open-interest change</span><strong>{{ selected_analysis.components.futures.oi_change.absolute|default_if_none:"N/A" }}</strong></div>
+                </div>
+                <p class="subnote">{{ selected_analysis.components.futures.positioning.note|default:"Positioning details are unavailable." }}</p>
+            </section>
+            <section class="panel">
+                <h2>Technical indicators</h2>
+                <div class="detail-grid">
+                    <div class="detail-item"><span>Close</span><strong>{{ selected_analysis.components.technical.close|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>EMA 9</span><strong>{{ selected_analysis.components.technical.ema9|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>EMA 21</span><strong>{{ selected_analysis.components.technical.ema21|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>EMA 50</span><strong>{{ selected_analysis.components.technical.ema50|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>RSI (14)</span><strong>{{ selected_analysis.components.technical.rsi14|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Supertrend direction</span><strong>{{ selected_analysis.components.technical.supertrend_direction|default:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Supertrend value</span><strong>{{ selected_analysis.components.technical.supertrend|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>ATR (10)</span><strong>{{ selected_analysis.components.technical.atr10|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Support (recent bars)</span><strong>{{ selected_analysis.components.technical.support|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Resistance (recent bars)</span><strong>{{ selected_analysis.components.technical.resistance|default_if_none:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Technical status</span><strong>{{ selected_analysis.components.technical.status|default:"N/A" }}</strong></div>
+                    <div class="detail-item"><span>Completed bars</span><strong>{{ selected_analysis.components.technical.available_bars|default_if_none:"N/A" }}</strong></div>
+                </div>
+            </section>
+            <section class="panel">
+                <h2>Options expiry analysis</h2>
+                <p class="muted">
+                    PCR signal is determined exclusively by the nearest unexpired
+                    expiry. Next expiry is displayed separately for comparison
+                    and does not influence the current-expiry PCR score.
+                </p>
+
+                <div class="component-grid options-expiry-grid">
+                    <div class="component">
+                        <h3>Current expiry</h3>
+                        {% with opt=selected_analysis.components.options.current_expiry %}
+                        <div class="detail-grid">
+                            <div class="detail-item"><span>Expiry</span><strong>{{ opt.expiry_date|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Snapshot status</span><strong>{{ opt.freshness.status|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Snapshot time</span><strong>{{ opt.latest_snapshot|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Underlying price</span><strong>{{ opt.underlying_price|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>ATM strike</span><strong>{{ opt.atm_strike|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>PCR (OI)</span><strong>{{ opt.pcr_oi|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>PCR interpretation</span><strong>{{ opt.pcr_signal|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Current score</span><strong>{{ opt.score|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Historical score</span><strong>{{ opt.historical_score|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>PCR (volume)</span><strong>{{ opt.pcr_volume|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Call OI</span><strong>{{ opt.call_open_interest|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Put OI</span><strong>{{ opt.put_open_interest|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Call volume</span><strong>{{ opt.call_volume|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Put volume</span><strong>{{ opt.put_volume|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Weighted IV</span><strong>{{ opt.weighted_implied_volatility|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Contracts</span><strong>{{ opt.snapshot_contract_count|default_if_none:"N/A" }}</strong></div>
+                        </div>
+                        {% if opt.warnings %}
+                        <ul class="warning-list">
+                            {% for warning in opt.warnings %}<li>{{ warning }}</li>{% endfor %}
+                        </ul>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+
+                    <div class="component">
+                        <h3>Next expiry — comparison only</h3>
+                        {% with opt=selected_analysis.components.options.next_expiry %}
+                        {% if opt %}
+                        <div class="detail-grid">
+                            <div class="detail-item"><span>Expiry</span><strong>{{ opt.expiry_date|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Snapshot status</span><strong>{{ opt.freshness.status|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Snapshot time</span><strong>{{ opt.latest_snapshot|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Underlying price</span><strong>{{ opt.underlying_price|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>ATM strike</span><strong>{{ opt.atm_strike|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>PCR (OI)</span><strong>{{ opt.pcr_oi|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>PCR interpretation</span><strong>{{ opt.pcr_signal|default:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Historical score</span><strong>{{ opt.historical_score|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>PCR (volume)</span><strong>{{ opt.pcr_volume|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Call OI</span><strong>{{ opt.call_open_interest|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Put OI</span><strong>{{ opt.put_open_interest|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Call volume</span><strong>{{ opt.call_volume|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Put volume</span><strong>{{ opt.put_volume|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Weighted IV</span><strong>{{ opt.weighted_implied_volatility|default_if_none:"N/A" }}</strong></div>
+                            <div class="detail-item"><span>Contracts</span><strong>{{ opt.snapshot_contract_count|default_if_none:"N/A" }}</strong></div>
+                        </div>
+                        {% if opt.warnings %}
+                        <ul class="warning-list">
+                            {% for warning in opt.warnings %}<li>{{ warning }}</li>{% endfor %}
+                        </ul>
+                        {% endif %}
+                        {% else %}
+                        <p class="muted">No next-expiry snapshot is available.</p>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+                </div>
+
+                <h3>Current expiry — ATM ±5 strikes</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Strike</th>
+                                <th>Type</th>
+                                <th>LTP</th>
+                                <th>Price change</th>
+                                <th>Open interest</th>
+                                <th>OI change</th>
+                                <th>Volume</th>
+                                <th>Volume change</th>
+                                <th>IV</th>
+                                <th>Delta</th>
+                                <th>Gamma</th>
+                                <th>Theta</th>
+                                <th>Vega</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for option in selected_analysis.components.options.atm_window %}
+                            <tr>
+                                <td>{{ option.strike|default_if_none:"N/A" }}</td>
+                                <td>{{ option.option_type|default:"N/A" }}</td>
+                                <td>{{ option.last_price|default_if_none:"N/A" }}</td>
+                                <td>{{ option.price_change.absolute|default_if_none:"N/A" }}</td>
+                                <td>{{ option.open_interest|default_if_none:"N/A" }}</td>
+                                <td>{{ option.oi_change.absolute|default_if_none:"N/A" }}</td>
+                                <td>{{ option.volume|default_if_none:"N/A" }}</td>
+                                <td>{{ option.volume_change.absolute|default_if_none:"N/A" }}</td>
+                                <td>{{ option.implied_volatility|default_if_none:"N/A" }}</td>
+                                <td>{{ option.delta|default_if_none:"N/A" }}</td>
+                                <td>{{ option.gamma|default_if_none:"N/A" }}</td>
+                                <td>{{ option.theta|default_if_none:"N/A" }}</td>
+                                <td>{{ option.vega|default_if_none:"N/A" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="13">No current-expiry ATM-window contracts are available.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if selected_analysis.components.options.expired_expiries %}
+                <p class="subnote">
+                    Excluded expired expiries:
+                    {{ selected_analysis.components.options.expired_expiries|join:", " }}
+                </p>
+                {% endif %}
+
+                {% if selected_analysis.components.options.warnings %}
+                <ul class="warning-list">
+                    {% for warning in selected_analysis.components.options.warnings %}
+                    <li>{{ warning }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </section>
+        </div>
+        <section class="panel">
+            <h2>Data availability and warnings</h2>
+            <p class="muted">
+                A missing current score does not necessarily mean historical
+                data is absent. Stored data may be stale, incomplete, or outside
+                regular market hours.
+            </p>
+            <ul class="warning-list">
+                {% for warning in selected_analysis.warnings %}
+                <li>{{ warning }}</li>
+                {% empty %}
+                <li>No component warnings reported.</li>
+                {% endfor %}
+            </ul>
+        </section>
+        <section class="panel">
+            <h2>Score interpretation</h2>
+            <p>
+                <strong class="positive">Positive:</strong> bullish directional
+                strength.
+                <strong class="negative">Negative:</strong> bearish directional
+                strength.
+                Scores near zero indicate weak or mixed directional strength.
+            </p>
+            <p class="muted">
+                This is a rule-based prototype, not a trained reinforcement
+                learning model. Scores are not probabilities of a profitable
+                trade. Historical scores do not guarantee future performance.
+            </p>
+            <p class="muted">
+                Generated at: {{ dashboard.generated_at }}
+            </p>
+        </section>
+        {% else %}
+        <div class="notice">
+            Dashboard data is not available. Check the Django server log
+            for the underlying error.
+        </div>
+        {% endif %}
+        <footer>
+            Research prototype only. This page reads stored market data and does
+            not place trades or trigger a live data refresh.
+        </footer>
+    </main>
+    <script>
+        (function () {
+            "use strict";
+            const form = document.querySelector('form.controls');
+            const mode = document.getElementById("mode");
+            const timeframe = document.getElementById("timeframe");
+            const symbol = document.getElementById("symbol");
+            if (!form || !mode || !timeframe || !symbol) {
+                console.error("RL Agent selection controls were not found.");
+                return;
+            }
+            function updateTimeframes() {
+                const choices = mode.value === "intraday"
+                    ? ["1m", "5m", "15m"]
+                    : ["15m", "1h", "1d"];
+                const previous = timeframe.value;
+                timeframe.replaceChildren();
+                choices.forEach(function (value) {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = value;
+                    timeframe.appendChild(option);
+                });
+                timeframe.value = choices.includes(previous)
+                    ? previous
+                    : (mode.value === "intraday" ? "1m" : "15m");
+            }
+            mode.addEventListener("change", updateTimeframes);
+        })();
+    </script>
+</body>
+
+</html>

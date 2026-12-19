@@ -1,0 +1,100 @@
+{
+  "symbols": [
+    {
+      "symbol": "BANKNIFTY",
+      "kind": "index",
+      "exchange": "NSE",
+      "lot_size": 15,
+      "strike_step": 100,
+      "expiries": []
+    },
+    {
+      "symbol": "SBIN",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "PNB",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "KOTAKBANK",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "INDUSINDBK",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "IDFCFIRSTB",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "ICICIBANK",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "HDFCBANK",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "FEDERALBNK",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "CANBK",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "BANKBARODA",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    },
+    {
+      "symbol": "AXISBANK",
+      "kind": "stock",
+      "exchange": "NSE",
+      "lot_size": null,
+      "strike_step": null,
+      "expiries": []
+    }
+  ]
+}

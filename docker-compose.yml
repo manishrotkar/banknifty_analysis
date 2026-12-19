@@ -1,0 +1,100 @@
+# =============================================================================
+# ISOQUANT Full Portable Stack (PostgreSQL 16 + Web Gunicorn + IST Scheduler)
+# Works identically on Ubuntu Desktop, Laptop, AWS, GCP, DigitalOcean, Hetzner.
+#
+# Quick Start:
+#   cp .env.docker.example .env.docker   # set secure PGPASSWORD & ISOQUANT_SECRET_KEY
+#   docker compose --env-file .env.docker up -d --build
+# =============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: isoquant-db
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Kolkata
+      POSTGRES_USER: ${PGUSER:-banknifty_app}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-change_me_strong_password}
+      POSTGRES_DB: ${PGDATABASE:-banknifty_analysis}
+    volumes:
+      - isoquant_pgdata:/var/lib/postgresql/data
+      - ./docker/init-db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-banknifty_app} -d ${PGDATABASE:-banknifty_analysis}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: isoquant-banknifty:latest
+    container_name: isoquant-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${ISOQUANT_PORT:-8000}:8000"
+    environment:
+      TZ: Asia/Kolkata
+      ISOQUANT_DEBUG: ${ISOQUANT_DEBUG:-0}
+      ISOQUANT_SECRET_KEY: ${ISOQUANT_SECRET_KEY:-replace_with_random_64_char_secret}
+      ISOQUANT_ALLOWED_HOSTS: ${ISOQUANT_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      ISOQUANT_CSRF_TRUSTED_ORIGINS: ${ISOQUANT_CSRF_TRUSTED_ORIGINS:-http://127.0.0.1:8000,http://localhost:8000}
+      ISOQUANT_AUTO_MIGRATE: ${ISOQUANT_AUTO_MIGRATE:-1}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${PGUSER:-banknifty_app}
+      PGPASSWORD: ${PGPASSWORD:-change_me_strong_password}
+      PGDATABASE: ${PGDATABASE:-banknifty_analysis}
+      OPTIONS_PGDATABASE: ${OPTIONS_PGDATABASE:-isoquant_options}
+      PREDICTION_PGDATABASE: ${PREDICTION_PGDATABASE:-isoquant_prediction}
+      RL_PGDATABASE: ${RL_PGDATABASE:-isoquant_rl}
+      HISTORICAL_OPTIONS_PGDATABASE: ${HISTORICAL_OPTIONS_PGDATABASE:-isoquant_historical_options}
+      BACKTEST_PGDATABASE: ${BACKTEST_PGDATABASE:-isoquant_backtest}
+    volumes:
+      # Persistent SQLite stores (1y equity 1m, paper portfolio, adaptive brain) + 118 RL v2 models
+      - ${ISOQUANT_LOCAL_DATA_DIR:-isoquant_local_data}:/home/manish/.local/share/isoquant
+      # Optional broker token directory (e.g. FYERS access token file) — read-only mount
+      - ${ISOQUANT_AUTH_DIR:-./docker/auth_placeholder}:/home/manish/trading_project/auth:ro
+      - isoquant_logs:/app/webapp/logs
+
+  scheduler:
+    image: isoquant-banknifty:latest
+    container_name: isoquant-scheduler
+    restart: unless-stopped
+    command: ["scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    environment:
+      TZ: Asia/Kolkata
+      ISOQUANT_DEBUG: "0"
+      ISOQUANT_SECRET_KEY: ${ISOQUANT_SECRET_KEY:-replace_with_random_64_char_secret}
+      ISOQUANT_AUTO_MIGRATE: "0"
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${PGUSER:-banknifty_app}
+      PGPASSWORD: ${PGPASSWORD:-change_me_strong_password}
+      PGDATABASE: ${PGDATABASE:-banknifty_analysis}
+      OPTIONS_PGDATABASE: ${OPTIONS_PGDATABASE:-isoquant_options}
+      PREDICTION_PGDATABASE: ${PREDICTION_PGDATABASE:-isoquant_prediction}
+      RL_PGDATABASE: ${RL_PGDATABASE:-isoquant_rl}
+      HISTORICAL_OPTIONS_PGDATABASE: ${HISTORICAL_OPTIONS_PGDATABASE:-isoquant_historical_options}
+      BACKTEST_PGDATABASE: ${BACKTEST_PGDATABASE:-isoquant_backtest}
+    volumes:
+      - ${ISOQUANT_LOCAL_DATA_DIR:-isoquant_local_data}:/home/manish/.local/share/isoquant
+      - ${ISOQUANT_AUTH_DIR:-./docker/auth_placeholder}:/home/manish/trading_project/auth:ro
+      - isoquant_logs:/app/webapp/logs
+
+volumes:
+  isoquant_pgdata:
+  isoquant_local_data:
+  isoquant_logs:

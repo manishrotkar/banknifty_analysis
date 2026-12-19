@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isoquant | Multi-Scenario Backtesting Engine</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 22px; background: #0e1520; color: #e5eaf2; font-family: Arial, sans-serif; }
+        .container { max-width: 1580px; margin: auto; }
+        .nav { display: flex; flex-wrap: wrap; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #2b3a4f; }
+        .nav a { color: #a9bdd8; text-decoration: none; font-size: 14px; }
+        .nav a:hover, .nav a.active { color: #fff; font-weight: 700; }
+        .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; }
+        h1 { margin: 0; font-size: 26px; }
+        .sub { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+        .db-pill { padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; background: #1e293b; border: 1px solid #38bdf8; color: #bae6fd; }
+        .db-pill.warn { border-color: #f59e0b; color: #fde68a; }
+
+        .panel { background: #162233; border: 1px solid #2c3d55; border-radius: 10px; padding: 16px; margin-top: 16px; }
+        .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+        h2 { margin: 0; font-size: 16px; color: #f1f5f9; }
+        .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+        .field { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 11.5px; color: #a9bdd8; }
+        select, input { padding: 8px 10px; border-radius: 6px; border: 1px solid #3d4f69; background: #0f1826; color: #e5eaf2; font-size: 13px; }
+        button, a.btn { padding: 9px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; }
+        button:hover, a.btn:hover { background: #1d4ed8; }
+        button.sec, a.btn.sec { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+        button.xs { padding: 5px 9px; font-size: 11.5px; }
+        button.active-cost { background: #0f766e; border-color: #14b8a6; }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        .cost-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .opt-row { margin-top: 12px; padding: 12px; background: #101928; border: 1px solid #2b3a4f; border-radius: 8px; display: none; flex-wrap: wrap; gap: 12px; align-items: end; }
+        .opt-row.show { display: flex; }
+
+        .scrip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; width: 100%; }
+        .scrip-cell { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #162233; padding: 6px 8px; border-radius: 6px; border: 1px solid #2c3d55; font-size: 12px; }
+        .scrip-cell select { padding: 4px 6px; font-size: 11.5px; max-width: 135px; }
+
+        .status-bar { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #1e2c40; border-left: 4px solid #38bdf8; font-size: 13px; }
+        .status-bar.ok { border-left-color: #22c55e; }
+        .status-bar.err { border-left-color: #ef4444; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 14px; }
+        .kpi { background: #0f1826; border: 1px solid #2c3d55; border-radius: 8px; padding: 12px; }
+        .kpi-lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+        .kpi-val { font-size: 20px; font-weight: 700; margin-top: 5px; }
+        .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+
+        .two-col { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 16px; }
+        .chart-box { height: 290px; background: #0c1420; border: 1px solid #253449; border-radius: 8px; padding: 8px; position: relative; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .tab-btn { padding: 6px 12px; background: #0f1826; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; }
+        .tab-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+
+        .table-wrap { overflow-x: auto; max-height: 420px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { padding: 8px 9px; border-bottom: 1px solid #253449; text-align: left; }
+        th { background: #101928; color: #9fb3cc; font-size: 11px; text-transform: uppercase; position: sticky; top: 0; }
+        .pos { color: #4ade80; font-weight: 700; }
+        .neg { color: #f87171; font-weight: 700; }
+        .muted { color: #94a3b8; font-size: 11px; }
+        tr.sel-cost td { background: rgba(15, 118, 110, 0.25); font-weight: 700; }
+        @media (max-width: 1080px) { .two-col { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <form id="bt-csrf" hidden>{% csrf_token %}</form>
+    <nav class="nav">
+        <a href="/overview/">Overview</a>
+        <a href="/">Futures</a>
+        <a href="/options/">Option Chain</a>
+        <a href="/indicators/">Indicators</a>
+        <a href="/advanced-strategy/">Strategy Builder</a>
+        <a href="/backtesting/" class="active">Backtesting</a>
+        <a href="/rl-prediction/paper-trading/">Paper Trading</a>
+        <a href="/data-centre/">Data Centre</a>
+        <a href="/rl-agent/">RL Agent</a>
+        <a href="/rl-prediction/">RL Prediction</a>
+    </nav>
+
+    <div class="header-row">
+        <div>
+            <h1>ISOQUANT Multi-Scenario Backtesting Engine</h1>
+            <div class="sub">Option Data (PCR/OI/Max Pain) · Futures Buildup · Individual Per-Scrip Technicals · Option Strategies + Iron Fly/Butterfly Adjustments · Flexible Broker Cost % · 1D/1W/1M Cumulative &amp; Net P&amp;L</div>
+        </div>
+        <div id="db-pill" class="db-pill {% if not storage_info.pg_ready %}warn{% endif %}">
+            {% if storage_info.pg_ready %}
+                PostgreSQL: isoquant_backtest ({{ storage_info.runs_count }} runs)
+            {% else %}
+                Backtest Store: Local SQLite Fallback ({{ storage_info.runs_count }} runs) — Run `sudo -u postgres createdb -O banknifty_app isoquant_backtest` to switch to PostgreSQL
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="panel">
+        <div class="controls">
+            <div class="field">
+                <label>Backtest Scenario Category</label>
+                <select id="bt-category" style="min-width:260px;">
+                    <option value="option_strategy">Option Strategy-Wise (Straddle / Strangle / Condor / Butterfly + Adjustments)</option>
+                    <option value="option_data">Option Data-Wise (PCR / OI Buildup / Volume / Max Pain)</option>
+                    <option value="futures">Futures Positioning-Wise (Long/Short Buildup / Covering)</option>
+                    <option value="technical" selected>Technical Indicator-Wise (Per-Scrip Strategy Supported)</option>
+                    <option value="combined">Combined Multi-Factor (Options + Futures + Technicals)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Strategy Rule</label>
+                <select id="bt-strategy" style="min-width:250px;"></select>
+            </div>
+            <div class="field">
+                <label>Scrip (BANKNIFTY + 11 Banks)</label>
+                <select id="bt-symbol">
+                    <option value="BANKNIFTY" selected>BANKNIFTY</option>
+                    <option value="ALL">ALL 12 SCRIPS (Portfolio / Per-Scrip)</option>
+                    {% for sym in supported_symbols %}
+                        {% if sym != "BANKNIFTY" %}<option value="{{ sym }}">{{ sym }}</option>{% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Timeframe</label>
+                <select id="bt-timeframe">
+                    <option value="5m">5 min</option>
+                    <option value="15m">15 min</option>
+                    <option value="1h" selected>1 hour</option>
+                    <option value="1d">1 day</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Report Horizon</label>
+                <select id="bt-horizon">
+                    <option value="1d">1 Day (Latest Session)</option>
+                    <option value="1w">1 Week (Last 7 Days)</option>
+                    <option value="1m" selected>1 Month (Last 31 Days)</option>
+                    <option value="3m">3 Months (Full Active Contract)</option>
+                    <option value="custom">Custom Date Range</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Capital (₹)</label>
+                <input type="number" id="bt-capital" value="200000" step="25000" min="10000" style="width:115px;">
+            </div>
+            <div class="field">
+                <label>Flexible Trading Cost % (Round-Trip)</label>
+                <input type="number" id="bt-cost" value="0.14" step="0.01" min="0" max="2" style="width:95px;">
+                <div class="cost-presets">
+                    <button type="button" class="sec xs cost-btn active-cost" data-cost="0.14">0.14%</button>
+                    <button type="button" class="sec xs cost-btn" data-cost="0.10">0.10%</button>
+                    <button type="button" class="sec xs cost-btn" data-cost="0.08">0.08%</button>
+                    <button type="button" class="sec xs cost-btn" data-cost="0.06">0.06%</button>
+                </div>
+            </div>
+            <div class="field">
+                <label>Intraday 15:15 Exit</label>
+                <select id="bt-eod"><option value="0" selected>Carry Overnight</option><option value="1">Square-Off at 15:15</option></select>
+            </div>
+            <button id="btn-run-bt" type="button">Run &amp; Save Backtest</button>
+            <a id="btn-export-csv" class="btn sec" href="#" style="display:none;">Download CSV</a>
+        </div>
+
+        <!-- Custom Date Range Row -->
+        <div id="custom-date-row" class="opt-row">
+            <div class="field"><label>Start Date</label><input type="date" id="bt-start-date"></div>
+            <div class="field"><label>End Date</label><input type="date" id="bt-end-date"></div>
+        </div>
+
+        <!-- Option Strategy Adjustment Controls -->
+        <div id="adjustment-row" class="opt-row">
+            <div class="field">
+                <label>Dynamic Adjustment Rule (Iron Fly / Butterfly / Leg SL)</label>
+                <select id="bt-adjustment" style="min-width:320px;">
+                    <option value="none">No Adjustment (SL / Target / EOD only)</option>
+                    <option value="roll_untested_to_iron_fly" selected>Roll Untested Leg Inward → Iron Fly on Spot Breach</option>
+                    <option value="shift_wings_butterfly">Shift Wings Inward → Butterfly Hedge on Breach</option>
+                    <option value="leg_sl_trail">Individual Leg SL (35%) + Trail Winning Leg</option>
+                </select>
+            </div>
+            <div class="field"><label>Spot Breach Trigger (%)</label><input type="number" id="bt-breach" value="0.85" step="0.1" min="0.2" max="5" style="width:90px;"></div>
+            <div class="field"><label>Combined / Leg SL (%)</label><input type="number" id="bt-sl" value="35" step="5" min="5" max="150" style="width:90px;"></div>
+            <div class="field"><label>Target Profit (% of Credit)</label><input type="number" id="bt-target" value="55" step="5" min="10" max="95" style="width:95px;"></div>
+        </div>
+
+        <!-- Per-Scrip Custom Strategy Matrix (when ALL + technical) -->
+        <div id="per-scrip-row" class="opt-row">
+            <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:13px; color:#bae6fd;">Individual Strategy Per Scrip (Customize each BANKNIFTY &amp; banking stock separately!)</strong>
+                <button type="button" class="sec xs" id="btn-reset-perscrip">Apply Main Strategy to All 12</button>
+            </div>
+            <div class="scrip-grid" id="per-scrip-grid"></div>
+        </div>
+
+        <div id="bt-status" class="status-bar">Select a scenario, flexible trading cost %, and click <strong>Run &amp; Save Backtest</strong>.</div>
+        <div class="kpi-grid" id="bt-kpis"></div>
+    </section>
+
+    <div class="two-col">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Cumulative P&amp;L Curve (Gross vs Net after Flexible Trading Cost)</h2>
+                <span class="muted" id="curve-meta">Run a backtest to plot curve</span>
+            </div>
+            <div class="chart-box"><canvas id="bt-equity-canvas"></canvas></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Flexible Broker Cost Sensitivity (0.14% → 0.06%)</h2>
+                <span class="muted">Impact of lowering brokerage</span>
+            </div>
+            <table>
+                <thead><tr><th>RT Cost %</th><th>Total Cost %</th><th>Net P&amp;L %</th><th>Net P&amp;L (₹)</th></tr></thead>
+                <tbody id="cost-sens-body"><tr><td colspan="4" class="muted">Run backtest to compare cost plans.</td></tr></tbody>
+            </table>
+        </section>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>1-Day / 1-Week / 1-Month Cumulative &amp; Net P&amp;L Breakdown</h2>
+            <div class="tabs">
+                <button type="button" class="tab-btn active" data-period="daily">Daily Breakdown</button>
+                <button type="button" class="tab-btn" data-period="weekly">Weekly Breakdown</button>
+                <button type="button" class="tab-btn" data-period="monthly">Monthly Breakdown</button>
+                <button type="button" class="tab-btn" data-period="perscrip">Per-Scrip Summary</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead id="period-thead"><tr><th>Period</th><th>Trades</th><th>Win Rate</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Cumulative Net %</th><th>Net ₹</th></tr></thead>
+                <tbody id="period-tbody"><tr><td colspan="8" class="muted">Run a backtest to view breakdown.</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Trade-by-Trade Log (With Adjustments &amp; Cumulative Net %)</h2>
+            <span class="muted" id="trades-count">0 trades</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>#</th><th>Scrip</th><th>Strategy</th><th>Direction / Legs</th><th>Entry (IST)</th><th>Exit (IST)</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Cum Net %</th><th>Net ₹</th><th>Adjustments / Notes</th></tr></thead>
+                <tbody id="trades-tbody"><tr><td colspan="12" class="muted">No trades yet.</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Saved Backtest Runs Database (`isoquant_backtest`)</h2>
+            <button type="button" class="sec xs" id="btn-reload-history">Refresh Saved Runs</button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>ID</th><th>Created</th><th>Run Name</th><th>Horizon</th><th>Cost %</th><th>Trades</th><th>WR %</th><th>Gross %</th><th>Net %</th><th>Net ₹</th><th>Max DD</th><th>CSV</th></tr></thead>
+                <tbody id="history-tbody"><tr><td colspan="12" class="muted">Loading saved runs...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+const CATALOG = {{ catalog_json|safe }};
+const SYMBOLS = {{ supported_symbols|safe }};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+const fmtPct = (v, d=2) => v == null ? "—" : `<span class="${Number(v)>=0?'pos':'neg'}">${Number(v)>=0?'+':''}${Number(v).toFixed(d)}%</span>`;
+const fmtInr = v => v == null ? "—" : `<span class="${Number(v)>=0?'pos':'neg'}">${Number(v)>=0?'+':''}₹${Number(v).toLocaleString("en-IN",{maximumFractionDigits:0})}</span>`;
+
+let CURRENT_RESULT = null;
+let CURRENT_PERIOD = "daily";
+
+function populateStrategies() {
+    const cat = document.getElementById("bt-category").value;
+    const strats = (CATALOG[cat] && CATALOG[cat].strategies) || {};
+    const sel = document.getElementById("bt-strategy");
+    sel.innerHTML = Object.entries(strats).map(([k, lbl]) => `<option value="${esc(k)}">${esc(lbl)}</option>`).join("");
+    document.getElementById("adjustment-row").classList.toggle("show", cat === "option_strategy");
+    updatePerScripVisibility();
+}
+
+function updatePerScripVisibility() {
+    const cat = document.getElementById("bt-category").value;
+    const sym = document.getElementById("bt-symbol").value;
+    const show = (sym === "ALL" && cat === "technical");
+    document.getElementById("per-scrip-row").classList.toggle("show", show);
+    if (show && !document.getElementById("per-scrip-grid").children.length) {
+        const strats = CATALOG.technical.strategies;
+        const mainS = document.getElementById("bt-strategy").value;
+        document.getElementById("per-scrip-grid").innerHTML = SYMBOLS.map(s => `
+            <div class="scrip-cell">
+                <strong>${esc(s)}</strong>
+                <select data-scrip="${esc(s)}">
+                    ${Object.entries(strats).map(([k, lbl]) => `<option value="${esc(k)}" ${k===mainS?'selected':''}>${esc(k)}</option>`).join("")}
+                </select>
+            </div>
+        `).join("");
+    }
+}
+
+document.getElementById("bt-category").addEventListener("change", populateStrategies);
+document.getElementById("bt-symbol").addEventListener("change", updatePerScripVisibility);
+document.getElementById("bt-horizon").addEventListener("change", () => {
+    document.getElementById("custom-date-row").classList.toggle("show", document.getElementById("bt-horizon").value === "custom");
+});
+document.getElementById("btn-reset-perscrip").addEventListener("click", () => {
+    const mainS = document.getElementById("bt-strategy").value;
+    document.querySelectorAll("#per-scrip-grid select").forEach(s => { s.value = mainS; });
+});
+
+document.querySelectorAll(".cost-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.getElementById("bt-cost").value = btn.dataset.cost;
+        document.querySelectorAll(".cost-btn").forEach(b => b.classList.remove("active-cost"));
+        btn.classList.add("active-cost");
+    });
+});
+
+function drawEquityCurve(curve) {
+    const canvas = document.getElementById("bt-equity-canvas");
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(300, rect.width * dpr);
+    canvas.height = Math.max(200, rect.height * dpr);
+    ctx.scale(dpr, dpr);
+    const W = rect.width, H = rect.height;
+    ctx.clearRect(0, 0, W, H);
+    if (!curve || curve.length < 2) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "13px Arial";
+        ctx.fillText("Not enough trades to plot cumulative curve.", 20, H / 2);
+        return;
+    }
+    const vals = curve.flatMap(p => [p.cum_gross_pct, p.cum_net_pct, 0]);
+    const minV = Math.min(...vals), maxV = Math.max(...vals);
+    const span = Math.max(0.2, maxV - minV);
+    const padL = 56, padR = 16, padT = 18, padB = 28;
+    const xAt = i => padL + (i / (curve.length - 1)) * (W - padL - padR);
+    const yAt = v => padT + ((maxV - v) / span) * (H - padT - padB);
+
+    // Zero line
+    ctx.strokeStyle = "#334155";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, yAt(0)); ctx.lineTo(W - padR, yAt(0)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Gross curve (blue dashed)
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.6; ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    curve.forEach((p, i) => i === 0 ? ctx.moveTo(xAt(i), yAt(p.cum_gross_pct)) : ctx.lineTo(xAt(i), yAt(p.cum_gross_pct)));
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // Net curve (green/red solid)
+    const lastNet = curve[curve.length - 1].cum_net_pct;
+    ctx.strokeStyle = lastNet >= 0 ? "#22c55e" : "#f87171"; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    curve.forEach((p, i) => i === 0 ? ctx.moveTo(xAt(i), yAt(p.cum_net_pct)) : ctx.lineTo(xAt(i), yAt(p.cum_net_pct)));
+    ctx.stroke();
+
+    // Axis labels
+    ctx.fillStyle = "#94a3b8"; ctx.font = "11px Arial";
+    [maxV, (maxV + minV) / 2, minV].forEach(v => ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(2)}%`, 4, yAt(v) + 4));
+    ctx.fillText(curve[0].time.slice(0, 10), padL, H - 8);
+    ctx.fillText(curve[curve.length - 1].time.slice(0, 10), W - padR - 72, H - 8);
+    ctx.fillStyle = "#38bdf8"; ctx.fillText("--- Gross Cum %", padL + 8, 14);
+    ctx.fillStyle = lastNet >= 0 ? "#4ade80" : "#f87171"; ctx.fillText("━━ Net Cum % (after cost)", padL + 120, 14);
+}
+
+function renderPeriodTable() {
+    if (!CURRENT_RESULT) return;
+    const thead = document.getElementById("period-thead");
+    const tbody = document.getElementById("period-tbody");
+    if (CURRENT_PERIOD === "perscrip") {
+        const rows = CURRENT_RESULT.per_scrip_summary || [];
+        thead.innerHTML = `<tr><th>Scrip</th><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Net ₹</th></tr>`;
+        tbody.innerHTML = rows.map(r => `
+            <tr><td><strong>${esc(r.symbol)}</strong></td><td>${esc(r.strategy)}</td><td>${r.trades}</td><td>${r.win_rate_pct!=null?r.win_rate_pct+'%':'—'}</td><td>${fmtPct(r.gross_pct)}</td><td class="muted">${Number(r.cost_pct).toFixed(2)}%</td><td>${fmtPct(r.net_pct)}</td><td>${fmtInr(r.net_inr)}</td></tr>
+        `).join("") || `<tr><td colspan="8" class="muted">No rows.</td></tr>`;
+        return;
+    }
+    const rows = (CURRENT_RESULT.period_breakdown && CURRENT_RESULT.period_breakdown[CURRENT_PERIOD]) || [];
+    thead.innerHTML = `<tr><th>Period</th><th>Trades</th><th>Win Rate</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Cumulative Net %</th><th>Net ₹</th></tr>`;
+    tbody.innerHTML = rows.map(r => `
+        <tr><td><strong>${esc(r.period)}</strong></td><td>${r.trades}</td><td>${r.win_rate_pct!=null?r.win_rate_pct+'%':'—'}</td><td>${fmtPct(r.gross_pct)}</td><td class="muted">${Number(r.cost_pct).toFixed(2)}%</td><td>${fmtPct(r.net_pct)}</td><td>${fmtPct(r.cum_net_pct)}</td><td>${fmtInr(r.net_inr)}</td></tr>
+    `).join("") || `<tr><td colspan="8" class="muted">No trades in this period.</td></tr>`;
+}
+
+function renderResult(d) {
+    CURRENT_RESULT = d;
+    const m = d.metrics || {};
+    document.getElementById("bt-kpis").innerHTML = `
+        <div class="kpi"><div class="kpi-lbl">Net P&amp;L (After ${d.params.round_trip_cost_pct}% Cost)</div><div class="kpi-val">${fmtPct(m.net_pnl_pct)}</div><div class="kpi-sub">${fmtInr(m.net_pnl_inr)} on ₹${Number(d.params.capital_inr).toLocaleString("en-IN")}</div></div>
+        <div class="kpi"><div class="kpi-lbl">Gross P&amp;L (Before Cost)</div><div class="kpi-val">${fmtPct(m.gross_pnl_pct)}</div><div class="kpi-sub">Total Trading Cost: <span class="neg">-${Number(m.cost_pnl_pct).toFixed(3)}%</span></div></div>
+        <div class="kpi"><div class="kpi-lbl">Win Rate &amp; Trades</div><div class="kpi-val">${m.win_rate_pct!=null?m.win_rate_pct+'%':'—'}</div><div class="kpi-sub">${m.wins}W / ${m.losses}L (${m.total_trades} total)</div></div>
+        <div class="kpi"><div class="kpi-lbl">Profit Factor</div><div class="kpi-val">${m.profit_factor ?? 0}</div><div class="kpi-sub">Max Drawdown: <span class="neg">-${Number(m.max_drawdown_pct||0).toFixed(2)}%</span></div></div>
+        <div class="kpi"><div class="kpi-lbl">Saved Run ID</div><div class="kpi-val">#${d.run_id ?? "—"}</div><div class="kpi-sub">${esc(d.storage_backend || "saved")}</div></div>
+    `;
+    const csvBtn = document.getElementById("btn-export-csv");
+    if (d.run_id) {
+        csvBtn.href = `/backtesting/api/export/${d.run_id}.csv`;
+        csvBtn.style.display = "inline-block";
+    }
+    document.getElementById("curve-meta").textContent = `${d.run_name} · ${m.total_trades} trades`;
+    drawEquityCurve(d.equity_curve || []);
+
+    document.getElementById("cost-sens-body").innerHTML = (d.cost_sensitivity || []).map(c => `
+        <tr class="${c.is_selected ? 'sel-cost' : ''}">
+            <td>${Number(c.round_trip_cost_pct).toFixed(2)}% ${c.is_selected ? "★" : ""}</td>
+            <td class="muted">-${Number(c.total_cost_pct).toFixed(2)}%</td>
+            <td>${fmtPct(c.net_pnl_pct)}</td>
+            <td>${fmtInr(c.net_pnl_inr)}</td>
+        </tr>
+    `).join("");
+
+    renderPeriodTable();
+
+    const trades = d.trades || [];
+    document.getElementById("trades-count").textContent = `${trades.length} closed trades`;
+    document.getElementById("trades-tbody").innerHTML = trades.map((t, i) => `
+        <tr>
+            <td>${i + 1}</td>
+            <td><strong>${esc(t.symbol)}</strong></td>
+            <td>${esc(t.strategy)}</td>
+            <td>${esc(t.direction)}</td>
+            <td class="muted">${esc(t.entry_time)}</td>
+            <td class="muted">${esc(t.exit_time)}</td>
+            <td>${fmtPct(t.gross_pct, 3)}</td>
+            <td class="muted">${Number(t.cost_pct).toFixed(3)}%</td>
+            <td>${fmtPct(t.net_pct, 3)}</td>
+            <td>${fmtPct(t.cum_net_pct, 3)}</td>
+            <td>${fmtInr(t.net_inr)}</td>
+            <td class="muted">${esc(t.adjustments ? `[ADJ: ${t.adjustments}] ` : "")}${esc(t.notes)}</td>
+        </tr>
+    `).join("") || `<tr><td colspan="12" class="muted">Zero trades generated for these parameters.</td></tr>`;
+}
+
+async function runBacktest() {
+    const btn = document.getElementById("btn-run-bt");
+    const st = document.getElementById("bt-status");
+    btn.disabled = true;
+    st.className = "status-bar";
+    st.textContent = "Running causal backtest across stored futures & options databases...";
+    try {
+        const csrf = document.querySelector("#bt-csrf input[name=csrfmiddlewaretoken]").value;
+        const perScrip = {};
+        if (document.getElementById("per-scrip-row").classList.contains("show")) {
+            document.querySelectorAll("#per-scrip-grid select").forEach(s => { perScrip[s.dataset.scrip] = s.value; });
+        }
+        const payload = {
+            category: document.getElementById("bt-category").value,
+            strategy: document.getElementById("bt-strategy").value,
+            symbol: document.getElementById("bt-symbol").value,
+            timeframe: document.getElementById("bt-timeframe").value,
+            horizon: document.getElementById("bt-horizon").value,
+            round_trip_cost_pct: Number(document.getElementById("bt-cost").value || 0.14),
+            capital_inr: Number(document.getElementById("bt-capital").value || 200000),
+            adjustment: document.getElementById("bt-adjustment").value,
+            breach_pct: Number(document.getElementById("bt-breach").value || 0.85),
+            sl_pct: Number(document.getElementById("bt-sl").value || 35),
+            target_pct: Number(document.getElementById("bt-target").value || 55),
+            intraday_eod_exit: document.getElementById("bt-eod").value === "1",
+            start_date: document.getElementById("bt-start-date").value,
+            end_date: document.getElementById("bt-end-date").value,
+            per_scrip_strategies: perScrip,
+        };
+        const resp = await fetch("/backtesting/api/run/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.status !== "ok") throw new Error(data.error || "Backtest failed.");
+        renderResult(data);
+        loadHistory();
+        st.className = "status-bar ok";
+        st.textContent = `Backtest #${data.run_id} completed & saved (${data.storage_backend}): ${data.metrics.total_trades} trades | Net ${data.metrics.net_pnl_pct}% (₹${data.metrics.net_pnl_inr}).`;
+    } catch (e) {
+        st.className = "status-bar err";
+        st.textContent = `Error: ${e.message}`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function loadHistory() {
+    try {
+        const resp = await fetch("/backtesting/api/history/");
+        const d = await resp.json();
+        const runs = d.runs || [];
+        document.getElementById("history-tbody").innerHTML = runs.map(r => `
+            <tr>
+                <td>#${r.id}</td>
+                <td class="muted">${esc(r.created_at)}</td>
+                <td><strong>${esc(r.run_name)}</strong></td>
+                <td>${esc(r.horizon)}</td>
+                <td>${Number(r.round_trip_cost_pct).toFixed(2)}%</td>
+                <td>${r.total_trades}</td>
+                <td>${r.win_rate_pct!=null?r.win_rate_pct+'%':'—'}</td>
+                <td>${fmtPct(r.gross_pnl_pct)}</td>
+                <td>${fmtPct(r.net_pnl_pct)}</td>
+                <td>${fmtInr(r.net_pnl_inr)}</td>
+                <td class="neg">-${Number(r.max_drawdown_pct).toFixed(2)}%</td>
+                <td><a class="btn sec" style="padding:4px 8px;font-size:11px;" href="/backtesting/api/export/${r.id}.csv">CSV</a></td>
+            </tr>
+        `).join("") || `<tr><td colspan="12" class="muted">No saved backtests yet.</td></tr>`;
+    } catch { /* ignore */ }
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        CURRENT_PERIOD = btn.dataset.period;
+        renderPeriodTable();
+    });
+});
+document.getElementById("btn-run-bt").addEventListener("click", runBacktest);
+document.getElementById("btn-reload-history").addEventListener("click", loadHistory);
+
+populateStrategies();
+loadHistory();
+</script>
+</body>
+</html>
