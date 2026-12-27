@@ -109,17 +109,19 @@ if _missing_db_vars and _aws_lite_mode:
         )
     )
     _lite_db_dir.mkdir(parents=True, exist_ok=True)
-    _lite_sqlite = {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": str(_lite_db_dir / "aws_lite_django.sqlite3"),
-    }
     DATABASES = {
-        "default": dict(_lite_sqlite),
-        "options": dict(_lite_sqlite),
-        "prediction": dict(_lite_sqlite),
-        "rl": dict(_lite_sqlite),
-        "historical_options": dict(_lite_sqlite),
-        "backtest": dict(_lite_sqlite),
+        alias: {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": str(_lite_db_dir / f"aws_lite_{alias}.sqlite3"),
+        }
+        for alias in (
+            "default",
+            "options",
+            "prediction",
+            "rl",
+            "historical_options",
+            "backtest",
+        )
     }
 else:
     if _missing_db_vars:
