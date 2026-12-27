@@ -1540,13 +1540,15 @@ def _fetch_live_option_chain_60s(symbol: str, *, in_market_hours: bool) -> tuple
             if len(raw_d) == 10 and raw_d[2] == "-":
                 dd, mm, yy = raw_d.split("-")
                 expiry_str = f"{yy}-{mm}-{dd}"
-        dte_d = 7
+        dte_d = 7.0
         if expiry_str:
             try:
-                dte_d = max(1, (date.fromisoformat(expiry_str) - datetime.now(IST).date()).days)
+                exp_dt = datetime.fromisoformat(f"{expiry_str}T15:30:00").replace(tzinfo=IST)
+                rem_days = (exp_dt - datetime.now(IST)).total_seconds() / 86400.0
+                dte_d = round(max(rem_days, 1.0 / 24.0), 4)
             except Exception:
                 pass
-        t_years = max(dte_d / 365.0, 1.0 / 365.0)
+        t_years = max(dte_d / 365.0, 1.0 / (365.0 * 24.0))
         for item in oc_list:
             opt_t = str(item.get("option_type") or "").upper()
             k = float(item.get("strike_price") or 0.0)
