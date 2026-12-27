@@ -1471,6 +1471,43 @@ def prune_old_paper_snapshots(*, retain_days: int = 30, db_path: Path | str | No
         return deleted
 
 
+def _get_readonly_fyers_model():
+    """Return a read-only FyersModel instance (market data/quotes/history/optionchain ONLY)."""
+    load_dotenv(FYERS_PROJECT_ROOT / ".env", override=False)
+    client_id = os.getenv("FYERS_APP_ID") or os.getenv("FYERS_CLIENT_ID")
+    access_file = FYERS_PROJECT_ROOT / "access.txt"
+    token = access_file.read_text(encoding="utf-8").strip() if access_file.exists() else ""
+    if not client_id or not token:
+        return None
+    return fyersModel.FyersModel(client_id=client_id, token=token, log_path=None)
+
+
+def _solve_bs_iv_pct(
+    spot: float,
+    strike: float,
+    t_years: float,
+    price: float,
+    option_type: str,
+) -> float:
+    """Fast Black-Scholes IV solver (%) via bisection when Fyers optionchain omits IV."""
+    from .advanced_strategy_engine import bs_price_and_greeks
+
+    if spot <= 0 or strike <= 0 or price <= 0.05 or t_years <= 0:
+        return 0.0
+    intrinsic = max(0.0, spot - strike) if option_type == "CE" else max(0.0, strike - spot)
+    if price <= intrinsic + 0.05:
+        return 0.0
+    lo_iv, hi_iv = 0.01, 2.00
+    for _ in range(30):
+        mid = 0.5 * (lo_iv + hi_iv)
+        val = bs_price_and_greeks(spot, strike, t_years, mid, option_type)["price"]
+        if val < price:
+            lo_iv = mid
+        else:
+            hi_iv = mid
+    return round(0.5 * (lo_iv + hi_iv) * 100.0, 2)
+
+
 def _fetch_live_option_chain_60s(symbol: str, *, in_market_hours: bool) -> tuple[dict | None, str]:
     """Read-only 60s cached live Fyers option chain for BANKNIFTY (zero 15-min delay during market hours!)."""
     if not in_market_hours:
@@ -1481,9 +1518,14 @@ def _fetch_live_option_chain_60s(symbol: str, *, in_market_hours: bool) -> tuple
         if cached and (now_ep - cached[0]) < _LIVE_OC_TTL_SEC:
             return cached[1], "FYERS_LIVE_60S"
     try:
-        from .fyers_client import FyersClient
+        from .advanced_strategy_engine import bs_price_and_greeks
+
+        fyers = _get_readonly_fyers_model()
+        if fyers is None:
+            return None, "DB_SNAPSHOT"
         fyers_sym = "NSE:NIFTYBANK-INDEX" if symbol == "BANKNIFTY" else (SYMBOL_MAP.get(symbol) or f"NSE:{symbol}-EQ")
-        raw = FyersClient().optionchain(symbol=fyers_sym, strike_count=6)
+        _wait_for_fyers_request_slot()
+        raw = fyers.optionchain({"symbol": fyers_sym, "strikecount": 10, "timestamp": ""})
         data = (raw or {}).get("data") or {}
         oc_list = data.get("optionsChain") or []
         if not oc_list:
@@ -1498,6 +1540,13 @@ def _fetch_live_option_chain_60s(symbol: str, *, in_market_hours: bool) -> tuple
             if len(raw_d) == 10 and raw_d[2] == "-":
                 dd, mm, yy = raw_d.split("-")
                 expiry_str = f"{yy}-{mm}-{dd}"
+        dte_d = 7
+        if expiry_str:
+            try:
+                dte_d = max(1, (date.fromisoformat(expiry_str) - datetime.now(IST).date()).days)
+            except Exception:
+                pass
+        t_years = max(dte_d / 365.0, 1.0 / 365.0)
         for item in oc_list:
             opt_t = str(item.get("option_type") or "").upper()
             k = float(item.get("strike_price") or 0.0)
@@ -1505,12 +1554,15 @@ def _fetch_live_option_chain_60s(symbol: str, *, in_market_hours: bool) -> tuple
                 if float(item.get("ltp") or 0.0) > 0 and spot_v <= 0:
                     spot_v = float(item["ltp"])
                 continue
+            ltp_v = float(item.get("ltp") or 0.0)
             iv_raw = float(item.get("iv") or item.get("implied_volatility") or 0.0)
             iv_pct = round(iv_raw * 100.0, 2) if 0 < iv_raw <= 3.0 else round(iv_raw, 2)
             row = by_k.setdefault(k, {"strike": k})
             row[opt_t] = {
                 "option_symbol": str(item.get("symbol") or ""),
-                "ltp": float(item.get("ltp") or 0.0),
+                "ltp": ltp_v,
+                "bid": float(item.get("bid") or 0.0),
+                "ask": float(item.get("ask") or 0.0),
                 "iv_pct": iv_pct,
                 "delta": item.get("delta"),
                 "oi": int(item.get("oi") or 0),
@@ -1520,16 +1572,22 @@ def _fetch_live_option_chain_60s(symbol: str, *, in_market_hours: bool) -> tuple
             return None, "DB_SNAPSHOT"
         if spot_v <= 0:
             spot_v = rows[len(rows) // 2]["strike"]
+        # Solve exact Black-Scholes IV & Delta whenever Fyers omits iv/delta
+        for r in rows:
+            k_v = float(r["strike"])
+            for opt_t in ("CE", "PE"):
+                leg = r.get(opt_t)
+                if not leg:
+                    continue
+                if float(leg.get("iv_pct") or 0.0) <= 0.5 and float(leg.get("ltp") or 0.0) > 0.1:
+                    leg["iv_pct"] = _solve_bs_iv_pct(spot_v, k_v, t_years, float(leg["ltp"]), opt_t)
+                if leg.get("delta") is None and float(leg.get("iv_pct") or 0.0) > 0.5:
+                    g = bs_price_and_greeks(spot_v, k_v, t_years, float(leg["iv_pct"]) / 100.0, opt_t)
+                    leg["delta"] = round(float(g["delta"]), 3)
         atm_row = min(rows, key=lambda r: abs(r["strike"] - spot_v))
         iv_pair = [float((atm_row.get(t) or {}).get("iv_pct") or 0.0) for t in ("CE", "PE")]
         iv_pair = [v for v in iv_pair if v > 0.5]
         atm_iv = round(sum(iv_pair) / len(iv_pair), 2) if iv_pair else 0.0
-        dte_d = 7
-        if expiry_str:
-            try:
-                dte_d = max(1, (date.fromisoformat(expiry_str) - datetime.now(IST).date()).days)
-            except Exception:
-                pass
         parsed = {
             "status": "ok",
             "symbol": symbol,
@@ -1605,29 +1663,60 @@ def evaluate_auto_sd1_paper_bot(
     in_market_hours = is_weekday and (9 * 60 + 15 <= now_mins <= 15 * 60 + 30)
 
     # 1. Load live 5m futures/index bars -> Live Spot + KAMA(10,2,30) + Supertrend + RSI + ADX
-    # On local PC reads PostgreSQL; on AWS Free Tier (no PostgreSQL) automatically falls back to live Fyers 5m history!
+    # On local PC reads PostgreSQL; on AWS Free Tier (no PostgreSQL) automatically falls back to live Fyers 5m Futures history!
     bars_5m = []
+    bar_source = "POSTGRES_DB"
     try:
         bars_5m, _ = _load_raw_bars_with_warmup(sym, "5m", "1w")
     except Exception:
         bars_5m = []
     if not bars_5m:
+        bar_source = "FYERS_LIVE_5M"
         try:
-            from .fyers_client import FyersClient
-            fyers_idx = "NSE:NIFTYBANK-INDEX" if sym == "BANKNIFTY" else (SYMBOL_MAP.get(sym) or f"NSE:{sym}-EQ")
-            raw_h = FyersClient().history(
-                symbol=fyers_idx,
-                resolution="5",
-                range_from=(now_ist.date() - timedelta(days=7)).isoformat(),
-                range_to=now_ist.date().isoformat(),
-            )
-            for row in (raw_h or {}).get("candles") or []:
-                bars_5m.append({
-                    "timestamp": datetime.fromtimestamp(float(row[0]), tz=IST),
-                    "open": float(row[1]), "high": float(row[2]),
-                    "low": float(row[3]), "close": float(row[4]),
-                    "volume": float(row[5]),
-                })
+            fyers = _get_readonly_fyers_model()
+            if fyers is not None:
+                # Derive exact active monthly futures contract (e.g. NSE:BANKNIFTY26DECFUT) so RSI/ADX/ST match Local PC backtests!
+                cand_syms = []
+                if sym == "BANKNIFTY":
+                    try:
+                        live_oc_probe, _ = _fetch_live_option_chain_60s(sym, in_market_hours=True)
+                        exp_iso = str((live_oc_probe or {}).get("expiry") or "")
+                        if len(exp_iso) == 10:
+                            exp_d = date.fromisoformat(exp_iso)
+                            cand_syms.append(f"NSE:BANKNIFTY{exp_d.strftime('%y%b').upper()}FUT")
+                    except Exception:
+                        pass
+                    # Fallback active/next month futures + Index
+                    cand_syms.append(f"NSE:BANKNIFTY{now_ist.strftime('%y%b').upper()}FUT")
+                    cand_syms.append("NSE:NIFTYBANK-INDEX")
+                else:
+                    cand_syms.append(SYMBOL_MAP.get(sym) or f"NSE:{sym}-EQ")
+
+                seen_c = set()
+                for f_sym in cand_syms:
+                    if f_sym in seen_c:
+                        continue
+                    seen_c.add(f_sym)
+                    _wait_for_fyers_request_slot()
+                    raw_h = fyers.history({
+                        "symbol": f_sym,
+                        "resolution": "5",
+                        "date_format": "1",
+                        "range_from": (now_ist.date() - timedelta(days=14)).isoformat(),
+                        "range_to": now_ist.date().isoformat(),
+                        "cont_flag": "1",
+                    })
+                    candles = (raw_h or {}).get("candles") or []
+                    if len(candles) >= 25:
+                        bar_source = f"FYERS_LIVE_5M:{f_sym}"
+                        for row in candles:
+                            bars_5m.append({
+                                "timestamp": datetime.fromtimestamp(float(row[0]), tz=IST),
+                                "open": float(row[1]), "high": float(row[2]),
+                                "low": float(row[3]), "close": float(row[4]),
+                                "volume": float(row[5]),
+                            })
+                        break
         except Exception:
             bars_5m = []
     kama_val = None
