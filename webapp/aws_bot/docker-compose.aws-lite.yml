@@ -12,6 +12,7 @@ services:
       - ISOQUANT_DEBUG=0
       - ISOQUANT_STRICT_MAX_LOTS=1
       - ISOQUANT_MAX_CAPITAL_INR=50000
+      - ISOQUANT_MAX_SPREAD_PCT=0.5
     volumes:
       - isoquant_aws_data:/root/.local/share/isoquant
       - ./fyers_auth:/home/manish/trading_project
@@ -32,6 +33,7 @@ services:
       - ISOQUANT_DEBUG=0
       - ISOQUANT_STRICT_MAX_LOTS=1
       - ISOQUANT_MAX_CAPITAL_INR=50000
+      - ISOQUANT_MAX_SPREAD_PCT=0.5
     ports:
       - "8000:8000"
     volumes:

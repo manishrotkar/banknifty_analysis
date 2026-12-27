@@ -451,6 +451,111 @@ def fetch_live_quotes_readonly(symbols_meta: list[tuple[str, str, str]]) -> tupl
     return result, ("FYERS_LIVE" if live_used else "DB_FALLBACK")
 
 
+def _check_live_bid_ask_spread(
+    contract_symbol: str,
+    fallback_ltp: float,
+    *,
+    max_spread_pct: float = 0.5,
+    live_quote_override: dict | None = None,
+) -> dict:
+    """Check read-only live Bid/Ask spread and return Best-Ask Limit entry price.
+
+    - Strictly read-only (Fyers quotes() / depth() ONLY; never places orders).
+    - Spread % = (Ask - Bid) / ((Ask + Bid) / 2) * 100.
+    - Blocks entry if Spread % > max_spread_pct (default 0.50%).
+    - Returns `limit_entry_price = round(best_ask, 2)` for minimal-slippage Limit Buy.
+    """
+    ltp_fb = round(max(0.05, float(fallback_ltp or 0.0)), 2)
+    max_sp = max(0.05, float(max_spread_pct or 0.5))
+    cs = str(contract_symbol or "").strip().upper()
+
+    bid = 0.0
+    ask = 0.0
+    ltp = ltp_fb
+    source = "LTP_FALLBACK"
+
+    if isinstance(live_quote_override, dict):
+        bid = float(live_quote_override.get("bid") or 0.0)
+        ask = float(live_quote_override.get("ask") or 0.0)
+        ltp = float(live_quote_override.get("lp") or live_quote_override.get("ltp") or ltp_fb)
+        source = str(live_quote_override.get("source") or "LIVE_OVERRIDE")
+    elif cs:
+        try:
+            load_dotenv(FYERS_PROJECT_ROOT / ".env", override=False)
+            client_id = os.getenv("FYERS_APP_ID") or os.getenv("FYERS_CLIENT_ID")
+            access_file = FYERS_PROJECT_ROOT / "access.txt"
+            token = access_file.read_text(encoding="utf-8").strip() if access_file.exists() else ""
+            if client_id and token:
+                fyers = fyersModel.FyersModel(client_id=client_id, token=token, log_path=None)
+                _wait_for_fyers_request_slot()
+                q_resp = fyers.quotes({"symbols": cs})
+                if isinstance(q_resp, dict) and q_resp.get("s") == "ok" and q_resp.get("d"):
+                    v = (q_resp["d"][0] or {}).get("v") or {}
+                    lp_v = float(v.get("lp") or 0.0)
+                    if lp_v > 0:
+                        ltp = lp_v
+                    bid = float(v.get("bid") or 0.0)
+                    ask = float(v.get("ask") or 0.0)
+                    if bid > 0 and ask > 0:
+                        source = "FYERS_QUOTES"
+                # If quotes() didn't include distinct top-of-book bid/ask, inspect read-only market depth
+                if (bid <= 0 or ask <= 0 or abs(ask - bid) < 1e-6):
+                    _wait_for_fyers_request_slot()
+                    d_resp = fyers.depth({"symbol": cs, "ohlcv_flag": "1"})
+                    if isinstance(d_resp, dict) and d_resp.get("s") == "ok" and isinstance(d_resp.get("d"), dict):
+                        d_node = d_resp["d"].get(cs) or next(iter(d_resp["d"].values()), {})
+                        bids_arr = d_node.get("bids") or []
+                        asks_arr = d_node.get("ask") or d_node.get("asks") or []
+                        if bids_arr and float(bids_arr[0].get("price") or 0.0) > 0:
+                            bid = float(bids_arr[0]["price"])
+                        if asks_arr and float(asks_arr[0].get("price") or 0.0) > 0:
+                            ask = float(asks_arr[0]["price"])
+                        if float(d_node.get("ltp") or 0.0) > 0:
+                            ltp = float(d_node["ltp"])
+                        if bid > 0 and ask > 0:
+                            source = "FYERS_DEPTH"
+        except Exception:
+            pass
+
+    if bid > 0 and ask > 0 and ask >= bid:
+        mid = (bid + ask) / 2.0
+        spread_pts = round(ask - bid, 2)
+        spread_pct = round((spread_pts / mid) * 100.0, 3) if mid > 0 else 0.0
+        allowed = spread_pct <= max_sp
+        return {
+            "allowed": allowed,
+            "bid": round(bid, 2),
+            "ask": round(ask, 2),
+            "ltp": round(ltp, 2),
+            "mid": round(mid, 2),
+            "spread_pts": spread_pts,
+            "spread_pct": spread_pct,
+            "max_spread_pct": max_sp,
+            "limit_entry_price": round(ask, 2),
+            "source": source,
+            "reason": (
+                f"Bid ₹{bid:.2f} | Ask ₹{ask:.2f} | Spread {spread_pct:.2f}% <= {max_sp:g}% (Best-Ask Limit ₹{ask:.2f})"
+                if allowed
+                else f"WIDE BID/ASK SPREAD BLOCKED: Bid ₹{bid:.2f} | Ask ₹{ask:.2f} | Spread {spread_pct:.2f}% > {max_sp:g}% max limit"
+            ),
+        }
+
+    # Market closed / live orderbook depth unavailable -> graceful fallback to LTP
+    return {
+        "allowed": True,
+        "bid": round(ltp, 2),
+        "ask": round(ltp, 2),
+        "ltp": round(ltp, 2),
+        "mid": round(ltp, 2),
+        "spread_pts": 0.0,
+        "spread_pct": 0.0,
+        "max_spread_pct": max_sp,
+        "limit_entry_price": round(ltp, 2),
+        "source": "LTP_FALLBACK",
+        "reason": f"Live depth unavailable — using LTP ₹{ltp:.2f}",
+    }
+
+
 # ---------------------------------------------------------------------------
 # Portfolio CRUD, Settings, SL/Target & Auto Square-Off Engine
 # ---------------------------------------------------------------------------
@@ -1810,7 +1915,50 @@ def evaluate_auto_sd1_paper_bot(
                 status_detail = approaching_msg
 
             if chosen and allow_actions:
-                # Hard Risk Guardrail: enforce strict max lots AND ₹50,000 max trade capital cap!
+                # 1) Live Bid–Ask Spread Guard (default max 0.50%) + Best-Ask Limit Entry Price
+                max_spread_pct = float(os.environ.get("ISOQUANT_MAX_SPREAD_PCT", "0.5") or 0.5)
+                spread_info = _check_live_bid_ask_spread(
+                    chosen["contract_symbol"],
+                    chosen["ltp"],
+                    max_spread_pct=max_spread_pct,
+                )
+                if not spread_info["allowed"]:
+                    bot_status = f"SKIPPED (SPREAD {spread_info['spread_pct']:.2f}% > {max_spread_pct:g}%)"
+                    status_detail = (
+                        f"Spread Guard Blocked {int(chosen['strike'])} {chosen['option_type']}: "
+                        f"{spread_info['reason']}"
+                    )
+                    sp_key = f"SPREAD_BLOCK:{int(chosen['strike'])}{chosen['option_type']}:{today_str}:{now_ist.strftime('%H%M')}"
+                    if cfg.get("last_event_key") != sp_key:
+                        with _connect(db_path) as conn:
+                            conn.execute(
+                                "UPDATE paper_auto_sd1_bot SET last_event_key = ?, last_event_type = 'SPREAD_BLOCK', last_event_summary = ?, last_event_at = ?, updated_at = ? WHERE id = 1",
+                                (sp_key, status_detail, now_ist.isoformat(), now_ist.isoformat()),
+                            )
+                            conn.commit()
+                        try:
+                            from .telegram_notifier import send_telegram_alert
+                            send_telegram_alert(
+                                "⚠️ TRADE SKIPPED — WIDE BID/ASK SPREAD",
+                                f"Strategy: {strat_name}\n"
+                                f"Contract: {chosen['contract_symbol']}\n"
+                                f"Bid: ₹{spread_info['bid']:.2f} | Ask: ₹{spread_info['ask']:.2f} | Spread: {spread_info['spread_pct']:.2f}% (Max {max_spread_pct:g}%)\n"
+                                f"Action: Skipped to protect against slippage.",
+                                db_path=db_path,
+                            )
+                        except Exception:
+                            pass
+                    chosen = None
+                else:
+                    chosen["bid"] = spread_info["bid"]
+                    chosen["ask"] = spread_info["ask"]
+                    chosen["spread_pct"] = spread_info["spread_pct"]
+                    chosen["spread_source"] = spread_info["source"]
+                    # Always use Live Best Ask as the realistic Limit Buy entry price
+                    chosen["entry_limit_price"] = spread_info["limit_entry_price"]
+
+            if chosen and allow_actions:
+                # 2) Hard Risk Guardrail: enforce strict max lots AND ₹50,000 max trade capital cap!
                 env_max_lots = int(os.environ.get("ISOQUANT_STRICT_MAX_LOTS", "25") or 25)
                 env_max_cap = float(os.environ.get("ISOQUANT_MAX_CAPITAL_INR", "0") or 0.0)
                 eff_lots = max(1, min(int(cfg["lots"]), env_max_lots))
@@ -1818,12 +1966,13 @@ def evaluate_auto_sd1_paper_bot(
                 if env_max_cap > 0:
                     max_cap_inr = min(max_cap_inr, env_max_cap) if max_cap_inr > 0 else env_max_cap
                 lot_sz_chk = get_lot_sizes().get(sym, 30 if sym == "BANKNIFTY" else 1)
-                est_trade_cost = round(float(chosen["ltp"]) * lot_sz_chk * eff_lots, 2)
+                entry_px = float(chosen.get("entry_limit_price") or chosen["ltp"])
+                est_trade_cost = round(entry_px * lot_sz_chk * eff_lots, 2)
                 if max_cap_inr > 0 and est_trade_cost > max_cap_inr:
                     bot_status = f"BLOCKED (₹{est_trade_cost:,.0f} > ₹{max_cap_inr:,.0f} CAP)"
                     status_detail = (
                         f"Safety Guardrail Blocked {int(chosen['strike'])} {chosen['option_type']}: "
-                        f"LTP ₹{chosen['ltp']:.1f} × {lot_sz_chk * eff_lots} qty = ₹{est_trade_cost:,.0f} "
+                        f"Best Ask ₹{entry_px:.2f} × {lot_sz_chk * eff_lots} qty = ₹{est_trade_cost:,.0f} "
                         f"exceeds your ₹{max_cap_inr:,.0f} Hard Capital Limit!"
                     )
                     blk_key = f"CAP_BLOCK:{int(chosen['strike'])}{chosen['option_type']}:{today_str}"
@@ -1842,6 +1991,10 @@ def evaluate_auto_sd1_paper_bot(
                     chosen = None
 
             if chosen and allow_actions:
+                entry_px = float(chosen.get("entry_limit_price") or chosen["ltp"])
+                bid_px = float(chosen.get("bid") or entry_px)
+                ask_px = float(chosen.get("ask") or entry_px)
+                sp_pct = float(chosen.get("spread_pct") or 0.0)
                 opened = add_paper_position(
                     segment="OPTION",
                     underlying=sym,
@@ -1852,15 +2005,15 @@ def evaluate_auto_sd1_paper_bot(
                     strike=chosen["strike"],
                     option_type=chosen["option_type"],
                     expiry_date=chosen["expiry_date"],
-                    entry_price=chosen["ltp"],
+                    entry_price=entry_px,
                     sl_pct=float(cfg["sl_pct"]) if float(cfg["sl_pct"]) > 0 else None,
                     target_pct=float(cfg["target_pct"]) if float(cfg["target_pct"]) > 0 else None,
-                    notes=brk_reason,
+                    notes=f"{brk_reason} | BestAsk=₹{ask_px:.2f} (Bid=₹{bid_px:.2f}, Spread={sp_pct:.2f}%)",
                     now_dt=now_ist,
                     db_path=db_path,
                 )
                 ev_key = f"AUTO_ENTRY:{opened['id']}:{today_str}"
-                summary = f"AUTO BOUGHT {int(chosen['strike'])} {chosen['option_type']} ({cfg['lots']} lot @ ₹{chosen['ltp']:.1f}, Δ {chosen['delta']:+.2f}) — {brk_dir}"
+                summary = f"AUTO BOUGHT {int(chosen['strike'])} {chosen['option_type']} ({eff_lots} lot @ Best Ask ₹{entry_px:.2f}, Spread {sp_pct:.2f}%, Δ {chosen['delta']:+.2f}) — {brk_dir}"
                 with _connect(db_path) as conn:
                     conn.execute(
                         """
@@ -1885,7 +2038,10 @@ def evaluate_auto_sd1_paper_bot(
                     "contract_symbol": chosen["contract_symbol"],
                     "strike": chosen["strike"],
                     "option_type": chosen["option_type"],
-                    "entry_price": chosen["ltp"],
+                    "entry_price": entry_px,
+                    "best_bid": bid_px,
+                    "best_ask": ask_px,
+                    "spread_pct": sp_pct,
                     "delta": chosen["delta"],
                     "sl_pct": cfg["sl_pct"],
                     "target_pct": cfg["target_pct"],
@@ -1894,12 +2050,13 @@ def evaluate_auto_sd1_paper_bot(
                 }
                 try:
                     from .telegram_notifier import send_telegram_alert
-                    sl_ltp = round(chosen["ltp"] * (1.0 - float(cfg["sl_pct"]) / 100.0), 1) if float(cfg["sl_pct"]) > 0 else "OFF"
-                    tg_ltp = round(chosen["ltp"] * (1.0 + float(cfg["target_pct"]) / 100.0), 1) if float(cfg["target_pct"]) > 0 else "OFF"
+                    sl_ltp = round(entry_px * (1.0 - float(cfg["sl_pct"]) / 100.0), 1) if float(cfg["sl_pct"]) > 0 else "OFF"
+                    tg_ltp = round(entry_px * (1.0 + float(cfg["target_pct"]) / 100.0), 1) if float(cfg["target_pct"]) > 0 else "OFF"
                     send_telegram_alert(
                         event["title"],
-                        f"Strategy: {strat_name}\nContract: {chosen['contract_symbol']} ({cfg['lots']} Lot)\n"
-                        f"Entry LTP: ₹{chosen['ltp']:.1f} (Δ {chosen['delta']:+.2f})\n"
+                        f"Strategy: {strat_name}\nContract: {chosen['contract_symbol']} ({eff_lots} Lot)\n"
+                        f"Limit Buy @ Best Ask: ₹{entry_px:.2f} (Δ {chosen['delta']:+.2f})\n"
+                        f"Bid/Ask: ₹{bid_px:.2f} / ₹{ask_px:.2f} | Spread: {sp_pct:.2f}% (≤0.5% ✅)\n"
                         f"SL (-{cfg['sl_pct']:g}%): ₹{sl_ltp} | Target (+{cfg['target_pct']:g}%): ₹{tg_ltp}\n"
                         f"Spot: ₹{live_spot or 0:.0f} | ATM IV: {atm_iv_pct:.1f}% (Δ30m {live_iv_chg_30m:+.2f}%)\n"
                         f"Reason: {brk_reason}",
