@@ -9,7 +9,10 @@ from chain import option_backtesting_views
 from chain import data_centre_views
 from chain import rl_agent_views
 from chain import advanced_strategy_views
-from rl_prediction import views as rl_prediction_views
+try:
+    from rl_prediction import views as rl_prediction_views
+except ImportError:
+    rl_prediction_views = None
 
 urlpatterns = [
     path("", views.futures_dashboard, name="futures-dashboard"),
@@ -55,23 +58,10 @@ urlpatterns = [
     path("data-centre/api/query/", data_centre_views.data_centre_query_api, name="data-centre-query-api"),
     path("data-centre/api/export.csv", data_centre_views.data_centre_export_csv_api, name="data-centre-export-csv"),
     path(
-    "rl-agent/",
-    rl_agent_views.rl_agent_dashboard,
-    name="rl-agent-dashboard",
-),
-    path("rl-prediction/", rl_prediction_views.dashboard, name="rl-prediction-dashboard"),
-    path("rl-prediction/api/features/", rl_prediction_views.feature_api, name="rl-prediction-features"),
-    path("rl-prediction/api/refresh/", rl_prediction_views.refresh_data_api, name="rl-prediction-refresh"),
-    path("rl-prediction/api/refresh/status/", rl_prediction_views.refresh_status_api, name="rl-prediction-refresh-status"),
-    path("rl-prediction/api/training/start/", rl_prediction_views.start_training_api, name="rl-prediction-training-start"),
-    path("rl-prediction/api/training/status/", rl_prediction_views.training_status_api, name="rl-prediction-training-status"),
-    path("rl-prediction/api/predict/", rl_prediction_views.predict_api, name="rl-prediction-predict"),
-    path("rl-prediction/paper-trading/", rl_prediction_views.paper_trading_dashboard, name="rl-prediction-paper-trading"),
-    path("rl-prediction/api/paper-trading/board/", rl_prediction_views.paper_trading_board_api, name="rl-prediction-paper-board"),
-    path("rl-prediction/api/paper-trading/sync/", rl_prediction_views.paper_trading_sync_api, name="rl-prediction-paper-sync"),
-    path("rl-prediction/api/paper-trading/retrain-brain/", rl_prediction_views.paper_trading_retrain_brain_api, name="rl-prediction-paper-retrain-brain"),
-    path("rl-prediction/api/paper-trading/timeframe-accuracy/", rl_prediction_views.paper_trading_timeframe_accuracy_api, name="rl-prediction-paper-tf-accuracy"),
-    path("rl-prediction/api/paper-trading/export.csv", rl_prediction_views.paper_trading_export_csv_api, name="rl-prediction-paper-export-csv"),
+        "rl-agent/",
+        rl_agent_views.rl_agent_dashboard,
+        name="rl-agent-dashboard",
+    ),
     # Isolated Advanced Option Strategy Suite (Paper / Manual Analysis Only)
     path("advanced-strategy/", advanced_strategy_views.advanced_strategy_dashboard, name="advanced-strategy-dashboard"),
     path("advanced-strategy/api/chain/", advanced_strategy_views.adv_option_chain_api, name="adv-strategy-chain"),
@@ -111,3 +101,20 @@ urlpatterns = [
     path("advanced-strategy/api/straddle-monthly/sync/", advanced_strategy_views.adv_straddle_monthly_sync_api, name="adv-strategy-straddle-monthly-sync"),
     path("advanced-strategy/api/straddle-monthly/export.csv", advanced_strategy_views.adv_straddle_monthly_csv_api, name="adv-strategy-straddle-monthly-csv"),
 ]
+
+if rl_prediction_views is not None:
+    urlpatterns += [
+        path("rl-prediction/", rl_prediction_views.dashboard, name="rl-prediction-dashboard"),
+        path("rl-prediction/api/features/", rl_prediction_views.feature_api, name="rl-prediction-features"),
+        path("rl-prediction/api/refresh/", rl_prediction_views.refresh_data_api, name="rl-prediction-refresh"),
+        path("rl-prediction/api/refresh/status/", rl_prediction_views.refresh_status_api, name="rl-prediction-refresh-status"),
+        path("rl-prediction/api/training/start/", rl_prediction_views.start_training_api, name="rl-prediction-training-start"),
+        path("rl-prediction/api/training/status/", rl_prediction_views.training_status_api, name="rl-prediction-training-status"),
+        path("rl-prediction/api/predict/", rl_prediction_views.predict_api, name="rl-prediction-predict"),
+        path("rl-prediction/paper-trading/", rl_prediction_views.paper_trading_dashboard, name="rl-prediction-paper-trading"),
+        path("rl-prediction/api/paper-trading/board/", rl_prediction_views.paper_trading_board_api, name="rl-prediction-paper-board"),
+        path("rl-prediction/api/paper-trading/sync/", rl_prediction_views.paper_trading_sync_api, name="rl-prediction-paper-sync"),
+        path("rl-prediction/api/paper-trading/retrain-brain/", rl_prediction_views.paper_trading_retrain_brain_api, name="rl-prediction-paper-retrain-brain"),
+        path("rl-prediction/api/paper-trading/timeframe-accuracy/", rl_prediction_views.paper_trading_timeframe_accuracy_api, name="rl-prediction-paper-tf-accuracy"),
+        path("rl-prediction/api/paper-trading/export.csv", rl_prediction_views.paper_trading_export_csv_api, name="rl-prediction-paper-export-csv"),
+    ]
