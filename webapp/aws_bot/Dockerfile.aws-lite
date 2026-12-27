@@ -15,9 +15,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata curl \
 COPY webapp/aws_bot/requirements.aws-lite.txt /tmp/requirements.aws-lite.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.aws-lite.txt
 
+COPY configs/ /app/configs/
+COPY src/ /app/src/
 COPY webapp/ /app/webapp/
 
-RUN mkdir -p /root/.local/share/isoquant /app/auth
+RUN mkdir -p /root/.local/share/isoquant /app/auth \
+    && python manage.py collectstatic --noinput
 
 EXPOSE 8000
 

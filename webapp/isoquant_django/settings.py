@@ -90,120 +90,146 @@ TEMPLATES = [
 WSGI_APPLICATION = "isoquant_django.wsgi.application"
 
 # Existing database configuration: preserve as the default.
+_aws_lite_mode = os.environ.get("ISOQUANT_AWS_LITE", "0") in (
+    "1",
+    "true",
+    "True",
+)
 _required_db_vars = ("PGDATABASE", "PGUSER", "PGPASSWORD")
 _missing_db_vars = [
     name for name in _required_db_vars
     if not os.environ.get(name)
 ]
 
-if _missing_db_vars:
-    raise RuntimeError(
-        "Missing PostgreSQL environment variables: "
-        + ", ".join(_missing_db_vars)
-        + ". Check the local .env file."
+if _missing_db_vars and _aws_lite_mode:
+    _lite_db_dir = Path(
+        os.environ.get(
+            "ISOQUANT_DATA_DIR",
+            str(Path.home() / ".local" / "share" / "isoquant"),
+        )
     )
+    _lite_db_dir.mkdir(parents=True, exist_ok=True)
+    _lite_sqlite = {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": str(_lite_db_dir / "aws_lite_django.sqlite3"),
+    }
+    DATABASES = {
+        "default": dict(_lite_sqlite),
+        "options": dict(_lite_sqlite),
+        "prediction": dict(_lite_sqlite),
+        "rl": dict(_lite_sqlite),
+        "historical_options": dict(_lite_sqlite),
+        "backtest": dict(_lite_sqlite),
+    }
+else:
+    if _missing_db_vars:
+        raise RuntimeError(
+            "Missing PostgreSQL environment variables: "
+            + ", ".join(_missing_db_vars)
+            + ". Check the local .env file."
+        )
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ["PGDATABASE"],
-        "USER": os.environ["PGUSER"],
-        "PASSWORD": os.environ["PGPASSWORD"],
-        "HOST": os.environ.get("PGHOST", "127.0.0.1"),
-        "PORT": os.environ.get("PGPORT", "5432"),
-        "CONN_MAX_AGE": 60,
-    },
-    # Independent options database; defaults to existing DB credentials.
-    "options": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get(
-            "OPTIONS_PGDATABASE", "isoquant_options"
-        ),
-        "USER": os.environ.get(
-            "OPTIONS_PGUSER", os.environ["PGUSER"]
-        ),
-        "PASSWORD": os.environ.get(
-            "OPTIONS_PGPASSWORD", os.environ["PGPASSWORD"]
-        ),
-        "HOST": os.environ.get(
-            "OPTIONS_PGHOST",
-            os.environ.get("PGHOST", "127.0.0.1"),
-        ),
-        "PORT": os.environ.get(
-            "OPTIONS_PGPORT",
-            os.environ.get("PGPORT", "5432"),
-        ),
-        "CONN_MAX_AGE": 60,
-    },
-    # Independent prediction database.
-    "prediction": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get(
-            "PREDICTION_PGDATABASE", "isoquant_prediction"
-        ),
-        "USER": os.environ.get(
-            "PREDICTION_PGUSER", os.environ["PGUSER"]
-        ),
-        "PASSWORD": os.environ.get(
-            "PREDICTION_PGPASSWORD", os.environ["PGPASSWORD"]
-        ),
-        "HOST": os.environ.get(
-            "PREDICTION_PGHOST",
-            os.environ.get("PGHOST", "127.0.0.1"),
-        ),
-        "PORT": os.environ.get(
-            "PREDICTION_PGPORT",
-            os.environ.get("PGPORT", "5432"),
-        ),
-        "CONN_MAX_AGE": 60,
-    },
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ["PGDATABASE"],
+            "USER": os.environ["PGUSER"],
+            "PASSWORD": os.environ["PGPASSWORD"],
+            "HOST": os.environ.get("PGHOST", "127.0.0.1"),
+            "PORT": os.environ.get("PGPORT", "5432"),
+            "CONN_MAX_AGE": 60,
+        },
+        # Independent options database; defaults to existing DB credentials.
+        "options": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get(
+                "OPTIONS_PGDATABASE", "isoquant_options"
+            ),
+            "USER": os.environ.get(
+                "OPTIONS_PGUSER", os.environ["PGUSER"]
+            ),
+            "PASSWORD": os.environ.get(
+                "OPTIONS_PGPASSWORD", os.environ["PGPASSWORD"]
+            ),
+            "HOST": os.environ.get(
+                "OPTIONS_PGHOST",
+                os.environ.get("PGHOST", "127.0.0.1"),
+            ),
+            "PORT": os.environ.get(
+                "OPTIONS_PGPORT",
+                os.environ.get("PGPORT", "5432"),
+            ),
+            "CONN_MAX_AGE": 60,
+        },
+        # Independent prediction database.
+        "prediction": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get(
+                "PREDICTION_PGDATABASE", "isoquant_prediction"
+            ),
+            "USER": os.environ.get(
+                "PREDICTION_PGUSER", os.environ["PGUSER"]
+            ),
+            "PASSWORD": os.environ.get(
+                "PREDICTION_PGPASSWORD", os.environ["PGPASSWORD"]
+            ),
+            "HOST": os.environ.get(
+                "PREDICTION_PGHOST",
+                os.environ.get("PGHOST", "127.0.0.1"),
+            ),
+            "PORT": os.environ.get(
+                "PREDICTION_PGPORT",
+                os.environ.get("PGPORT", "5432"),
+            ),
+            "CONN_MAX_AGE": 60,
+        },
 
-    "rl": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("RL_PGDATABASE", "isoquant_rl"),
-        "USER": os.environ.get("RL_PGUSER", os.environ["PGUSER"]),
-        "PASSWORD": os.environ.get("RL_PGPASSWORD", os.environ["PGPASSWORD"]),
-        "HOST": os.environ.get("RL_PGHOST", os.environ.get("PGHOST", "127.0.0.1")),
-        "PORT": os.environ.get("RL_PGPORT", os.environ.get("PGPORT", "5432")),
-        "CONN_MAX_AGE": 60,
-    },
+        "rl": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("RL_PGDATABASE", "isoquant_rl"),
+            "USER": os.environ.get("RL_PGUSER", os.environ["PGUSER"]),
+            "PASSWORD": os.environ.get("RL_PGPASSWORD", os.environ["PGPASSWORD"]),
+            "HOST": os.environ.get("RL_PGHOST", os.environ.get("PGHOST", "127.0.0.1")),
+            "PORT": os.environ.get("RL_PGPORT", os.environ.get("PGPORT", "5432")),
+            "CONN_MAX_AGE": 60,
+        },
 
-    # Independent historical options recovery database.
-    "historical_options": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get(
-            "HISTORICAL_OPTIONS_PGDATABASE",
-            "isoquant_historical_options",
-        ),
-        "USER": os.environ.get(
-            "HISTORICAL_OPTIONS_PGUSER", os.environ["PGUSER"]
-        ),
-        "PASSWORD": os.environ.get(
-            "HISTORICAL_OPTIONS_PGPASSWORD", os.environ["PGPASSWORD"]
-        ),
-        "HOST": os.environ.get(
-            "HISTORICAL_OPTIONS_PGHOST",
-            os.environ.get("PGHOST", "127.0.0.1"),
-        ),
-        "PORT": os.environ.get(
-            "HISTORICAL_OPTIONS_PGPORT",
-            os.environ.get("PGPORT", "5432"),
-        ),
-        "CONN_MAX_AGE": 60,
-    },
+        # Independent historical options recovery database.
+        "historical_options": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get(
+                "HISTORICAL_OPTIONS_PGDATABASE",
+                "isoquant_historical_options",
+            ),
+            "USER": os.environ.get(
+                "HISTORICAL_OPTIONS_PGUSER", os.environ["PGUSER"]
+            ),
+            "PASSWORD": os.environ.get(
+                "HISTORICAL_OPTIONS_PGPASSWORD", os.environ["PGPASSWORD"]
+            ),
+            "HOST": os.environ.get(
+                "HISTORICAL_OPTIONS_PGHOST",
+                os.environ.get("PGHOST", "127.0.0.1"),
+            ),
+            "PORT": os.environ.get(
+                "HISTORICAL_OPTIONS_PGPORT",
+                os.environ.get("PGPORT", "5432"),
+            ),
+            "CONN_MAX_AGE": 60,
+        },
 
-    # Independent backtesting results database (`isoquant_backtest`).
-    "backtest": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("BACKTEST_PGDATABASE", "isoquant_backtest"),
-        "USER": os.environ.get("BACKTEST_PGUSER", os.environ["PGUSER"]),
-        "PASSWORD": os.environ.get("BACKTEST_PGPASSWORD", os.environ["PGPASSWORD"]),
-        "HOST": os.environ.get("BACKTEST_PGHOST", os.environ.get("PGHOST", "127.0.0.1")),
-        "PORT": os.environ.get("BACKTEST_PGPORT", os.environ.get("PGPORT", "5432")),
-        "CONN_MAX_AGE": 60,
-    },
+        # Independent backtesting results database (`isoquant_backtest`).
+        "backtest": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("BACKTEST_PGDATABASE", "isoquant_backtest"),
+            "USER": os.environ.get("BACKTEST_PGUSER", os.environ["PGUSER"]),
+            "PASSWORD": os.environ.get("BACKTEST_PGPASSWORD", os.environ["PGPASSWORD"]),
+            "HOST": os.environ.get("BACKTEST_PGHOST", os.environ.get("PGHOST", "127.0.0.1")),
+            "PORT": os.environ.get("BACKTEST_PGPORT", os.environ.get("PGPORT", "5432")),
+            "CONN_MAX_AGE": 60,
+        },
 
-}
+    }
 
 # Each independent data app is routed to its own database.
 DATABASE_ROUTERS = [

@@ -1,6 +1,9 @@
-# Ultra-slim dependencies for AWS Mumbai t3.micro Free Tier (< 150 MB RAM, NO PyTorch/ML!)
+# Ultra-slim dependencies for AWS Mumbai t3.micro Free Tier (< 180 MB RAM, NO PyTorch/ML!)
 Django==6.1.2
+djangorestframework>=3.15
+whitenoise>=6.7
 numpy>=1.26,<3
+pandas>=2.2,<3
 python-dotenv>=1.0
 requests>=2.31
 fyers-apiv3>=3.1
