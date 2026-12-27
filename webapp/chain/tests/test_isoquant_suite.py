@@ -651,6 +651,28 @@ class IsoquantSuiteTests(SimpleTestCase):
                 self.assertEqual(get_telegram_config(db_path=bot_db)["last_status"], "OK")
             self.assertGreaterEqual(prune_old_paper_snapshots(retain_days=30, db_path=bot_db), 0)
 
+            # 15. Hard ₹50,000 Trade Capital Cap & Strict 1-Lot Lock (blocks ₹1,750 × 30 = ₹52,500!)
+            update_auto_sd1_bot_config(enabled=True, lots=1, max_trade_capital_inr=50000.0, reset_today_lock=True, db_path=bot_db)
+            expensive_chain = {
+                "status": "ok", "symbol": "BANKNIFTY", "expiry": "2027-01-25", "spot": 63660.0, "atm_iv_pct": 14.0, "dte_days": 28,
+                "rows": [
+                    {"strike": 63600.0, "CE": {"option_symbol": "NSE:BANKNIFTY27JAN63600CE", "ltp": 1750.0, "delta": 0.50, "iv_pct": 14.0},
+                     "PE": {"option_symbol": "NSE:BANKNIFTY27JAN63600PE", "ltp": 1700.0, "delta": -0.50, "iv_pct": 14.0}},
+                ],
+            }
+            with patch("chain.backtesting_engine._load_raw_bars_with_warmup", return_value=(fake_bars_up, 0)), \
+                 patch("chain.option_backtesting_engine.compute_daily_sd_profile", return_value=fake_sd), \
+                 patch("chain.advanced_strategy_engine.get_option_chain_payload", return_value=expensive_chain), \
+                 patch("chain.advanced_paper_portfolio._fetch_live_option_chain_60s", return_value=(None, "DB_SNAPSHOT")), \
+                 patch("chain.advanced_paper_portfolio._compute_live_30m_iv_change", return_value=(0.70, 13.30)), \
+                 patch("chain.advanced_paper_portfolio.get_lot_sizes", return_value={"BANKNIFTY": 30}), \
+                 patch("chain.advanced_paper_portfolio.fetch_live_quotes_readonly", return_value=({"NSE:BANKNIFTY26DECFUT": {"lp": 63660.0}}, "MOCK")), \
+                 patch("urllib.request.urlopen", return_value=_FakeResp()):
+                r_blk = evaluate_auto_sd1_paper_bot(now_dt=datetime(2026, 12, 25, 11, 30, tzinfo=IST), db_path=bot_db)
+                self.assertIsNone(r_blk["event"])
+                self.assertIn("BLOCKED", r_blk["bot_status"])
+                self.assertIn("50,000", r_blk["status_detail"])
+
         # 11. Dedicated page HTTP 200 check (including SD controls & tooltips!)
         client = Client()
         with patch("chain.option_backtesting_views.get_backtest_storage_info", return_value={"pg_ready": False, "runs_count": 0, "trades_count": 0}):

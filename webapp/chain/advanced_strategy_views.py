@@ -512,6 +512,7 @@ def adv_paper_auto_sd1_config_api(request: HttpRequest) -> JsonResponse:
             entry_filter=body.get("entry_filter"),
             min_adx=_opt_float(body.get("min_adx")),
             min_iv_rise=_opt_float(body.get("min_iv_rise")),
+            max_trade_capital_inr=_opt_float(body.get("max_trade_capital_inr")),
             reset_today_lock=bool(body.get("reset_today_lock", False)),
         )
         ev = evaluate_auto_sd1_paper_bot(allow_actions=True)

@@ -159,6 +159,7 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
             entry_filter TEXT NOT NULL DEFAULT 'iv_rising_buy',
             min_adx REAL NOT NULL DEFAULT 20.0,
             min_iv_rise REAL NOT NULL DEFAULT 0.40,
+            max_trade_capital_inr REAL NOT NULL DEFAULT 50000.0,
             last_trade_date TEXT NOT NULL DEFAULT '',
             active_position_id INTEGER,
             last_event_key TEXT NOT NULL DEFAULT '',
@@ -219,6 +220,7 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         ("entry_filter", "TEXT NOT NULL DEFAULT 'iv_rising_buy'"),
         ("min_adx", "REAL NOT NULL DEFAULT 20.0"),
         ("min_iv_rise", "REAL NOT NULL DEFAULT 0.40"),
+        ("max_trade_capital_inr", "REAL NOT NULL DEFAULT 50000.0"),
     ]
     for col_name, col_def in migrations:
         if col_name not in existing_cols:
@@ -1281,6 +1283,7 @@ def update_auto_sd1_bot_config(
     entry_filter: str | None = None,
     min_adx: float | None = None,
     min_iv_rise: float | None = None,
+    max_trade_capital_inr: float | None = None,
     reset_today_lock: bool = False,
     db_path: Path | str | None = None,
 ) -> dict:
@@ -1288,11 +1291,18 @@ def update_auto_sd1_bot_config(
     sym = str(symbol or cur["symbol"]).upper().strip()
     if sym not in SUPPORTED_SYMBOLS:
         raise ValueError(f"Unsupported symbol: {sym}")
+    # Enforce hard environment ceiling on AWS Cloud (e.g. ISOQUANT_STRICT_MAX_LOTS=1, ISOQUANT_MAX_CAPITAL_INR=50000)
+    env_max_lots = int(os.environ.get("ISOQUANT_STRICT_MAX_LOTS", "25") or 25)
+    env_max_cap = float(os.environ.get("ISOQUANT_MAX_CAPITAL_INR", "0") or 0.0)
+    req_lots = max(1, min(env_max_lots, int(cur["lots"] if lots is None else lots)))
+    req_cap = max(0.0, float(cur.get("max_trade_capital_inr", 50000.0) if max_trade_capital_inr is None else max_trade_capital_inr))
+    if env_max_cap > 0:
+        req_cap = min(req_cap, env_max_cap) if req_cap > 0 else env_max_cap
     now_iso = datetime.now(IST).isoformat()
     new_vals = (
         1 if (cur["enabled"] if enabled is None else bool(enabled)) else 0,
         sym,
-        max(1, min(25, int(cur["lots"] if lots is None else lots))),
+        req_lots,
         max(0.45, min(0.85, float(cur["target_delta"] if target_delta is None else target_delta))),
         max(0.0, min(100.0, float(cur["sl_pct"] if sl_pct is None else sl_pct))),
         max(0.0, min(300.0, float(cur["target_pct"] if target_pct is None else target_pct))),
@@ -1306,6 +1316,7 @@ def update_auto_sd1_bot_config(
         str(entry_filter or cur.get("entry_filter") or "iv_rising_buy").strip()[:40],
         max(5.0, min(50.0, float(cur.get("min_adx", 20.0) if min_adx is None else min_adx))),
         max(0.05, min(5.0, float(cur.get("min_iv_rise", 0.40) if min_iv_rise is None else min_iv_rise))),
+        req_cap,
         "" if reset_today_lock else cur["last_trade_date"],
         now_iso,
     )
@@ -1316,7 +1327,8 @@ def update_auto_sd1_bot_config(
                SET enabled = ?, symbol = ?, lots = ?, target_delta = ?, sl_pct = ?,
                    target_pct = ?, max_iv_pct = ?, use_kama_exit = ?, entry_start = ?,
                    entry_cutoff = ?, exit_time = ?, strategy_code = ?, strategy_name = ?,
-                   entry_filter = ?, min_adx = ?, min_iv_rise = ?, last_trade_date = ?, updated_at = ?
+                   entry_filter = ?, min_adx = ?, min_iv_rise = ?, max_trade_capital_inr = ?,
+                   last_trade_date = ?, updated_at = ?
              WHERE id = 1
             """,
             new_vals,
@@ -1798,11 +1810,43 @@ def evaluate_auto_sd1_paper_bot(
                 status_detail = approaching_msg
 
             if chosen and allow_actions:
+                # Hard Risk Guardrail: enforce strict max lots AND ₹50,000 max trade capital cap!
+                env_max_lots = int(os.environ.get("ISOQUANT_STRICT_MAX_LOTS", "25") or 25)
+                env_max_cap = float(os.environ.get("ISOQUANT_MAX_CAPITAL_INR", "0") or 0.0)
+                eff_lots = max(1, min(int(cfg["lots"]), env_max_lots))
+                max_cap_inr = float(cfg.get("max_trade_capital_inr", 50000.0) or 0.0)
+                if env_max_cap > 0:
+                    max_cap_inr = min(max_cap_inr, env_max_cap) if max_cap_inr > 0 else env_max_cap
+                lot_sz_chk = get_lot_sizes().get(sym, 30 if sym == "BANKNIFTY" else 1)
+                est_trade_cost = round(float(chosen["ltp"]) * lot_sz_chk * eff_lots, 2)
+                if max_cap_inr > 0 and est_trade_cost > max_cap_inr:
+                    bot_status = f"BLOCKED (₹{est_trade_cost:,.0f} > ₹{max_cap_inr:,.0f} CAP)"
+                    status_detail = (
+                        f"Safety Guardrail Blocked {int(chosen['strike'])} {chosen['option_type']}: "
+                        f"LTP ₹{chosen['ltp']:.1f} × {lot_sz_chk * eff_lots} qty = ₹{est_trade_cost:,.0f} "
+                        f"exceeds your ₹{max_cap_inr:,.0f} Hard Capital Limit!"
+                    )
+                    blk_key = f"CAP_BLOCK:{int(chosen['strike'])}{chosen['option_type']}:{today_str}"
+                    if cfg.get("last_event_key") != blk_key:
+                        with _connect(db_path) as conn:
+                            conn.execute(
+                                "UPDATE paper_auto_sd1_bot SET last_event_key = ?, last_event_type = 'CAP_BLOCK', last_event_summary = ?, last_event_at = ?, updated_at = ? WHERE id = 1",
+                                (blk_key, status_detail, now_ist.isoformat(), now_ist.isoformat()),
+                            )
+                            conn.commit()
+                        try:
+                            from .telegram_notifier import send_telegram_alert
+                            send_telegram_alert("⚠️ TRADE BLOCKED BY ₹50k CAPITAL CAP", status_detail, db_path=db_path)
+                        except Exception:
+                            pass
+                    chosen = None
+
+            if chosen and allow_actions:
                 opened = add_paper_position(
                     segment="OPTION",
                     underlying=sym,
                     side="BUY",
-                    lots=int(cfg["lots"]),
+                    lots=eff_lots,
                     contract_symbol=chosen["contract_symbol"],
                     product="INTRADAY",
                     strike=chosen["strike"],

@@ -59,15 +59,38 @@ class Command(BaseCommand):
             action="store_true",
             help="Ensure Strategy No.1 (Steady Afternoon Rising-IV ATM Buy) is active and enabled on startup.",
         )
+        parser.add_argument(
+            "--max-lots",
+            type=int,
+            default=0,
+            help="Hard ceiling on lots (e.g. 1 on AWS Free Tier).",
+        )
+        parser.add_argument(
+            "--max-capital",
+            type=float,
+            default=0.0,
+            help="Hard per-trade capital limit in INR (e.g. 50000 blocks any option costing > ₹50,000).",
+        )
 
     def handle(self, *args, **options):
+        import os
+        if options["max_lots"] > 0:
+            os.environ["ISOQUANT_STRICT_MAX_LOTS"] = str(int(options["max_lots"]))
+        if options["max_capital"] > 0:
+            os.environ["ISOQUANT_MAX_CAPITAL_INR"] = str(float(options["max_capital"]))
+
         if options["activate_no1"]:
             cfg = get_auto_sd1_bot_config()
             if cfg.get("strategy_code") != "no1_rising_iv_atm":
                 activate_bot_playbook_strategy("no1_rising_iv_atm")
-            if not cfg.get("enabled"):
-                update_auto_sd1_bot_config(enabled=True)
-            self.stdout.write(self.style.SUCCESS("Strategy No.1 (Steady Afternoon Rising-IV ATM Buy) armed for paper trading."))
+            update_auto_sd1_bot_config(
+                enabled=True,
+                lots=1 if options["max_lots"] == 1 else None,
+                max_trade_capital_inr=float(options["max_capital"]) if options["max_capital"] > 0 else None,
+            )
+            self.stdout.write(self.style.SUCCESS(
+                f"Strategy No.1 armed (PAPER ONLY | Max Lots={options['max_lots'] or cfg['lots']} | Max Cap=₹{options['max_capital'] or cfg.get('max_trade_capital_inr', 50000):,.0f})."
+            ))
 
         if options["once"] or not options["loop"]:
             res = evaluate_auto_sd1_paper_bot(allow_actions=True)

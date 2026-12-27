@@ -1976,6 +1976,7 @@
         // Sync inputs (without disrupting user typing while focused)
         const syncVal = (id, val) => { const el = $(id); if (el && document.activeElement !== el && val != null) el.value = val; };
         syncVal("asb-lots", cfg.lots);
+        syncVal("asb-maxcap", cfg.max_trade_capital_inr);
         syncVal("asb-start", cfg.entry_start);
         syncVal("asb-exit", cfg.exit_time);
         syncVal("asb-delta", cfg.target_delta);
@@ -2102,6 +2103,7 @@
     async function saveAutoSd1BotConfig(overrides = {}) {
         const payload = {
             lots: Number($("asb-lots").value || 1),
+            max_trade_capital_inr: Number($("asb-maxcap").value || 50000),
             entry_start: ($("asb-start").value || "11:00").trim(),
             exit_time: ($("asb-exit").value || "15:25").trim(),
             target_delta: Number($("asb-delta").value || 0.50),

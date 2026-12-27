@@ -10,12 +10,14 @@ services:
     environment:
       - TZ=Asia/Kolkata
       - ISOQUANT_DEBUG=0
+      - ISOQUANT_STRICT_MAX_LOTS=1
+      - ISOQUANT_MAX_CAPITAL_INR=50000
     volumes:
       - isoquant_aws_data:/root/.local/share/isoquant
       - ./fyers_auth:/home/manish/trading_project
     command: >
       python manage.py run_paper_auto_bot
-      --loop --interval 30 --retain-days 30 --activate-no1
+      --loop --interval 30 --retain-days 30 --activate-no1 --max-lots 1 --max-capital 50000
 
   isoquant-paper-web:
     build:
@@ -28,6 +30,8 @@ services:
     environment:
       - TZ=Asia/Kolkata
       - ISOQUANT_DEBUG=0
+      - ISOQUANT_STRICT_MAX_LOTS=1
+      - ISOQUANT_MAX_CAPITAL_INR=50000
     ports:
       - "8000:8000"
     volumes:

@@ -304,7 +304,8 @@
                 </div>
 
                 <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:8px;">
-                    <label style="font-size:11px;">Lots<br><input type="number" id="asb-lots" value="1" min="1" max="25" style="width:58px;"></label>
+                    <label style="font-size:11px;">Lots<br><input type="number" id="asb-lots" value="1" min="1" max="25" style="width:56px;"></label>
+                    <label style="font-size:11px;" title="Hard per-trade option cost limit in ₹ (e.g. 50000 blocks any entry whose LTP × Lot Size exceeds ₹50,000!)">Max Cap ₹<br><input type="number" id="asb-maxcap" value="50000" step="5000" min="0" max="500000" style="width:82px;"></label>
                     <label style="font-size:11px;">Start IST<br><input type="text" id="asb-start" value="11:00" style="width:64px;"></label>
                     <label style="font-size:11px;">Exit IST<br><input type="text" id="asb-exit" value="15:25" style="width:64px;"></label>
                     <label style="font-size:11px;">Target &Delta;<br><input type="number" id="asb-delta" value="0.50" step="0.05" min="0.45" max="0.80" style="width:64px;"></label>
