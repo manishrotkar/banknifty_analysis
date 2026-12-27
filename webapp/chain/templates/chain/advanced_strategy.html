@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Isoquant | Advanced Option Strategy Suite</title>
     <link rel="stylesheet" href="{% static 'chain/advanced_strategy.css' %}?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/chain/isoquant_theme.css?v=20261221b">
+    <script src="/static/chain/isoquant_theme.js?v=20261221"></script>
 </head>
 <body>
 <div class="container">
@@ -82,6 +84,7 @@
             <button class="tab-btn" data-tab="tab-oi">Open Interest Charts</button>
             <button class="tab-btn" data-tab="tab-multistrike">Multistrike OI &amp; Live Options Charts</button>
             <button class="tab-btn" data-tab="tab-straddle">Multi Straddle-Strangle</button>
+            <button class="tab-btn" data-tab="tab-iv-charts">⚡ Intraday IV Charts &amp; 0.65Δ Alert</button>
             <button class="tab-btn" data-tab="tab-stocks">Stocks Data &amp; Heat Map</button>
             <button class="tab-btn" data-tab="tab-screener">Options Screener</button>
             <button class="tab-btn" data-tab="tab-technicals">Technical Signals</button>
@@ -252,6 +255,146 @@
             <!-- Category-Wise P&L Cards (Click to Filter — Every Card Shows ₹ AND %) -->
             <div class="fyers-cat-grid" id="pp-summary-kpis"></div>
 
+            <!-- AUTOMATED PAPER-PORTFOLIO BOT + SAVED STRATEGY PLAYBOOK (LIVE 60S IV + 3-MIN BEEP) -->
+            <div class="rule-box" id="auto-sd1-box" style="margin:12px 0; padding:12px 14px; border-radius:8px;">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
+                    <div>
+                        <strong style="font-size:14px;">🤖 Auto Paper Bot &mdash; <span id="asb-active-name">No.1 Steady Afternoon Rising-IV ATM Buy (11:00 · Δ0.50 · IV≤18% · SL25/TG40)</span></strong>
+                        <span id="asb-status-badge" class="badge b-info" style="margin-left:8px;">PAUSED</span>
+                        <span id="asb-iv-src-badge" class="badge b-info" style="margin-left:4px;">DB SNAPSHOT</span>
+                        <div class="muted" style="margin-top:3px;" id="asb-status-detail">
+                            Paper Trading Simulation ONLY (zero broker orders). Uses live 60s Fyers option chain &amp; 10s live quotes during market hours; rings 3-minute sound beep until acknowledged on every condition!
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <button type="button" class="teal xs" id="btn-asb-toggle">Enable Auto Paper Bot</button>
+                        <button type="button" class="sec xs" id="btn-asb-check">Check Now</button>
+                        <button type="button" class="sec xs" id="btn-asb-test-beep">Test 3-Min Beep</button>
+                        <button type="button" class="danger xs" id="btn-asb-stop-beep" style="display:none;">Stop Beep</button>
+                    </div>
+                </div>
+
+                <!-- Strategy Playbook Selector & Plain-English Description (So You Never Forget!) -->
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; padding:8px 10px; border-radius:6px; border:1px solid var(--iq-border, #2c3d55); background:var(--iq-card-2, #0f1826);">
+                    <strong style="font-size:12px;">Active Playbook Strategy:</strong>
+                    <select id="asb-playbook-select" style="min-width:340px; max-width:520px; font-weight:700;"></select>
+                    <button type="button" class="teal xs" id="btn-asb-activate-pb">Load &amp; Activate Selected</button>
+                    <button type="button" class="sec xs" id="btn-asb-toggle-pb">Show / Hide All Saved Strategies</button>
+                    <a href="/option-backtesting/" class="btn-dl" style="padding:5px 9px; font-size:11.5px;">+ Find &amp; Save More in Option Backtester</a>
+                </div>
+                <div id="asb-playbook-desc" style="font-size:12px; line-height:1.5; margin-bottom:10px; padding:8px 10px; border-radius:6px; border-left:3px solid #22c55e; background:var(--iq-card-2, #0f1826);">
+                    Loading strategy description &amp; verified backtest stats...
+                </div>
+
+                <!-- Collapsible Full Playbook Table (Compare Your Top 3 Low-DD Strategies Side-by-Side!) -->
+                <div id="asb-playbook-table-wrap" style="display:none; margin-bottom:10px;" class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Strategy Name &amp; Plain-English Guide</th>
+                                <th>Rules (Window · Filter · Δ · SL/TG)</th>
+                                <th>Est. CAGR</th>
+                                <th>Max DD</th>
+                                <th>WR / PF</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="asb-playbook-tbody"></tbody>
+                    </table>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:8px;">
+                    <label style="font-size:11px;">Lots<br><input type="number" id="asb-lots" value="1" min="1" max="25" style="width:58px;"></label>
+                    <label style="font-size:11px;">Start IST<br><input type="text" id="asb-start" value="11:00" style="width:64px;"></label>
+                    <label style="font-size:11px;">Exit IST<br><input type="text" id="asb-exit" value="15:25" style="width:64px;"></label>
+                    <label style="font-size:11px;">Target &Delta;<br><input type="number" id="asb-delta" value="0.50" step="0.05" min="0.45" max="0.80" style="width:64px;"></label>
+                    <label style="font-size:11px;">SL %<br><input type="number" id="asb-sl" value="25" step="5" min="0" max="100" style="width:60px;"></label>
+                    <label style="font-size:11px;">Target %<br><input type="number" id="asb-tg" value="40" step="5" min="0" max="250" style="width:64px;"></label>
+                    <label style="font-size:11px;">Max IV %<br><input type="number" id="asb-maxiv" value="18" step="1" min="10" max="50" style="width:62px;"></label>
+                    <label style="font-size:11px;">Min IV Rise<br><input type="number" id="asb-ivrise" value="0.40" step="0.05" min="0.05" max="5" style="width:68px;"></label>
+                    <label style="font-size:11px;">Min ADX<br><input type="number" id="asb-minadx" value="20" step="1" min="5" max="50" style="width:58px;"></label>
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; cursor:pointer; padding:4px 6px;">
+                        <input type="checkbox" id="asb-kama" style="width:auto;">
+                        <span>KAMA Exit</span>
+                    </label>
+                    <button type="button" class="sec xs" id="btn-asb-save">Save Bot Rules</button>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12px;" id="asb-live-strip">
+                    <span>Loading live ATM IV, 30m IV Change, ADX/Supertrend, &plusmn;1&sigma; triggers &amp; 1-Month Paper Track Record...</span>
+                </div>
+
+                <!-- Compact Free Telegram Phone Alerts Bar (Local + AWS Cloud Ready) -->
+                <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--iq-border, #2c3d55); display:flex; flex-wrap:wrap; gap:8px; align-items:end;">
+                    <strong style="font-size:12px; padding-bottom:6px;">📱 Telegram Phone Alerts:</strong>
+                    <label style="font-size:11px;">Bot Token (from @BotFather)<br>
+                        <input type="password" id="asb-tg-token" placeholder="Paste BotFather token" style="width:190px;">
+                    </label>
+                    <label style="font-size:11px;">Chat ID<br>
+                        <input type="text" id="asb-tg-chatid" placeholder="e.g. 123456789" style="width:125px;">
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; cursor:pointer; padding:4px 6px;">
+                        <input type="checkbox" id="asb-tg-enable" style="width:auto;">
+                        <span>Enable Telegram</span>
+                    </label>
+                    <button type="button" class="sec xs" id="btn-asb-tg-save">Save Telegram</button>
+                    <button type="button" class="teal xs" id="btn-asb-tg-test">Send Test Alert</button>
+                    <span id="asb-tg-status" class="muted" style="font-size:11.5px; padding-bottom:4px;">Not configured yet</span>
+                </div>
+            </div>
+
+            <!-- CAPITAL LEDGER (DEPOSITS / WITHDRAWALS) & LIVE XIRR CALCULATOR -->
+            <div class="rule-box" id="pp-xirr-box" style="margin:12px 0; padding:12px 14px; border-radius:8px;">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
+                    <div>
+                        <strong style="font-size:14px;">💰 Capital Ledger (Deposits / Withdrawals) &amp; Live XIRR Calculator</strong>
+                        <div class="muted" style="margin-top:2px;" id="pp-xirr-note">
+                            Log your starting capital &amp; any extra deposits or withdrawals — Live XIRR %, CAGR % &amp; Current Equity update automatically every 10s with your Paper Portfolio P&amp;L!
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <button type="button" class="sec xs" id="btn-pp-toggle-cf">Show / Hide Cashflow Log</button>
+                        <a class="btn-dl" href="/advanced-strategy/api/paper-portfolio/cashflows/export.csv" style="padding:5px 9px; font-size:11.5px;">Excel XIRR CSV</a>
+                    </div>
+                </div>
+
+                <div class="kpi-grid" id="pp-xirr-kpis" style="margin-bottom:10px;"></div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end;">
+                    <label style="font-size:11px;">Type<br>
+                        <select id="pp-cf-type" style="width:118px;">
+                            <option value="DEPOSIT" selected>+ Deposit (Add Funds)</option>
+                            <option value="WITHDRAWAL">- Withdrawal</option>
+                        </select>
+                    </label>
+                    <label style="font-size:11px;">Amount (₹)<br>
+                        <input type="number" id="pp-cf-amt" value="200000" step="10000" min="100" style="width:120px;">
+                    </label>
+                    <label style="font-size:11px;">Date (Backdate Allowed)<br>
+                        <input type="date" id="pp-cf-date" style="width:138px;">
+                    </label>
+                    <label style="font-size:11px;">Notes<br>
+                        <input type="text" id="pp-cf-notes" placeholder="e.g. Initial BANKNIFTY Capital" style="width:210px;">
+                    </label>
+                    <button type="button" class="teal xs" id="btn-pp-cf-add">+ Log Cashflow</button>
+                </div>
+
+                <div id="pp-cf-table-wrap" class="table-wrap" style="display:none; margin-top:10px; max-height:220px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Amount (₹)</th>
+                                <th>Excel XIRR Sign</th>
+                                <th>Notes</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pp-cf-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
             <!-- Fyers-Style Toolbar -->
             <div class="fyers-toolbar">
                 <div class="filter-pills" id="pp-filter-pills">
@@ -328,10 +471,10 @@
                         <label>Entry ₹ (blank=Live)</label>
                         <input type="number" id="pp-entry" step="0.05" placeholder="Auto Live" style="width:100px;">
                     </div>
-                    <div class="field"><label>Scrip SL ₹</label><input type="number" id="pp-sl-px" step="0.05" placeholder="Opt" style="width:76px;"></div>
-                    <div class="field"><label>Scrip SL %</label><input type="number" id="pp-sl-pct" step="0.1" placeholder="2" style="width:66px;"></div>
-                    <div class="field"><label>Target ₹</label><input type="number" id="pp-tg-px" step="0.05" placeholder="Opt" style="width:76px;"></div>
-                    <div class="field"><label>Target %</label><input type="number" id="pp-tg-pct" step="0.1" placeholder="4" style="width:66px;"></div>
+                    <div class="field"><label>SL %</label><input type="number" id="pp-sl-pct" step="0.1" placeholder="e.g. 7" style="width:70px;"></div>
+                    <div class="field"><label>Target %</label><input type="number" id="pp-tg-pct" step="0.1" placeholder="e.g. 14" style="width:74px;"></div>
+                    <div class="field"><label>SL Price (₹)</label><input type="number" id="pp-sl-px" step="0.05" placeholder="Exact ₹" style="width:86px;"></div>
+                    <div class="field"><label>Target Price (₹)</label><input type="number" id="pp-tg-px" step="0.05" placeholder="Exact ₹" style="width:94px;"></div>
                     <button type="button" class="teal" id="btn-pp-open">+ Place Trade</button>
                 </div>
             </div>
@@ -806,6 +949,97 @@
     </section>
 
     <!-- ================================================================ -->
+    <!-- TAB 11B: INTRADAY IV CHARTS & RISING-IV 0.60-0.70Δ BUYER ALERT   -->
+    <!-- ================================================================ -->
+    <section id="tab-iv-charts" class="tab-pane">
+        <div class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>Intraday IV Charts &amp; Rising-IV Option Buyer Scanner (0.60&ndash;0.70&Delta; Podcast Rule)</h2>
+                    <p class="muted" style="margin:4px 0 0 0;">
+                        Watch <strong>ATM Avg IV</strong> (main market Vega thermometer) alongside your exact <strong>0.60&ndash;0.70&Delta; ITM Call &amp; Put Strike IV</strong>. When IV expands + trend aligns, get an instant Popup Alert + 3-minute sound beep for manual buying!
+                    </p>
+                </div>
+                <div class="inline-row" style="margin:0; flex-wrap:wrap;">
+                    <select id="iv-days" title="How many days of intraday IV snapshots to plot">
+                        <option value="1">1 Day (Intraday)</option>
+                        <option value="3" selected>3 Days</option>
+                        <option value="7">7 Days</option>
+                    </select>
+                    <select id="iv-custom-strike" title="Optional: overlay any specific strike's CE & PE IV line on the chart">
+                        <option value="">+ Overlay Custom Strike (Optional)</option>
+                    </select>
+                    <button type="button" id="btn-load-iv">Refresh IV Charts</button>
+                </div>
+            </div>
+
+            <!-- Alert Controls Bar -->
+            <div class="rule-box" style="margin-bottom:12px; display:flex; flex-wrap:wrap; gap:10px; align-items:end; justify-content:space-between;">
+                <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+                    <label style="font-size:11.5px;">Min IV Rise (%)<br>
+                        <input type="number" id="iv-min-rise" value="0.40" step="0.10" min="0.10" max="5.0" style="width:78px;" title="Trigger Rising-IV alert when ATM IV rises by at least this % over the last 30-45 minutes">
+                    </label>
+                    <label style="font-size:11.5px;">Max IV Cap (%)<br>
+                        <input type="number" id="iv-max-cap" value="24" step="1" min="10" max="60" style="width:74px;" title="Safety guardrail: avoid buying options if ATM IV is already above this peak %">
+                    </label>
+                    <label style="font-size:11.5px;">Delta Min<br>
+                        <input type="number" id="iv-dmin" value="0.60" step="0.02" min="0.40" max="0.80" style="width:72px;" title="Minimum target option Delta (Podcast recommends 0.60-0.70 ITM)">
+                    </label>
+                    <label style="font-size:11.5px;">Delta Max<br>
+                        <input type="number" id="iv-dmax" value="0.70" step="0.02" min="0.50" max="0.90" style="width:72px;" title="Maximum target option Delta (Podcast recommends 0.60-0.70 ITM)">
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer; padding:6px 8px;">
+                        <input type="checkbox" id="iv-alert-enable" checked style="width:auto;">
+                        <span>Auto Popup + 3-Min Beep (60s Poll)</span>
+                    </label>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="teal xs" id="btn-iv-test-alert" title="Preview the Rising-IV Popup Window & 3-minute sound beep right now">Test Popup &amp; Beep</button>
+                    <button type="button" class="danger xs" id="btn-iv-stop-beep" style="display:none;">Stop Beep Alarm</button>
+                </div>
+            </div>
+
+            <div id="iv-alert-banner" class="notice" style="margin-bottom:12px; font-size:12.5px; line-height:1.5;">
+                Loading live Intraday IV &amp; 0.60&ndash;0.70&Delta; Option Buyer Scanner...
+            </div>
+
+            <div class="kpi-grid" id="iv-kpis"></div>
+
+            <h3 style="margin:14px 0 6px 0;">1. Intraday IV Chart &mdash; ATM IV vs Auto 0.60&ndash;0.70&Delta; Call &amp; Put Strike IV (%)</h3>
+            <div class="canvas-box tall"><canvas id="iv-line-canvas"></canvas></div>
+            <div class="legend-bar" id="iv-line-legend"></div>
+
+            <div class="grid-eq" style="margin-top:16px;">
+                <div>
+                    <h3>2. Live IV Smile / Skew Across Strikes (ATM &plusmn; 8 Strikes)</h3>
+                    <div class="canvas-box"><canvas id="iv-smile-canvas"></canvas></div>
+                    <div class="legend-bar" id="iv-smile-legend"></div>
+                </div>
+                <div>
+                    <h3>3. Strike-by-Strike IV &amp; Delta (Highlighted = 0.60&ndash;0.70&Delta; Buy Zone)</h3>
+                    <div class="table-wrap" style="max-height:310px;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Strike</th>
+                                    <th>CE IV %</th>
+                                    <th>CE &Delta;</th>
+                                    <th>CE LTP</th>
+                                    <th>PE IV %</th>
+                                    <th>PE &Delta;</th>
+                                    <th>PE LTP</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="iv-smile-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================ -->
     <!-- TAB 12: STOCKS DATA & STOCKS HEAT MAP                            -->
     <!-- ================================================================ -->
     <section id="tab-stocks" class="tab-pane">
@@ -1063,6 +1297,21 @@
 </div>
 
 <div id="status-toast" class="status-toast"></div>
+
+<!-- RISING-IV OPTION BUYER POPUP ALERT MODAL (3-MIN AUTO BEEP) -->
+<div id="iv-alert-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.68); z-index:9998; align-items:center; justify-content:center; padding:16px;">
+    <div id="iv-alert-modal" class="alert-modal" style="max-width:560px; width:100%; border-radius:12px; border:2px solid #22c55e; background:var(--iq-card, #111927); color:var(--iq-text, #f1f5f9); box-shadow:0 20px 50px rgba(0,0,0,0.55); overflow:hidden;">
+        <div class="alert-modal-head" style="padding:14px 18px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--iq-border, #2c3d55);">
+            <strong id="iv-modal-title" style="font-size:16px;">⚡ RISING IV OPTION BUY ALERT (0.60–0.70Δ)</strong>
+            <span id="iv-beep-countdown" style="font-size:12px; font-weight:700; color:var(--iq-pos, #4ade80);">Beep Active: 3:00</span>
+        </div>
+        <div id="iv-modal-body" style="padding:16px 18px; font-size:13.5px; line-height:1.6;"></div>
+        <div class="alert-modal-foot" style="padding:12px 18px; display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; border-top:1px solid var(--iq-border, #2c3d55);">
+            <button type="button" class="teal" id="btn-iv-modal-load">Load Strike into Strategy Builder</button>
+            <button type="button" class="danger" id="btn-iv-modal-ack">Stop Beep &amp; Acknowledge</button>
+        </div>
+    </div>
+</div>
 
 <script>
     window.ADV_LOT_SIZES = {{ lot_sizes_json|safe }};

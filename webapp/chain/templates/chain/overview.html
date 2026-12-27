@@ -53,8 +53,62 @@
         .quick-links { display: flex; flex-wrap: wrap; gap: 8px; }
         .btn { padding: 8px 12px; border-radius: 6px; border: 1px solid #3b82f6; background: #2563eb; color: #fff; font-weight: 600; font-size: 12.5px; cursor: pointer; text-decoration: none; }
         .btn.ghost { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+        .sd-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .sd-card { background: var(--iq-card-2, #0f1826); color: var(--iq-text, #f1f5f9); border: 1px solid var(--iq-border, #2c3d55); border-left-width: 4px; border-left-style: solid; border-left-color: #38bdf8 !important; border-radius: 8px; padding: 11px 13px; }
+        .sd-card .kpi-lbl { color: var(--iq-muted, #94a3b8); }
+        .sd-card .kpi-val { color: var(--iq-text-strong, #f8fafc); }
+        .sd-card .kpi-sub { color: var(--iq-muted, #94a3b8); }
+        .sd-card.s1 { border-left-color: #16a34a !important; }
+        .sd-card.s2 { border-left-color: #d97706 !important; }
+        .sd-card.s3 { border-left-color: #dc2626 !important; }
+        .sd-card.siv { border-left-color: #7c3aed !important; }
+        .sd-zone-bull { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
+        .sd-zone-bear { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; }
+        .sd-zone-warn { background: #78350f; color: #fde68a; border: 1px solid #f59e0b; }
+        .sd-zone-neutral { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; }
+        html[data-theme="yellow"] .sd-zone-bull, html[data-theme="light"] .sd-zone-bull { background: #dcfce7 !important; color: #166534 !important; border-color: #16a34a !important; }
+        html[data-theme="yellow"] .sd-zone-bear, html[data-theme="light"] .sd-zone-bear { background: #fee2e2 !important; color: #991b1b !important; border-color: #dc2626 !important; }
+        html[data-theme="yellow"] .sd-zone-warn, html[data-theme="light"] .sd-zone-warn { background: #fef3c7 !important; color: #92400e !important; border-color: #d97706 !important; }
+        html[data-theme="yellow"] .sd-zone-neutral { background: #fef08a !important; color: #451a03 !important; border-color: #ca8a04 !important; }
+        html[data-theme="light"] .sd-zone-neutral { background: #e2e8f0 !important; color: #1e293b !important; border-color: #94a3b8 !important; }
+
+        /* Correlation Matrix & Strength Pills (High-Contrast in Dark, Yellow & Light Themes!) */
+        .corr-table { border-collapse: separate; border-spacing: 2px; font-size: 11.5px; }
+        .corr-table th, .corr-table td { text-align: center; padding: 6px 5px; border: 1px solid var(--iq-border, #263549); border-radius: 4px; }
+        .corr-table th.row-hdr, .corr-table td.row-hdr { text-align: left; padding-left: 8px; font-weight: 700; background: var(--iq-th-bg, #111b2a) !important; color: var(--iq-th-text, #cbd5e1) !important; white-space: nowrap; position: sticky; left: 0; z-index: 2; }
+        .corr-table td.corr-self { background: var(--iq-card-2, #1e293b) !important; color: var(--iq-muted, #94a3b8) !important; font-weight: 700; }
+        .corr-table td.corr-vstrong { background: rgba(22, 163, 74, 0.34) !important; color: #86efac !important; font-weight: 800; }
+        .corr-table td.corr-strong { background: rgba(34, 197, 94, 0.18) !important; color: #bbf7d0 !important; font-weight: 700; }
+        .corr-table td.corr-mod { background: rgba(245, 158, 11, 0.16) !important; color: #fde68a !important; }
+        .corr-table td.corr-weak { background: rgba(148, 163, 184, 0.08) !important; color: var(--iq-muted, #94a3b8) !important; }
+        .corr-table td.corr-neg { background: rgba(239, 68, 68, 0.25) !important; color: #fca5a5 !important; font-weight: 700; }
+        html[data-theme="yellow"] .corr-table td.corr-vstrong, html[data-theme="light"] .corr-table td.corr-vstrong { background: #bbf7d0 !important; color: #14532d !important; }
+        html[data-theme="yellow"] .corr-table td.corr-strong, html[data-theme="light"] .corr-table td.corr-strong { background: #dcfce7 !important; color: #166534 !important; }
+        html[data-theme="yellow"] .corr-table td.corr-mod, html[data-theme="light"] .corr-table td.corr-mod { background: #fef3c7 !important; color: #92400e !important; }
+        html[data-theme="yellow"] .corr-table td.corr-weak, html[data-theme="light"] .corr-table td.corr-weak { background: var(--iq-card-2) !important; color: var(--iq-muted) !important; }
+        html[data-theme="yellow"] .corr-table td.corr-neg, html[data-theme="light"] .corr-table td.corr-neg { background: #fee2e2 !important; color: #991b1b !important; }
+        .corr-pill { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; border: 1px solid transparent; }
+        .corr-pill.vstrong { background: rgba(22,163,74,0.28); color: #86efac; border-color: #22c55e; }
+        .corr-pill.strong { background: rgba(34,197,94,0.16); color: #bbf7d0; border-color: #16a34a; }
+        .corr-pill.mod { background: rgba(245,158,11,0.16); color: #fde68a; border-color: #d97706; }
+        .corr-pill.weak { background: rgba(148,163,184,0.14); color: #cbd5e1; border-color: #64748b; }
+        .corr-pill.neg { background: rgba(239,68,68,0.22); color: #fca5a5; border-color: #ef4444; }
+        html[data-theme="yellow"] .corr-pill.vstrong, html[data-theme="light"] .corr-pill.vstrong { background: #bbf7d0 !important; color: #14532d !important; border-color: #16a34a !important; }
+        html[data-theme="yellow"] .corr-pill.strong, html[data-theme="light"] .corr-pill.strong { background: #dcfce7 !important; color: #166534 !important; border-color: #22c55e !important; }
+        html[data-theme="yellow"] .corr-pill.mod, html[data-theme="light"] .corr-pill.mod { background: #fef3c7 !important; color: #92400e !important; border-color: #d97706 !important; }
+        html[data-theme="yellow"] .corr-pill.weak, html[data-theme="light"] .corr-pill.weak { background: #e2e8f0 !important; color: #334155 !important; border-color: #94a3b8 !important; }
+        html[data-theme="yellow"] .corr-pill.neg, html[data-theme="light"] .corr-pill.neg { background: #fee2e2 !important; color: #991b1b !important; border-color: #dc2626 !important; }
+        .corr-tabs { display: inline-flex; gap: 6px; }
+        .corr-tab { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--iq-border-strong, #475569); background: var(--iq-card-2, #1e293b); color: var(--iq-text, #e2e8f0); font-size: 12px; font-weight: 700; cursor: pointer; }
+        .corr-tab.active { background: var(--iq-accent, #2563eb) !important; color: var(--iq-accent-text, #fff) !important; border-color: var(--iq-accent, #2563eb) !important; }
+
+        .tip-dot { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid currentColor; font-size: 10px; font-weight: 800; margin-left: 4px; opacity: 0.75; cursor: help; vertical-align: middle; }
+        [data-tip] { cursor: help; border-bottom: 1px dotted rgba(148,163,184,0.45); }
+        .iq-float-tip { position: fixed; z-index: 99999; max-width: 340px; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; background: var(--iq-card, #111b2a); color: var(--iq-text, #f8fafc); border: 1px solid var(--iq-border-strong, #38bdf8); box-shadow: 0 10px 26px rgba(0,0,0,0.42); pointer-events: none; display: none; white-space: pre-line; }
         @media (max-width: 1024px) { .two-col { grid-template-columns: 1fr; } }
     </style>
+    <link rel="stylesheet" href="/static/chain/isoquant_theme.css?v=20261221b">
+    <script src="/static/chain/isoquant_theme.js?v=20261221"></script>
 </head>
 <body>
 <div class="container">
@@ -64,7 +118,8 @@
         <a href="/options/">Option Chain</a>
         <a href="/indicators/">Indicators</a>
         <a href="/advanced-strategy/">Strategy Builder</a>
-        <a href="/backtesting/">Backtesting</a>
+        <a href="/backtesting/">Futures/Tech Backtest</a>
+        <a href="/option-backtesting/">Option Backtesting</a>
         <a href="/rl-prediction/paper-trading/">Paper Trading</a>
         <a href="/data-centre/">Data Centre</a>
         <a href="/rl-agent/">RL Agent</a>
@@ -86,6 +141,123 @@
         <div class="kpi"><div class="kpi-lbl">Loading</div><div class="kpi-val">...</div></div>
     </div>
 
+    <!-- DAILY INTRADAY STANDARD DEVIATION (±1σ / ±2σ / ±3σ) PANEL -->
+    <section class="panel" id="sd-overview-panel">
+        <div class="panel-head">
+            <div>
+                <h2>
+                    Daily Intraday Standard Deviation Bands (&plusmn;1&sigma; / &plusmn;2&sigma; / &plusmn;3&sigma;) &mdash; BANKNIFTY &amp; 11 Banking Stocks
+                    <span class="tip-dot" data-tip="How Daily SD Works (Dhan 20-Session Method):&#10;1. Take the last 20 completed daily closing returns.&#10;2. Calculate their Standard Deviation (1σ %).&#10;3. Anchor to Previous Day's Close:&#10;   • ±1σ = Normal daily range (~68% closes stay inside, but intraday High/Low breaches ~55-61% of days!)&#10;   • ±2σ = Stretched / Extreme move (~93% closes stay inside — mean-reversion or wing-hedge zone!)&#10;   • ±3σ = Fat-Tail Shock Zone (happens ~5x more often than textbooks predict — ALWAYS hedge wings!)">i</span>
+                </h2>
+                <div class="muted" id="sd-meta-sub">Hover your mouse over any ±1σ, ±2σ, ±3σ card, zone badge, or column header to see plain-English trading explanations!</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <a class="btn ghost" href="/option-backtesting/" style="padding:6px 10px; font-size:12px;">Test ±1σ/±2σ in Option Backtester →</a>
+                <button type="button" class="btn ghost" id="btn-toggle-sd-table" style="padding:6px 10px; font-size:12px;">Hide / Show 12-Scrip SD Table</button>
+            </div>
+        </div>
+        <div class="sd-cards" id="bn-sd-cards">
+            <div class="kpi sd-card"><div class="kpi-lbl">Loading BANKNIFTY Daily SD...</div></div>
+        </div>
+        <div id="sd-table-wrap" style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th data-tip="BANKNIFTY + its 11 NSE component banking stocks (strictly banking universe).">Scrip</th>
+                        <th data-tip="Previous completed session's closing price — the exact center anchor for today's ±1σ, ±2σ, and ±3σ bands.">Prev Close</th>
+                        <th data-tip="Latest live spot/futures price from the database.">Live LTP</th>
+                        <th data-tip="How many Standard Deviations (Z-Score = (LTP − Prev Close) ÷ 1σ pts) the stock has moved today.&#10;• Between -1.0σ and +1.0σ = Normal day&#10;• Beyond ±1.0σ = Intraday Breakout!&#10;• Beyond ±2.0σ = Stretched Extreme!">Live &sigma; Move</th>
+                        <th data-tip="Current intraday volatility zone:&#10;• INSIDE ±1σ = Safe theta/range zone&#10;• ABOVE +1σ / BELOW -1σ = Breakout momentum zone&#10;• STRETCHED ±2σ = Extreme exhaustion / hedge zone&#10;• FAT-TAIL ±3σ = Rare shock — protect open short options!">Intraday Zone</th>
+                        <th data-tip="20-Session Daily 1σ % and ±1σ Price Band (Prev Close ± 1σ).&#10;Rule of thumb: ~61–68% of days CLOSE inside ±1σ, but intraday High/Low breaks ±1σ on ~54–61% of sessions — great for Option Buying breakouts!">1&sigma; (20d) &amp; &plusmn;1 SD Range</th>
+                        <th data-tip="±2σ Price Band (Prev Close ± 2×1σ).&#10;~92–95% of days close inside ±2σ. Ideal zone for Iron Condor protective wings or spotting overbought/oversold exhaustion reversals!">&plusmn;2 SD Range (Wing / Exhaustion)</th>
+                        <th data-tip="±3σ Fat-Tail Shock Band (Prev Close ± 3×1σ).&#10;Textbook predicts 0.27% breaches, but real Indian markets see ~5x more 3σ shocks (RBI policy, election, global selloffs). Never leave naked shorts unhedged beyond ±2σ–3σ!">&plusmn;3 SD Range (Fat-Tail)</th>
+                        <th data-tip="Options Market Implied 1-Day Move = Spot × ATM IV ÷ √252.&#10;Compare with 20d Realized 1σ:&#10;• If IV 1σ > Realized 1σ → Options are EXPENSIVE (favors Option Selling).&#10;• If IV 1σ < Realized 1σ → Options are CHEAP (favors Option Buying!).">IV 1-Day &plusmn;1&sigma;</th>
+                    </tr>
+                </thead>
+                <tbody id="sd-table-body">
+                    <tr><td colspan="9" class="muted">Loading Daily Standard Deviation levels for all 12 scrips...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- STOCK & INDEX CORRELATION MATRIX (BANKNIFTY + 11 BANKING STOCKS) -->
+    <section class="panel" id="corr-overview-panel">
+        <div class="panel-head">
+            <div>
+                <h2>
+                    Stock &amp; Index Correlation Matrix (BANKNIFTY + 11 Banking Stocks)
+                    <span class="tip-dot" data-tip="How Correlation (r from -1.00 to +1.00) Helps Your Trading:&#10;• +0.75 to +1.00 (Very Strong): Move almost identically together! Example: if you buy both BANKBARODA and PNB, you are taking DOUBLE the same bet (not diversified!).&#10;• +0.55 to +0.74 (Strong): Move together most days — great for confirming BANKNIFTY breakouts (e.g. HDFCBANK + ICICIBANK moving together confirms BANKNIFTY!).&#10;• +0.35 to +0.54 (Moderate): Partially linked, some independent swings.&#10;• Below +0.35 (Weak): Moves mostly on its own news/earnings.&#10;• Negative (< 0): Moves in opposite direction (natural hedge!).">i</span>
+                </h2>
+                <div class="muted" id="corr-meta-sub">Hover over any pair or matrix cell to see how closely two symbols move together (60-session &amp; 20-session Pearson correlation).</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <div class="corr-tabs">
+                    <button type="button" class="corr-tab active" data-cwin="60d" data-tip="Medium-term 60 trading sessions (~3 months) daily return correlation — smoother and more reliable.">60-Day Matrix</button>
+                    <button type="button" class="corr-tab" data-cwin="20d" data-tip="Short-term 20 trading sessions (~1 month) daily return correlation — shows recent regime shifts fast!">20-Day Matrix</button>
+                </div>
+                <button type="button" class="btn ghost" id="btn-toggle-corr-mat" style="padding:6px 10px; font-size:12px;">Hide / Show 12&times;12 Matrix</button>
+            </div>
+        </div>
+
+        <div class="two-col" style="margin-bottom:14px;">
+            <div>
+                <h3 style="margin:0 0 8px 0; font-size:13.5px;" data-tip="Top pairs among BANKNIFTY + 11 banking stocks that move most tightly together. Watch out for taking simultaneous positions in two +0.80 correlated stocks — it doubles your risk!">Top Strongest Correlated Pairs (Move Together Most Tightly) <span class="tip-dot">i</span></h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Pair</th>
+                                <th>Type</th>
+                                <th data-tip="60-session (~3 month) daily return correlation (-1.00 to +1.00).">60d Corr</th>
+                                <th data-tip="Recent 20-session (~1 month) correlation — check if the pair is getting tighter or diverging recently.">20d Corr</th>
+                                <th>Strength</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corr-pairs-body">
+                            <tr><td colspan="5" class="muted">Calculating strongest pairs...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div>
+                <h3 style="margin:0 0 8px 0; font-size:13.5px;" data-tip="Shows which banking stocks move most tightly with BANKNIFTY AND their Beta:&#10;• Beta = 1.30 means if BANKNIFTY moves +1%, that stock typically moves +1.30% (higher volatility / momentum!).&#10;• Beta = 0.85 means steadier moves than BANKNIFTY.">BANKNIFTY Index Movers (Correlation &amp; Beta vs BANKNIFTY) <span class="tip-dot">i</span></h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Bank Stock</th>
+                                <th data-tip="Correlation with BANKNIFTY over 60 sessions. Above +0.70 = tracks BANKNIFTY very closely!">Corr (60d)</th>
+                                <th data-tip="Recent 20-session correlation with BANKNIFTY.">Corr (20d)</th>
+                                <th data-tip="Beta vs BANKNIFTY = sensitivity multiplier. Beta 1.40 moves ~1.4x as much as BANKNIFTY on trend days!">Beta vs BN</th>
+                                <th>Linkage</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corr-bn-body">
+                            <tr><td colspan="5" class="muted">Calculating BANKNIFTY leaders...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="corr-matrix-wrap" style="overflow-x:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <strong style="font-size:13px;">Full 12&times;12 Correlation Heatmap (<span id="corr-win-lbl">60-Day</span>)</strong>
+                <div class="muted" style="font-size:11.5px;">
+                    <span class="corr-pill vstrong">&ge; 0.75 Very Strong</span>
+                    <span class="corr-pill strong">0.55–0.74 Strong</span>
+                    <span class="corr-pill mod">0.35–0.54 Moderate</span>
+                    <span class="corr-pill weak">&lt; 0.35 Weak</span>
+                    <span class="corr-pill neg">&lt; 0 Inverse</span>
+                </div>
+            </div>
+            <table class="corr-table" id="corr-matrix-table">
+                <tbody><tr><td class="muted">Loading 12&times;12 correlation matrix...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
     <div class="two-col">
         <section class="panel">
             <div class="panel-head">
@@ -106,7 +278,8 @@
             </table>
             <div style="margin-top:14px;" class="quick-links">
                 <a class="btn ghost" href="/advanced-strategy/">Strategy Builder &amp; Paper Portfolio</a>
-                <a class="btn ghost" href="/backtesting/">Multi-Scenario Backtester</a>
+                <a class="btn ghost" href="/option-backtesting/">Option Strategy Backtester</a>
+                <a class="btn ghost" href="/backtesting/">Futures/Tech Backtester</a>
                 <a class="btn ghost" href="/data-centre/">Unified Data Centre</a>
                 <a class="btn ghost" href="/indicators/">Advanced Indicators</a>
             </div>
@@ -262,13 +435,224 @@ async function loadOverview() {
                 ${Object.entries(gw).map(([k, v]) => `${esc(k)}: <strong>${v}%</strong>`).join(" · ") || "Not trained yet"}
             </div>
         `;
+
+        // Daily Intraday Standard Deviation (±1σ / ±2σ / ±3σ) Panel
+        const sdData = d.intraday_sd || {};
+        const bnSd = sdData.banknifty;
+        const sdRows = sdData.rows || [];
+        const fmtP = (v) => v == null ? "—" : `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 1 })}`;
+        if (bnSd) {
+            const hp = bnSd.history_proof || {};
+            document.getElementById("sd-meta-sub").innerHTML = `<strong>${esc(bnSd.session_mode)}</strong> · Anchor Close (${esc(bnSd.anchor_date)}): <strong>${fmtP(bnSd.anchor_close)}</strong> · BANKNIFTY Realized 20d 1&sigma;: <strong>${bnSd.sd_20d_pct}% (&plusmn;${Number(bnSd.sd1_pts).toFixed(0)} pts)</strong> · Hover over any box or column for instant help!`;
+            const zSign = bnSd.z_score >= 0 ? "+" : "";
+            const ivCardTip = bnSd.iv_1d_pts != null
+                ? `Option-Implied Volatility (ATM IV = ${bnSd.atm_iv_pct}%):\n• 1-Day Implied Move = Spot × IV ÷ √252 = ±${bnSd.iv_1d_pts} pts (${fmtP(bnSd.iv_1d_low)} – ${fmtP(bnSd.iv_1d_high)}).\n• Expiry Move (${bnSd.iv_dte_days} DTE) = Spot × IV × √(DTE/365) = ±${bnSd.iv_exp_pts} pts (${fmtP(bnSd.iv_exp_low)} – ${fmtP(bnSd.iv_exp_high)}).\nCompare with 20d Realized 1σ (±${bnSd.sd1_pts} pts): when IV 1σ > Realized 1σ, options are rich (better for selling); when IV 1σ < Realized 1σ, options are cheap (better for buying).`
+                : "Live ATM IV unavailable right now; refresh options chain during market hours to compare Option-Implied 1σ against 20-Session Realized 1σ.";
+            const proofTip = `BANKNIFTY Real Historical Test (${hp.sessions_evaluated || 0} completed sessions in DB):\n• Daily CLOSE stayed inside ±1σ: ${hp.close_in_1s_pct ?? "—"}% of days\n• Entire INTRADAY High-Low stayed inside ±1σ: ONLY ${hp.intraday_in_1s_pct ?? "—"}% (breached ±1σ intraday on ${hp.intraday_breach_1s_pct ?? "—"}% of days!)\n• Daily CLOSE stayed inside ±2σ: ${hp.close_in_2s_pct ?? "—"}%\n• Daily CLOSE stayed inside ±3σ: ${hp.close_in_3s_pct ?? "—"}% (${hp.breach_3s_count ?? 0} fat-tail 3σ shocks!)\nTakeaway (same as DhanHQ's 15-yr Nifty study): never sell unhedged ±1σ strangles expecting price won't touch it intraday!`;
+            document.getElementById("bn-sd-cards").innerHTML = `
+                <div class="kpi sd-card" data-tip="BANKNIFTY live position relative to its previous completed close (${fmtP(bnSd.anchor_close)}).\nZ-Score = (Live LTP − Prev Close) ÷ 1σ pts = ${zSign}${bnSd.z_score}σ.\nZone tells you instantly whether today is a normal range day, a ±1σ breakout day, or an extreme ±2σ/±3σ shock.">
+                    <div class="kpi-lbl">BANKNIFTY Live SD Zone</div>
+                    <div class="kpi-val" style="font-size:16px; margin-top:4px;"><span class="badge sd-zone-${esc(bnSd.zone_tone)}">${esc(bnSd.zone)}</span></div>
+                    <div class="kpi-sub">LTP ${fmtP(bnSd.live_spot)} · Move: <strong>${zSign}${bnSd.z_score}&sigma;</strong> vs Prev Close ${fmtP(bnSd.anchor_close)}</div>
+                </div>
+                <div class="kpi sd-card s1" data-tip="Dhan 20-Session ±1 Standard Deviation Band:\nFormula: Prev Close ± (Prev Close × 20-day Daily Return SD).\n1σ = ${bnSd.sd_20d_pct}% (±${Number(bnSd.sd1_pts).toFixed(0)} pts).\n• Closing inside ±1σ: ${hp.close_in_1s_pct ?? '—'}% of days.\n• Intraday breach rate: ${hp.intraday_breach_1s_pct ?? '—'}% of days — crossing above ${fmtP(bnSd.sd1_high)} or below ${fmtP(bnSd.sd1_low)} triggers the ±1σ Breakout filter!">
+                    <div class="kpi-lbl">BANKNIFTY &plusmn;1 SD (Normal / Breakout)</div>
+                    <div class="kpi-val" style="font-size:17px;">${fmtP(bnSd.sd1_low)} &ndash; ${fmtP(bnSd.sd1_high)}</div>
+                    <div class="kpi-sub">&plusmn;${Number(bnSd.sd1_pts).toFixed(0)} pts (&plusmn;${bnSd.sd_20d_pct}%) · Intraday breach: <strong>${hp.intraday_breach_1s_pct ?? "—"}%</strong></div>
+                </div>
+                <div class="kpi sd-card s2" data-tip="Dhan 20-Session ±2 Standard Deviation Band:\nPrev Close ± 2×1σ (±${Number(bnSd.sd2_pts).toFixed(0)} pts).\n• ${hp.close_in_2s_pct ?? '—'}% of daily closes stay inside this band.\n• Great zone for Iron Condor protective wings (2σ wings) or watching for stretched exhaustion reversals back inside ±2σ!">
+                    <div class="kpi-lbl">BANKNIFTY &plusmn;2 SD (Exhaustion / Wings)</div>
+                    <div class="kpi-val" style="font-size:17px;">${fmtP(bnSd.sd2_low)} &ndash; ${fmtP(bnSd.sd2_high)}</div>
+                    <div class="kpi-sub">&plusmn;${Number(bnSd.sd2_pts).toFixed(0)} pts · Close inside: <strong>${hp.close_in_2s_pct ?? "—"}%</strong></div>
+                </div>
+                <div class="kpi sd-card s3" data-tip="${esc(proofTip)}">
+                    <div class="kpi-lbl">BANKNIFTY &plusmn;3 SD (Fat-Tail Shock)</div>
+                    <div class="kpi-val" style="font-size:17px;">${fmtP(bnSd.sd3_low)} &ndash; ${fmtP(bnSd.sd3_high)}</div>
+                    <div class="kpi-sub">&plusmn;${Number(bnSd.sd3_pts).toFixed(0)} pts · <strong>${hp.breach_3s_count ?? 0}</strong> 3&sigma; shocks in ${hp.sessions_evaluated ?? 0}d (Close in 1&sigma;: ${hp.close_in_1s_pct ?? "—"}% vs Intraday: ${hp.intraday_in_1s_pct ?? "—"}%)</div>
+                </div>
+                <div class="kpi sd-card siv" data-tip="${esc(ivCardTip)}">
+                    <div class="kpi-lbl">Option IV Implied Move (1D &amp; ${bnSd.iv_dte_days ?? 7}d Exp)</div>
+                    <div class="kpi-val" style="font-size:17px;">${bnSd.iv_1d_pts != null ? `&plusmn;${Number(bnSd.iv_1d_pts).toFixed(0)} pts (1D)` : "—"}</div>
+                    <div class="kpi-sub">${bnSd.iv_exp_pts != null ? `Expiry (${bnSd.iv_dte_days}d): <strong>&plusmn;${Number(bnSd.iv_exp_pts).toFixed(0)} pts</strong> · ATM IV ${bnSd.atm_iv_pct}%` : "Waiting for live ATM IV"}</div>
+                </div>
+            `;
+        }
+        document.getElementById("sd-table-body").innerHTML = sdRows.length ? sdRows.map(r => {
+            const zS = r.z_score >= 0 ? "+" : "";
+            const hp = r.history_proof || {};
+            const rowTip = `${r.symbol} (${r.session_mode}):\nPrev Close (${r.anchor_date}): ${fmtP(r.anchor_close)}\n20-Session 1σ = ${r.sd_20d_pct}% (±${r.sd1_pts} pts)\nHistorical (${hp.sessions_evaluated || 0}d): Close inside ±1σ = ${hp.close_in_1s_pct ?? "—"}%, Entire Intraday inside ±1σ = ${hp.intraday_in_1s_pct ?? "—"}%, 3σ Shocks = ${hp.breach_3s_count ?? 0}.`;
+            return `
+                <tr>
+                    <td data-tip="${esc(rowTip)}"><strong>${esc(r.symbol)}</strong></td>
+                    <td>${fmtP(r.anchor_close)}</td>
+                    <td><strong>${fmtP(r.live_spot)}</strong></td>
+                    <td class="${r.z_score >= 1 ? 'pos' : (r.z_score <= -1 ? 'neg' : '')}" data-tip="Live move in σ units = (${r.live_spot} − ${r.anchor_close}) ÷ ${r.sd1_pts} = ${zS}${r.z_score}σ"><strong>${zS}${Number(r.z_score).toFixed(2)}&sigma;</strong></td>
+                    <td><span class="badge sd-zone-${esc(r.zone_tone)}" data-tip="${esc(rowTip)}">${esc(r.zone)}</span></td>
+                    <td data-tip="±1σ Band (${r.sd_20d_pct}% = ±${r.sd1_pts} pts): Price breaking above ${fmtP(r.sd1_high)} = bullish breakout; below ${fmtP(r.sd1_low)} = bearish breakdown."><strong>${fmtP(r.sd1_low)} &ndash; ${fmtP(r.sd1_high)}</strong> <span class="muted">(&plusmn;${r.sd_20d_pct}%)</span></td>
+                    <td data-tip="±2σ Band (±${r.sd2_pts} pts): Stretched exhaustion zone & ideal Iron Condor protective wing distance.">${fmtP(r.sd2_low)} &ndash; ${fmtP(r.sd2_high)}</td>
+                    <td data-tip="±3σ Fat-Tail Shock Band (±${r.sd3_pts} pts): Extreme tail-risk zone — always keep hedged wings!">${fmtP(r.sd3_low)} &ndash; ${fmtP(r.sd3_high)}</td>
+                    <td data-tip="${r.iv_1d_pts != null ? `ATM IV ${r.atm_iv_pct}% → Implied 1-Day 1σ = ±${r.iv_1d_pts} pts (${fmtP(r.iv_1d_low)} – ${fmtP(r.iv_1d_high)}). Compare with 20d Realized ±${r.sd1_pts} pts.` : 'ATM IV not cached for this symbol yet.'}">${r.iv_1d_pts != null ? `&plusmn;${Number(r.iv_1d_pts).toFixed(1)} <span class="muted">(IV ${r.atm_iv_pct}%)</span>` : "—"}</td>
+                </tr>
+            `;
+        }).join("") : `<tr><td colspan="9" class="muted">No daily history available for SD calculation yet.</td></tr>`;
+
+        // Correlation Matrix + Strongest Pairs + BANKNIFTY Leaders
+        LAST_CORR_DATA = d.correlation || null;
+        renderCorrelationPanel();
     } catch (e) {
         document.getElementById("mood-banner").textContent = `Error: ${e.message}`;
     } finally {
         btn.disabled = false;
     }
 }
+
+let LAST_CORR_DATA = null;
+let CURRENT_CORR_WIN = "60d";
+
+function corrCellClass(v, isSelf) {
+    if (isSelf) return "corr-self";
+    if (v == null) return "corr-weak";
+    if (v < 0) return "corr-neg";
+    if (v >= 0.75) return "corr-vstrong";
+    if (v >= 0.55) return "corr-strong";
+    if (v >= 0.35) return "corr-mod";
+    return "corr-weak";
+}
+
+function corrShortName(sym) {
+    const map = {
+        BANKNIFTY: "BNIFTY", HDFCBANK: "HDFC", ICICIBANK: "ICICI", KOTAKBANK: "KOTAK",
+        AXISBANK: "AXIS", SBIN: "SBIN", INDUSINDBK: "INDUS", BANKBARODA: "BOB",
+        PNB: "PNB", CANBK: "CANBK", FEDERALBNK: "FEDBK", IDFCFIRSTB: "IDFC",
+    };
+    return map[sym] || sym.slice(0, 6);
+}
+
+function renderCorrelationPanel() {
+    const c = LAST_CORR_DATA;
+    if (!c || !c.available) {
+        document.getElementById("corr-pairs-body").innerHTML = `<tr><td colspan="5" class="muted">Not enough daily history for correlation matrix yet.</td></tr>`;
+        document.getElementById("corr-bn-body").innerHTML = `<tr><td colspan="5" class="muted">No data yet.</td></tr>`;
+        document.getElementById("corr-matrix-table").innerHTML = `<tbody><tr><td class="muted">No correlation data yet.</td></tr></tbody>`;
+        return;
+    }
+    const fmtR = (v) => v == null ? "—" : `${v >= 0 ? "+" : ""}${Number(v).toFixed(2)}`;
+    document.getElementById("corr-meta-sub").innerHTML = `Aligned daily closing returns across <strong>${c.symbols.length} banking scrips</strong> (${c.window_long}-session &amp; ${c.window_short}-session Pearson <em>r</em>) · Hover over any cell to see pair insights!`;
+    document.getElementById("corr-win-lbl").textContent = CURRENT_CORR_WIN === "20d" ? `${c.window_short}-Day` : `${c.window_long}-Day`;
+
+    // 1. Top Strongest Pairs
+    const pairs = c.strongest_pairs || [];
+    document.getElementById("corr-pairs-body").innerHTML = pairs.slice(0, 10).map(p => {
+        const tip = `${p.sym_a} ↔ ${p.sym_b} (${p.pair_type}):\n• ${c.window_long}-day Correlation: ${fmtR(p.corr_60d)} (${p.strength})\n• Recent ${c.window_short}-day Correlation: ${fmtR(p.corr_20d)}\nTrading Tip: ${p.corr_60d >= 0.75 ? 'These two move almost identically — use one to confirm the other, or avoid taking identical positions in both (double risk)!' : (p.corr_60d >= 0.55 ? 'Strong co-movement — great pair for sector trend confirmation.' : 'Moderate co-movement.')}`;
+        return `
+            <tr data-tip="${esc(tip)}">
+                <td><strong>${esc(p.sym_a)}</strong> &harr; <strong>${esc(p.sym_b)}</strong></td>
+                <td class="muted">${esc(p.pair_type)}</td>
+                <td><strong>${fmtR(p.corr_60d)}</strong></td>
+                <td>${fmtR(p.corr_20d)}</td>
+                <td><span class="corr-pill ${esc(p.tone)}">${esc(p.strength)}</span></td>
+            </tr>
+        `;
+    }).join("") || `<tr><td colspan="5" class="muted">No pairs computed.</td></tr>`;
+
+    // 2. BANKNIFTY Leaders & Beta
+    const leaders = c.banknifty_leaders || [];
+    document.getElementById("corr-bn-body").innerHTML = leaders.map(l => {
+        const bTxt = l.beta != null ? `${Number(l.beta).toFixed(2)}x` : "—";
+        const tip = `${l.symbol} vs BANKNIFTY:\n• ${c.window_long}-day Correlation: ${fmtR(l.corr_60d)} (${l.strength})\n• Recent ${c.window_short}-day Correlation: ${fmtR(l.corr_20d)}\n• Beta vs BANKNIFTY: ${bTxt} — if BANKNIFTY moves +1%, ${l.symbol} historically moves ~${l.beta != null ? (l.beta >= 0 ? '+' : '') + Number(l.beta).toFixed(2) : '?'}% on average!`;
+        return `
+            <tr data-tip="${esc(tip)}">
+                <td><strong>${esc(l.symbol)}</strong></td>
+                <td><strong>${fmtR(l.corr_60d)}</strong></td>
+                <td>${fmtR(l.corr_20d)}</td>
+                <td><strong>${bTxt}</strong></td>
+                <td><span class="corr-pill ${esc(l.tone)}">${esc(l.strength)}</span></td>
+            </tr>
+        `;
+    }).join("") || `<tr><td colspan="5" class="muted">No leaders computed.</td></tr>`;
+
+    // 3. Full 12x12 Matrix
+    const syms = c.symbols || [];
+    const mat = CURRENT_CORR_WIN === "20d" ? (c.matrix_20d || {}) : (c.matrix_60d || {});
+    const matOther = CURRENT_CORR_WIN === "20d" ? (c.matrix_60d || {}) : (c.matrix_20d || {});
+    const otherLbl = CURRENT_CORR_WIN === "20d" ? `${c.window_long}d` : `${c.window_short}d`;
+    const curLbl = CURRENT_CORR_WIN === "20d" ? `${c.window_short}d` : `${c.window_long}d`;
+
+    let html = `<thead><tr><th class="row-hdr">Scrip</th>${syms.map(s => `<th title="${esc(s)}" data-tip="${esc(s)}">${esc(corrShortName(s))}</th>`).join("")}</tr></thead><tbody>`;
+    syms.forEach(ra => {
+        html += `<tr><td class="row-hdr" data-tip="${esc(ra)}">${esc(ra)}</td>`;
+        syms.forEach(cb => {
+            const isSelf = ra === cb;
+            const val = (mat[ra] || {})[cb];
+            const valOther = (matOther[ra] || {})[cb];
+            const cls = corrCellClass(val, isSelf);
+            const tip = isSelf
+                ? `${ra} vs itself = +1.00 (diagonal).`
+                : `${ra} ↔ ${cb}:\n• ${curLbl} Correlation: ${fmtR(val)}\n• ${otherLbl} Correlation: ${fmtR(valOther)}\n${val >= 0.75 ? 'Very Strong Positive: move almost hand-in-hand!' : (val >= 0.55 ? 'Strong Positive: move together most days.' : (val >= 0.35 ? 'Moderate Positive: partially linked.' : (val < 0 ? 'Negative Correlation: tends to move opposite!' : 'Weak Correlation: mostly independent moves.')))}`;
+            html += `<td class="${cls}" data-tip="${esc(tip)}">${isSelf ? "1.00" : fmtR(val)}</td>`;
+        });
+        html += `</tr>`;
+    });
+    html += `</tbody>`;
+    document.getElementById("corr-matrix-table").innerHTML = html;
+}
+
+document.querySelectorAll(".corr-tab").forEach(b => {
+    b.addEventListener("click", () => {
+        document.querySelectorAll(".corr-tab").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        CURRENT_CORR_WIN = b.dataset.cwin;
+        renderCorrelationPanel();
+    });
+});
+document.getElementById("btn-toggle-corr-mat").addEventListener("click", () => {
+    const w = document.getElementById("corr-matrix-wrap");
+    w.style.display = w.style.display === "none" ? "block" : "none";
+});
 document.getElementById("btn-reload").addEventListener("click", loadOverview);
+document.getElementById("btn-toggle-sd-table").addEventListener("click", () => {
+    const w = document.getElementById("sd-table-wrap");
+    w.style.display = w.style.display === "none" ? "block" : "none";
+});
+
+// Theme-safe floating hover tooltip for all [data-tip] elements (Dark / Yellow / Light)
+(function initHoverTips() {
+    const tipEl = document.createElement("div");
+    tipEl.className = "iq-float-tip";
+    document.body.appendChild(tipEl);
+    let activeTarget = null;
+    function place(ev) {
+        const pad = 14;
+        const tw = tipEl.offsetWidth || 300;
+        const th = tipEl.offsetHeight || 80;
+        let x = ev.clientX + pad;
+        let y = ev.clientY + pad;
+        if (x + tw > window.innerWidth - 10) x = Math.max(10, ev.clientX - tw - pad);
+        if (y + th > window.innerHeight - 10) y = Math.max(10, ev.clientY - th - pad);
+        tipEl.style.left = `${x}px`;
+        tipEl.style.top = `${y}px`;
+    }
+    document.addEventListener("mouseover", (ev) => {
+        const el = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;
+        if (!el || !el.getAttribute("data-tip")) return;
+        activeTarget = el;
+        tipEl.textContent = el.getAttribute("data-tip");
+        tipEl.style.display = "block";
+        place(ev);
+    });
+    document.addEventListener("mousemove", (ev) => {
+        if (activeTarget && tipEl.style.display === "block") place(ev);
+    });
+    document.addEventListener("mouseout", (ev) => {
+        if (!activeTarget) return;
+        const rel = ev.relatedTarget;
+        if (!rel || !activeTarget.contains(rel)) {
+            activeTarget = null;
+            tipEl.style.display = "none";
+        }
+    });
+})();
+
 loadOverview();
 </script>
 </body>

@@ -61,6 +61,7 @@ def overview_summary_api(request: HttpRequest) -> JsonResponse:
         get_stocks_overview_payload,
         get_straddle_strangle_payload,
     )
+    from chain.option_backtesting_engine import compute_all_symbols_daily_sd, compute_symbol_correlation_matrix
     from rl_prediction.options_aware.v2_adaptive_learner import get_adaptive_brain_diagnostics
     from rl_prediction.options_aware.v2_paper_trader import build_paper_trading_board
 
@@ -148,6 +149,22 @@ def overview_summary_api(request: HttpRequest) -> JsonResponse:
         if r.get("status") == "ok" and (r.get("next_action") or {}).get("urgency") in ("action", "hold")
     ]
 
+    # Compute Daily Intraday ±1σ / ±2σ / ±3σ Bands (Dhan 20-Session Rolling SD + IV SD) for all 12 scrips
+    intraday_sd = {"banknifty": None, "rows": []}
+    try:
+        rows_by_sym = {r.get("symbol"): r for r in rows if r.get("symbol")}
+        ro_dte = (paper_board.get("expiry_rollover") or {}).get("days_to_expiry")
+        intraday_sd = compute_all_symbols_daily_sd(rows_by_symbol=rows_by_sym, dte_days=ro_dte)
+    except Exception:
+        logger.exception("Overview intraday SD calculation failed")
+
+    # Compute 12×12 Return Correlation Matrix (BANKNIFTY + 11 banking stocks)
+    correlation_matrix = {"available": False, "symbols": [], "matrix_60d": {}, "matrix_20d": {}, "strongest_pairs": [], "banknifty_leaders": []}
+    try:
+        correlation_matrix = compute_symbol_correlation_matrix(window_long=60, window_short=20)
+    except Exception:
+        logger.exception("Overview correlation matrix failed")
+
     return JsonResponse(
         {
             "status": "ok",
@@ -162,6 +179,8 @@ def overview_summary_api(request: HttpRequest) -> JsonResponse:
                 "banknifty": bn_row,
                 "market_regime": paper_board.get("market_regime", "CHOPPY"),
             },
+            "intraday_sd": intraday_sd,
+            "correlation": correlation_matrix,
             "expiry_rollover": paper_board.get("expiry_rollover") or {},
             "institutional": {
                 "fii_cash": fii_cash,

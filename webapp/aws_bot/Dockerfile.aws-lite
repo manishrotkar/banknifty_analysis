@@ -1,0 +1,24 @@
+# Ultra-Slim Dockerfile for AWS Free Tier t3.micro (1 GB RAM, 30 GB EBS)
+# Runs ONLY Strategy No.1 Paper Bot + Live 60s Fyers IV + Telegram Alerts + Web UI (Zero PyTorch!)
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TZ=Asia/Kolkata \
+    ISOQUANT_AWS_LITE=1
+
+WORKDIR /app/webapp
+
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY webapp/aws_bot/requirements.aws-lite.txt /tmp/requirements.aws-lite.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.aws-lite.txt
+
+COPY webapp/ /app/webapp/
+
+RUN mkdir -p /root/.local/share/isoquant /app/auth
+
+EXPOSE 8000
+
+CMD ["python", "manage.py", "run_paper_auto_bot", "--loop", "--interval", "30", "--retain-days", "30", "--activate-no1"]

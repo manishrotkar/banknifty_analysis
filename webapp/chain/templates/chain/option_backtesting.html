@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isoquant | Dedicated Option Strategy Backtesting &amp; Auto-Optimizer</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 22px; background: #0e1520; color: #e5eaf2; font-family: Arial, sans-serif; }
+        .container { max-width: 1580px; margin: auto; }
+        .nav { display: flex; flex-wrap: wrap; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #2b3a4f; align-items: center; }
+        .nav a { color: #a9bdd8; text-decoration: none; font-size: 14px; }
+        .nav a:hover, .nav a.active { color: #fff; font-weight: 700; }
+        .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; }
+        h1 { margin: 0; font-size: 25px; }
+        .sub { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+        .db-pill { padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; background: #1e293b; border: 1px solid #38bdf8; color: #bae6fd; }
+        .db-pill.warn { border-color: #f59e0b; color: #fde68a; }
+
+        .panel { background: #162233; border: 1px solid #2c3d55; border-radius: 10px; padding: 16px; margin-top: 16px; }
+        .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+        h2 { margin: 0; font-size: 16px; color: #f1f5f9; }
+        .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+        .field { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 11.5px; color: #a9bdd8; }
+        .hint { font-size: 10.5px; color: #94a3b8; }
+        select, input { padding: 8px 10px; border-radius: 6px; border: 1px solid #3d4f69; background: #0f1826; color: #e5eaf2; font-size: 13px; }
+        button, a.btn { padding: 9px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
+        button:hover, a.btn:hover { background: #1d4ed8; }
+        button.sec, a.btn.sec { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+        button.teal { background: #0f766e; border-color: #14b8a6; color: #fff; }
+        button.teal:hover { background: #115e59; }
+        button.amber { background: #b45309; border-color: #d97706; color: #fff; }
+        button.amber:hover { background: #92400e; }
+        button.xs { padding: 5px 9px; font-size: 11.5px; }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        .opt-row { margin-top: 12px; padding: 12px; background: #101928; border: 1px solid #2b3a4f; border-radius: 8px; display: none; flex-wrap: wrap; gap: 12px; align-items: end; }
+        .opt-row.show { display: flex; }
+
+        .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; margin-top: 10px; }
+        .guide-card { background: #0f1826; border: 1px solid #2c3d55; border-left: 4px solid #38bdf8; border-radius: 8px; padding: 11px 13px; font-size: 12px; line-height: 1.5; }
+        .guide-card h4 { margin: 0 0 6px 0; font-size: 13px; }
+        .guide-card ul { margin: 0; padding-left: 16px; }
+        .guide-card li { margin-bottom: 3px; }
+
+        .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 6px; border: 1px solid #334155; background: #162233; font-size: 12px; cursor: pointer; user-select: none; }
+        .chk-pill input { width: auto; margin: 0; padding: 0; }
+
+        .status-bar { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #1e2c40; border-left: 4px solid #38bdf8; font-size: 13px; }
+        .status-bar.ok { border-left-color: #22c55e; }
+        .status-bar.err { border-left-color: #ef4444; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 14px; }
+        .kpi { background: #0f1826; border: 1px solid #2c3d55; border-radius: 8px; padding: 12px; }
+        .kpi-lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+        .kpi-val { font-size: 20px; font-weight: 700; margin-top: 5px; }
+        .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+
+        .two-col { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 16px; }
+        .chart-box { height: 290px; background: #0c1420; border: 1px solid #253449; border-radius: 8px; padding: 8px; position: relative; }
+        canvas { width: 100%; height: 100%; display: block; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .tab-btn { padding: 6px 12px; background: #0f1826; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; }
+        .tab-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+
+        .table-wrap { overflow-x: auto; max-height: 440px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { padding: 8px 9px; border-bottom: 1px solid #253449; text-align: left; }
+        th { background: #101928; color: #9fb3cc; font-size: 11px; text-transform: uppercase; position: sticky; top: 0; }
+        .pos { color: #4ade80; font-weight: 700; }
+        .neg { color: #f87171; font-weight: 700; }
+        .muted { color: #94a3b8; font-size: 11px; }
+        .rank-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 800; font-size: 11px; background: #2563eb; color: #fff; }
+        .rank-badge.r1 { background: #15803d; }
+        .tip-dot { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid currentColor; font-size: 9.5px; font-weight: 800; margin-left: 4px; opacity: 0.78; cursor: help; vertical-align: middle; }
+        [data-tip] { cursor: help; }
+        label[data-tip], th[data-tip] { border-bottom: 1px dotted rgba(148,163,184,0.45); }
+        .iq-float-tip { position: fixed; z-index: 99999; max-width: 350px; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; background: var(--iq-card, #111b2a); color: var(--iq-text, #f8fafc); border: 1px solid var(--iq-border-strong, #38bdf8); box-shadow: 0 10px 26px rgba(0,0,0,0.42); pointer-events: none; display: none; white-space: pre-line; }
+        @media (max-width: 1080px) { .two-col { grid-template-columns: 1fr; } }
+    </style>
+    <link rel="stylesheet" href="/static/chain/isoquant_theme.css?v=20261221b">
+    <script src="/static/chain/isoquant_theme.js?v=20261221"></script>
+</head>
+<body>
+<div class="container">
+    <form id="opt-csrf" hidden>{% csrf_token %}</form>
+    <nav class="nav">
+        <a href="/overview/">Overview</a>
+        <a href="/">Futures</a>
+        <a href="/options/">Option Chain</a>
+        <a href="/indicators/">Indicators</a>
+        <a href="/advanced-strategy/">Strategy Builder</a>
+        <a href="/backtesting/">Futures/Tech Backtest</a>
+        <a href="/option-backtesting/" class="active">Option Backtesting</a>
+        <a href="/rl-prediction/paper-trading/">Paper Trading</a>
+        <a href="/data-centre/">Data Centre</a>
+        <a href="/rl-agent/">RL Agent</a>
+        <a href="/rl-prediction/">RL Prediction</a>
+    </nav>
+
+    <div class="header-row">
+        <div>
+            <h1>Dedicated Option Strategy Backtesting &amp; Auto-Optimizer</h1>
+            <div class="sub">100% Separate from Futures/Equity · Flexible Entry &amp; Exit Times · Intraday &amp; Positional · Technical / PCR / IV Filters · 4-Adjustment Side-by-Side Test · Realistic SEBI Cost &amp; Slippage</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <a href="/backtesting/" class="btn sec" style="padding:7px 11px; font-size:12px;">← Switch to Futures / Technical Backtesting</a>
+            <div id="db-pill" class="db-pill {% if not storage_info.pg_ready %}warn{% endif %}">
+                {% if storage_info.pg_ready %}PostgreSQL: isoquant_backtest{% else %}SQLite Fallback ({{ storage_info.runs_count }} runs){% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- QUICK GUIDE PANEL (PLAIN-ENGLISH HELP FOR EASY UNDERSTANDING) -->
+    <section class="panel" style="padding:12px 16px;">
+        <div class="panel-head" style="margin-bottom:0;">
+            <div>
+                <h2 style="font-size:14.5px;">Quick Guide — Understand Option Backtesting, Adjustments, SL/Target &amp; Filters in 30 Seconds</h2>
+            </div>
+            <button type="button" class="sec xs" id="btn-toggle-guide">Hide / Show Guide</button>
+        </div>
+        <div id="quick-guide-body" class="guide-grid">
+            <div class="guide-card kpi">
+                <h4>1. Intraday vs Positional &amp; Your Own Timings</h4>
+                <ul>
+                    <li><strong>Intraday:</strong> Enter at <strong>any time</strong> you choose (e.g. <code>09:40</code> after opening volatility cools) and exit at <strong>any time</strong> (e.g. <code>15:25</code> or <code>15:30</code>).</li>
+                    <li><strong>Positional:</strong> Hold across multiple days (includes real overnight gaps!) until Combined SL %, Target %, Max Hold Days, or Expiry rollover. <em>Tip: Use Iron Condor / Butterfly wings for positional gap safety &amp; ~45% lower margin!</em></li>
+                </ul>
+            </div>
+            <div class="guide-card kpi">
+                <h4>2. Combined Premium SL % &amp; Target % (`0` = Off)</h4>
+                <ul>
+                    <li>Example: You sell a Strangle for <strong>₹300 combined</strong> (CE ₹150 + PE ₹150).</li>
+                    <li><strong>Combined SL = 30%:</strong> Exit both legs if combined rises +30% (₹300 → ₹390).</li>
+                    <li><strong>Combined Target = 50%:</strong> Book profit if combined decays 50% (₹300 → ₹150).</li>
+                    <li><strong>Set <code>0</code></strong> to disable SL or Target (it will hold cleanly till Exit Time!).</li>
+                </ul>
+            </div>
+            <div class="guide-card kpi">
+                <h4>3. The 4 Adjustments (Test Which Actually Works!)</h4>
+                <ul>
+                    <li><strong>No Adjustment:</strong> Clean baseline — zero extra slippage or V-reversal whipsaw.</li>
+                    <li><strong>Leg SL + Cost-to-Cost Trail:</strong> Cuts only the losing leg at +35% and moves the winning leg's SL to entry price (cost). Easiest manual rule on Fyers!</li>
+                    <li><strong>Roll Untested → Iron Fly:</strong> Shifts winning leg to ATM on spot breach (watch out on V-shaped BANKNIFTY days!).</li>
+                    <li><strong>Add Butterfly Wing:</strong> Buys a protective option on the danger side to cap worst loss.</li>
+                </ul>
+            </div>
+            <div class="guide-card kpi">
+                <h4>4. Option Buying (Greeks + Technicals + PCR) &amp; ATM Breakout Spreads</h4>
+                <ul>
+                    <li><strong>Option Buying (<code>[BUY]</code>):</strong> Low capital (only premium paid!). Uses <strong>Target Delta</strong> (e.g. <code>0.60</code> ITM = less theta burn), <strong>Max IV % Cap</strong> (avoid overpriced options), <strong>ADX/Supertrend/PCR</strong>, and <strong>Trailing SL / KAMA Exit</strong>.</li>
+                    <li><strong>ATM Breakout Credit Spread:</strong> Set <code>OTM Short = 0</code>, <code>Wing = 4</code>, and Filter = <code>ORB Breakout</code> or <code>Custom Level</code> (e.g. <code>63000</code>) → sells ATM PE + buys 4-step OTM PE on upside break (and vice versa on downside break), saving ~60% margin!</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- LIVE MAJOR SUPPORT, RESISTANCE & DAILY STANDARD DEVIATION (±1σ / ±2σ / ±3σ) PANEL -->
+    <section class="panel" style="padding:12px 16px;">
+        <div class="panel-head" style="margin-bottom:8px;">
+            <div>
+                <h2 style="font-size:14.5px;">
+                    Live Major Support, Resistance &amp; Standard Deviation (&plusmn;1&sigma; / &plusmn;2&sigma; / &plusmn;3&sigma;) &mdash; <span id="sr-sym-lbl">BANKNIFTY</span>
+                    <span class="tip-dot" data-tip="Combines Classical Daily Pivots, 5D/20D Swings, Option OI Walls, AND Dhan's 20-Session Rolling Daily Return Standard Deviation (±1σ, ±2σ, ±3σ) + IV Implied SD.&#10;• Click any Resistance, Support, or SD chip to load that exact price into Custom Breakout Level ₹.&#10;• Or choose 'Intraday ±1σ SD Breakout' / '±2σ/±3σ SD Reversion' in Entry Filter, or 'Dynamic SD Multipliers' in Strike Mode!">i</span>
+                </h2>
+                <div class="muted">Hover over any chip to learn what it means · Click any level chip to load into <strong>Custom Breakout Level ₹</strong>, or use <strong>±1σ Breakout / ±2σ Reversion / SD Strikes</strong> below!</div>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <span id="sr-spot-meta" class="muted" style="font-size:12px;">Loading levels...</span>
+                <button type="button" class="sec xs" id="btn-reload-sr">Refresh S/R &amp; SD</button>
+            </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;" id="sr-levels-grid">
+            <div class="kpi" style="padding:10px 12px;">
+                <div class="kpi-lbl" style="margin-bottom:6px;">Major Resistance Levels (Break Above = Bullish / Reject = Bearish)</div>
+                <div id="sr-res-chips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+            <div class="kpi" style="padding:10px 12px;">
+                <div class="kpi-lbl" style="margin-bottom:6px;">Major Support Levels (Bounce Off = Bullish / Break Below = Bearish)</div>
+                <div id="sr-sup-chips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+        </div>
+        <div class="kpi" style="padding:10px 12px; margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                <div class="kpi-lbl" data-tip="Dhan 20-Session Daily Return SD:&#10;• ±1σ = Normal range (~61-68% closes stay inside, but intraday High/Low breaches ~55-61% of days — ideal for Option Buying breakouts!)&#10;• ±2σ = Stretched exhaustion / Iron Condor protective wing zone (~93% closes stay inside)&#10;• ±3σ = Fat-Tail Shock Zone (happens ~5x more often than textbooks predict — NEVER leave naked shorts unhedged!)">Daily Standard Deviation Bands (&plusmn;1&sigma; / &plusmn;2&sigma; / &plusmn;3&sigma; &mdash; Dhan 20-Session Method + Option IV) <span class="tip-dot">i</span></div>
+                <span id="sd-live-summary" class="muted" style="font-size:11.5px;">Loading SD bands...</span>
+            </div>
+            <div id="sd-level-chips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+        </div>
+    </section>
+
+    <!-- MAIN OPTION STRATEGY BACKTEST FORM -->
+    <section class="panel">
+        <!-- 1-Click Option Recipes -->
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--iq-border, #2b3a4f);">
+            <strong style="font-size:12px;">1-Click Option Recipes:</strong>
+            <button type="button" class="teal xs opt-preset-btn" data-preset="no1_steady_iv_atm" data-tip="No.1 Steady Low-Drawdown Winner (6m: +25.27%, ~57% CAGR, Max DD ONLY -6.11%, WR 58.5%): Skips morning open, enters 11:00–15:25 on Rising-IV + Trend when ATM IV ≤ 18%, buys Δ=0.50 ATM option with SL -25% & Target +40%!">🏆 No.1 Steady Afternoon Rising-IV ATM (11:00 · Δ0.50 · IV≤18%)</button>
+            <button type="button" class="teal xs opt-preset-btn" data-preset="buy_tech_greeks" data-tip="Auto Directional Option Buying using Supertrend + ADX ≥ 20 + IV ≤ 22% + ITM Delta 0.60 + Trailing SL & KAMA Exit.">🚀 Option Buying: Auto CE/PE (Tech + ADX + Δ0.60 + KAMA)</button>
+            <button type="button" class="teal xs opt-preset-btn" data-preset="podcast_iv_buy" data-tip="Podcast Rising-IV Option Buyer Strategy: Buys 0.60–0.70Δ ITM CE or PE (Δ=0.65) when intraday IV is expanding + Supertrend confirms direction, with Max IV Cap ≤ 24%, Trailing SL & KAMA Exit!">⚡ Podcast Strategy: Rising IV + 0.65Δ Option Buy</button>
+            <button type="button" class="teal xs opt-preset-btn" data-preset="sd1_breakout_buy" data-tip="Dhan SD Breakout Option Buy: Waits for spot to break above Prev Close + 1σ (Buy CE) or below Prev Close − 1σ (Buy PE) with Δ=0.65 ITM strike — rides BANKNIFTY's 61% intraday ±1σ breach rate!">📊 ±1σ SD Breakout Option Buy (Δ0.65)</button>
+            <button type="button" class="teal xs opt-preset-btn" data-preset="sr_breakout_buy" data-tip="Buys Δ=0.65 CE on Major Resistance Breakout (R1/PDH) or PE on Major Support Breakdown (S1/PDL).">🎯 Major S/R Breakout Option Buy (Δ0.65)</button>
+            <button type="button" class="amber xs opt-preset-btn" data-preset="sd_condor" data-tip="Volatility-Adaptive Fat-Tail Iron Condor: Automatically sells Short CE & PE at ±1.0σ and buys protective wings at ±2.0σ (auto-widens when volatility spikes, auto-tightens when calm!) to survive Indian 3σ fat-tail shocks!">🛡️ 1σ / 2σ Fat-Tail Iron Condor (SD Strikes)</button>
+            <button type="button" class="amber xs opt-preset-btn" data-preset="atm_breakout_spread" data-tip="Your exact ATM Breakout Credit Spread: Sells ATM PE + buys 6-step OTM PE on upside ORB break (and vice versa on downside break), saving ~60% NSE margin!">🔥 ATM Breakout Credit Spread (Sell ATM + Buy ±6 Wing Pos)</button>
+            <button type="button" class="sec xs opt-preset-btn" data-preset="buy_debit_spread" data-tip="Positional Bull Call / Bear Put Debit Spread: Buys Δ=0.60 option and sells 3-step OTM option to cut theta decay and handle mild sideways chop.">📈 Bull Call / Bear Put Debit Spread (Low-Theta Buy)</button>
+            <button type="button" class="sec xs opt-preset-btn" data-preset="time_strangle" data-tip="Classic non-directional Intraday 09:40 → 15:25 Short Strangle with Leg SL + Cost-to-Cost Trail adjustment.">⏱️ Time-Based 09:40 Strangle</button>
+            <button type="button" class="sec xs opt-preset-btn" data-preset="pos_condor" data-tip="5-Day Positional Iron Condor (±3 OTM short, ±3 wing) for gap protection and ~45% lower margin.">🛡️ Positional Iron Condor (5d)</button>
+            <button type="button" class="sec xs opt-preset-btn" data-preset="calm_fly" data-tip="Intraday Iron Butterfly entered only on calm high-IV neutral-PCR days.">📉 Calm Iron Butterfly</button>
+        </div>
+
+        <div class="controls">
+            <div class="field">
+                <label>Scrip (BANKNIFTY + 11 Banks)</label>
+                <select id="ob-symbol">
+                    <option value="BANKNIFTY" selected>BANKNIFTY</option>
+                    {% for sym in supported_symbols %}
+                        {% if sym != "BANKNIFTY" %}<option value="{{ sym }}">{{ sym }}</option>{% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label>Trading Mode</label>
+                <select id="ob-mode">
+                    <option value="intraday" selected>Intraday (Same-Day Exit)</option>
+                    <option value="positional">Positional (Multi-Day Carry)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Option Strategy</label>
+                <select id="ob-strategy" style="min-width:270px;"></select>
+            </div>
+            <div class="field">
+                <label>Entry Time (IST, Any HH:MM)</label>
+                <input type="text" id="ob-entry-time" value="09:40" placeholder="09:40" style="width:95px;">
+                <span class="hint">09:15 – 15:00</span>
+            </div>
+            <div class="field">
+                <label>Exit Time (IST, Any HH:MM)</label>
+                <input type="text" id="ob-exit-time" value="15:25" placeholder="15:25" style="width:95px;">
+                <span class="hint">e.g. 15:20 / 15:30</span>
+            </div>
+            <div class="field" id="ob-hold-wrap" style="display:none;">
+                <label>Max Hold Days (Positional)</label>
+                <input type="number" id="ob-hold-days" value="5" min="2" max="20" style="width:90px;">
+            </div>
+            <div class="field">
+                <label>Backtest Horizon</label>
+                <select id="ob-horizon">
+                    <option value="1w">1 Week (7 Days)</option>
+                    <option value="1m">1 Month (31 Days)</option>
+                    <option value="3m" selected>3 Months (95 Days)</option>
+                    <option value="6m">6 Months (Full 1m/5m History)</option>
+                    <option value="custom">Custom Dates</option>
+                </select>
+            </div>
+            <div class="field">
+                <label data-tip="Choose HOW short & wing option strikes are picked (for Selling strategies):&#10;• Fixed OTM/Wing Steps: Always e.g. ±200 pts or ±400 pts away from ATM.&#10;• Dynamic SD Multipliers (1σ / 2σ / 3σ): Automatically adapts strike distance to each day's rolling 20-day volatility (wider on volatile days, tighter on calm days)!">Strike Placement Mode <span class="tip-dot">i</span></label>
+                <select id="ob-strike-mode">
+                    <option value="steps" selected>Fixed OTM / Wing Steps</option>
+                    <option value="sd">Dynamic SD Multipliers (1&sigma; / 2&sigma; / 3&sigma;)</option>
+                </select>
+            </div>
+            <div class="field" id="ob-otm-wrap">
+                <label data-tip="How many strikes OTM to sell (BANKNIFTY 1 step = 100 pts). Set 0 to sell ATM strikes (e.g. ATM Credit Spread).">OTM Short Steps</label>
+                <input type="number" id="ob-otm-steps" value="2" min="0" max="8" style="width:78px;">
+                <span class="hint">±N strikes</span>
+            </div>
+            <div class="field" id="ob-wing-wrap">
+                <label data-tip="How many steps further OTM to buy protective hedge wings (Iron Condor / Butterfly / Credit Spreads).">Hedge Wing Steps</label>
+                <input type="number" id="ob-wing-steps" value="2" min="1" max="8" style="width:78px;">
+                <span class="hint">Condor/Fly</span>
+            </div>
+            <div class="field" id="ob-short-sd-wrap" style="display:none;">
+                <label data-tip="Short Strike Distance in Standard Deviations (σ).&#10;Example: 1.0σ sells CE at ATM + 1σ and PE at ATM − 1σ (scales by √hold_days for Positional!).&#10;0.5σ = closer / higher premium; 1.0σ = balanced; 1.5σ = safer OTM.">Short Strike (&sigma;) <span class="tip-dot">i</span></label>
+                <input type="number" id="ob-short-sd" value="1.0" step="0.25" min="0" max="3" style="width:82px;">
+                <span class="hint">e.g. 0.5 / 1.0 / 1.5</span>
+            </div>
+            <div class="field" id="ob-wing-sd-wrap" style="display:none;">
+                <label data-tip="Protective Hedge Wing Distance in Standard Deviations (σ).&#10;Example: 2.0σ buys CE/PE wings at ±2σ to cap Indian 3σ fat-tail shocks while saving ~45% NSE margin!">Wing Hedge (&sigma;) <span class="tip-dot">i</span></label>
+                <input type="number" id="ob-wing-sd" value="2.0" step="0.25" min="1.0" max="4" style="width:82px;">
+                <span class="hint">e.g. 2.0 / 2.5 / 3.0</span>
+            </div>
+        </div>
+
+        <div class="controls" style="margin-top:12px;">
+            <div class="field">
+                <label data-tip="When to enter a trade:&#10;• Pure Time-Based: Always enters at your Entry Time.&#10;• Intraday ±1σ SD Breakout: Enters Bullish above Prev Close + 1σ, Bearish below −1σ.&#10;• ±2σ/3σ SD Reversion: Fades extreme moves rejecting off ±2σ or ±3σ!&#10;• Tech/PCR/IV/S&R: Uses Supertrend, ADX, IV cap, PCR or Major S/R levels.">Entry Filter / Signal (Time-Only vs SD / Tech / PCR / IV) <span class="tip-dot">i</span></label>
+                <select id="ob-filter" style="min-width:295px;"></select>
+            </div>
+            <div class="field">
+                <label data-tip="How to manage losing Option Selling positions intraday/positional:&#10;• No Adjustment: Clean baseline, only Combined SL/Target.&#10;• Leg SL + C2C Trail: Cuts losing leg at +Leg SL % and moves winning leg SL to entry price.&#10;• Roll Untested → Iron Fly: Rolls winning leg to ATM on Spot Breach %.&#10;• Butterfly Wing Hedge: Buys protective wing on tested side.">Adjustment Rule <span class="tip-dot">i</span></label>
+                <select id="ob-adjustment" style="min-width:295px;"></select>
+            </div>
+            <div class="field">
+                <label data-tip="Stop-Loss as % of initial Combined Premium received (Selling) or Debit paid (Buying).&#10;Example (Selling): Collected ₹300 → 35% SL exits if combined hits ₹405.&#10;Example (Buying): Paid ₹400 → 35% SL exits if option drops to ₹260.&#10;Set 0 to DISABLE SL.">Combined SL % (0 = Off) <span class="tip-dot">i</span></label>
+                <input type="number" id="ob-sl" value="30" step="5" min="0" max="200" style="width:95px;">
+            </div>
+            <div class="field">
+                <label data-tip="Target Profit as % of initial Combined Premium (Selling) or Debit paid (Buying).&#10;Example (Selling): Collected ₹300 → 50% Target books profit at ₹150.&#10;Example (Buying): Paid ₹400 → 60% Target books profit at ₹640.&#10;Set 0 to hold until Exit Time or KAMA Exit.">Combined Target % (0 = Off) <span class="tip-dot">i</span></label>
+                <input type="number" id="ob-target" value="50" step="5" min="0" max="95" style="width:105px;">
+            </div>
+            <div class="field">
+                <label data-tip="Used ONLY when Adjustment Rule = 'Leg SL + Cost-to-Cost Trail'. If an individual sold leg rises by this %, cut that leg (+ its paired wing) and trail the other leg to entry price.">Leg SL % (For Leg SL Rule)</label>
+                <input type="number" id="ob-leg-sl" value="35" step="5" min="5" max="150" style="width:95px;">
+            </div>
+            <div class="field">
+                <label data-tip="Used ONLY when Adjustment = 'Roll to Iron Fly' or 'Butterfly Wing Hedge'. Triggers adjustment when spot moves ±this % away from entry spot (e.g. 0.85% ≈ 535 pts on BANKNIFTY).">Spot Breach % (For Roll/Wing) <span class="tip-dot">i</span></label>
+                <input type="number" id="ob-breach" value="0.85" step="0.1" min="0.2" max="5" style="width:95px;">
+            </div>
+        </div>
+
+        <!-- Realistic Cost, Slippage & Capital Row -->
+        <div class="controls" style="margin-top:12px;">
+            <div class="field">
+                <label>Cost &amp; Slippage Mode</label>
+                <select id="ob-cost-mode">
+                    <option value="pct" selected>% of Capital per Trade (e.g. 0.35% SEBI+Slippage Stress Test)</option>
+                    <option value="inr_slippage">Exact ₹ Brokerage/Order + Slippage pts/leg</option>
+                </select>
+            </div>
+            <div class="field" id="cost-pct-wrap">
+                <label>Trading Cost % of Capital</label>
+                <input type="number" id="ob-cost-pct" value="0.35" step="0.05" min="0" max="2" style="width:105px;">
+            </div>
+            <div class="field" id="cost-brok-wrap" style="display:none;">
+                <label>Brokerage ₹/Order</label>
+                <input type="number" id="ob-brok-inr" value="20" step="5" min="0" max="200" style="width:95px;">
+            </div>
+            <div class="field" id="cost-slip-wrap" style="display:none;">
+                <label>Slippage pts/leg</label>
+                <input type="number" id="ob-slip-pts" value="2.0" step="0.5" min="0" max="20" style="width:95px;">
+            </div>
+            <div class="field">
+                <label>Capital (₹)</label>
+                <input type="number" id="ob-capital" value="200000" step="25000" min="50000" style="width:110px;">
+            </div>
+            <div class="field">
+                <label>Lots</label>
+                <input type="number" id="ob-lots" value="1" min="1" max="25" style="width:65px;">
+            </div>
+            <label class="chk-pill" title="For directional Bull Put / Bear Call spreads, exit early if spot crosses KAMA(10,2,30)">
+                <input type="checkbox" id="ob-kama-exit">
+                <span>Use KAMA Directional Exit</span>
+            </label>
+            <button type="button" id="btn-run-ob">Run &amp; Save Option Backtest</button>
+            <button type="button" class="amber" id="btn-compare-adj">Compare All 4 Adjustments Side-by-Side</button>
+            <button type="button" class="teal" id="btn-save-playbook" style="display:none;" data-tip="Save this exact backtested strategy (with its full plain-English rules, Est. CAGR %, and Max Drawdown %) into your Paper Portfolio Auto-Bot Playbook so you never forget it!">⭐ Save to Paper-Bot Playbook</button>
+            <a id="btn-ob-csv" class="btn sec" href="#" style="display:none;">Download CSV</a>
+        </div>
+
+        <!-- Custom Date Range -->
+        <div id="ob-custom-dates" class="opt-row">
+            <div class="field"><label>Start Date</label><input type="date" id="ob-start-date"></div>
+            <div class="field"><label>End Date</label><input type="date" id="ob-end-date"></div>
+        </div>
+
+        <!-- Technical / PCR / IV / Greeks / Breakout Filter Parameters Row -->
+        <div id="ob-filter-params" class="opt-row">
+            <strong style="width:100%; font-size:12.5px;">Greeks (Delta/IV), Technical, PCR &amp; Breakout Parameters:</strong>
+            <div class="field"><label>Target Delta (Buying)</label><input type="number" id="ob-target-delta" value="0.60" step="0.05" min="0.25" max="0.80" style="width:92px;"><span class="hint">0.50=ATM, 0.65=ITM</span></div>
+            <div class="field"><label>Max IV % Cap (Buying ≤)</label><input type="number" id="ob-max-iv" value="22" step="1" min="10" max="50" style="width:95px;"></div>
+            <div class="field"><label>Trailing SL % (0=Off)</label><input type="number" id="ob-trail-sl" value="0" step="5" min="0" max="100" style="width:92px;"></div>
+            <div class="field"><label>Min ADX (Trend ≥)</label><input type="number" id="ob-min-adx" value="20" step="2" min="10" max="45" style="width:88px;"></div>
+            <div class="field"><label>Custom Breakout Level ₹</label><input type="number" id="ob-custom-level" value="63000" step="100" min="0" style="width:110px;"><span class="hint">For Custom Level filter</span></div>
+            <div class="field"><label>ADX Max (Calm ≤)</label><input type="number" id="ob-adx-max" value="22" step="2" min="10" max="50" style="width:85px;"></div>
+            <div class="field"><label>RSI Calm Band (50 ±)</label><input type="number" id="ob-rsi-band" value="15" step="5" min="5" max="35" style="width:88px;"></div>
+            <div class="field"><label>Max Open Range %</label><input type="number" id="ob-or-max" value="0.70" step="0.1" min="0.2" max="3" style="width:88px;"></div>
+            <div class="field"><label>Min ATM IV % (Sell ≥)</label><input type="number" id="ob-min-iv" value="13" step="1" min="8" max="40" style="width:90px;"></div>
+            <div class="field"><label>PCR Low</label><input type="number" id="ob-pcr-low" value="0.75" step="0.05" min="0.4" max="1.2" style="width:78px;"></div>
+            <div class="field"><label>PCR High</label><input type="number" id="ob-pcr-high" value="1.25" step="0.05" min="0.8" max="2.2" style="width:78px;"></div>
+        </div>
+
+        <div id="ob-status" class="status-bar">Choose your Entry/Exit time, Strategy, SL/Target %, and Cost/Slippage — then click <strong>Run &amp; Save Option Backtest</strong>, <strong>Compare All 4 Adjustments</strong>, or run the <strong>Option Auto-Optimizer</strong> below!</div>
+        <div class="kpi-grid" id="ob-kpis"></div>
+    </section>
+
+    <!-- 4-ADJUSTMENT SIDE-BY-SIDE REALITY CHECK PANEL -->
+    <section class="panel" id="adj-compare-panel" style="display:none;">
+        <div class="panel-head">
+            <div>
+                <h2>4-Adjustment Side-by-Side Reality Check (Same Setup, Same Cost &amp; Slippage)</h2>
+                <div class="muted">Direct answer to "Do option adjustments actually help or hurt on BANKNIFTY wild moves after my 0.35% cost?"</div>
+            </div>
+            <span class="muted" id="adj-compare-meta"></span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Adjustment Method</th><th>Trades</th><th>Avg Adj/Trade</th><th>Win Rate</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>OOS (30%) %</th><th>Net ₹</th><th>Profit Factor</th><th>Max DD</th></tr></thead>
+                <tbody id="adj-compare-tbody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- DEDICATED OPTION AUTO-OPTIMIZER (TOP 5 BEST SCENARIOS) -->
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2>Option Auto-Optimizer — Find Your Top 5 Best Option Scenarios (Times × Strategies × Adjustments × SL/Target × Tech/PCR/IV/S&amp;R)</h2>
+                <div class="muted">Evaluates <strong>100% of your grid</strong> when Max Scenarios = <code>0</code> (up to 5,000). Ranks Top 5 using <strong>OOS (Out-of-Sample 30%)</strong> — your anti-overfitting check on the most recent 30% of dates!</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="teal" id="btn-run-ob-opt">Run Option Auto-Optimizer (Find Top 5)</button>
+                <button type="button" class="sec xs" id="btn-ob-opt-csv" style="display:none;">Download Top-5 CSV</button>
+            </div>
+        </div>
+
+        <div class="controls" style="margin-bottom:10px;">
+            <div class="field">
+                <label>Entry Times to Test (comma-separated)</label>
+                <input type="text" id="opt-entry-times" value="09:20, 09:40, 10:15, 11:00" style="width:230px;">
+            </div>
+            <div class="field">
+                <label>OTM Strike Steps (0=ATM)</label>
+                <input type="text" id="opt-otms" value="0, 1, 2" style="width:100px;">
+            </div>
+            <div class="field">
+                <label>Target Delta (Buying)</label>
+                <input type="text" id="opt-deltas" value="0.50, 0.65" style="width:105px;">
+            </div>
+            <div class="field">
+                <label>Max IV % (Buying)</label>
+                <input type="text" id="opt-max-ivs" value="18, 24" style="width:95px;">
+            </div>
+            <div class="field">
+                <label>Combined SL % Values (0=Off)</label>
+                <input type="text" id="opt-sls" value="25, 35, 50, 0" style="width:140px;">
+            </div>
+            <div class="field">
+                <label>Combined Target % Values (0=Off)</label>
+                <input type="text" id="opt-tgs" value="40, 60, 0" style="width:130px;">
+            </div>
+            <div class="field">
+                <label>ADX Max Values</label>
+                <input type="text" id="opt-adxs" value="20, 26" style="width:100px;">
+            </div>
+            <div class="field">
+                <label>Min IV % Values</label>
+                <input type="text" id="opt-ivs" value="12, 16" style="width:100px;">
+            </div>
+            <div class="field">
+                <label>PCR Bands (low-high)</label>
+                <input type="text" id="opt-pcrs" value="0.75-1.25, 0.85-1.15" style="width:165px;">
+            </div>
+            <div class="field">
+                <label>Min Trades</label>
+                <input type="number" id="opt-min-tr" value="3" min="1" max="50" style="width:72px;">
+            </div>
+            <div class="field">
+                <label>Max Scenarios (0=Full 100%)</label>
+                <input type="number" id="opt-max-eval" value="0" min="0" max="5000" step="100" style="width:105px;">
+            </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
+            <div class="muted" style="font-size:12px;"><strong>How Checkboxes Work:</strong> Tick multiple boxes below to <strong>COMPARE them separately</strong> against each other (does NOT combine them into one trade). Leave a row unchecked to use only your Top Box choice.</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <strong style="font-size:12px; min-width:95px;">Sell Strategies:</strong>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="short_straddle"> Short Straddle</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="short_strangle" checked> Short Strangle</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="iron_condor" checked> Iron Condor</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="iron_butterfly"> Iron Butterfly</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="auto_directional_spread"> ATM/OTM Credit Spread</label>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <strong style="font-size:12px; min-width:95px;">Buy Strategies:</strong>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="auto_directional_buy" checked> Auto Buy CE/PE (Δ)</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="auto_directional_debit_spread" checked> Auto Debit Spread</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-strat" value="long_straddle_breakout"> Long Breakout Straddle</label>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <strong style="font-size:12px; min-width:95px;">Adjustments:</strong>
+                <label class="chk-pill"><input type="checkbox" class="oo-adj" value="none" checked> No Adjustment</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-adj" value="leg_sl_cost_trail" checked> Leg SL + C2C Trail</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-adj" value="roll_untested_to_iron_fly"> Roll → Iron Fly</label>
+                <label class="chk-pill"><input type="checkbox" class="oo-adj" value="shift_wings_butterfly"> Butterfly Wing Hedge</label>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <strong style="font-size:12px; min-width:95px;">Entry Filters:</strong>
+                <label class="chk-pill" data-tip="Enter blindly at Entry Time with zero indicator filters."><input type="checkbox" class="oo-flt" value="none"> Pure Time-Based</label>
+                <label class="chk-pill" data-tip="Only enter when ADX is calm, RSI is near 50, and opening range is tight (ideal for Option Selling)."><input type="checkbox" class="oo-flt" value="calm_adx_rsi" checked> Calm ADX/RSI</label>
+                <label class="chk-pill" data-tip="Only enter when ATM IV % ≥ Min IV (richer option premiums)."><input type="checkbox" class="oo-flt" value="iv_filter"> High IV %</label>
+                <label class="chk-pill" data-tip="Only enter when Option Chain PCR is inside the neutral band."><input type="checkbox" class="oo-flt" value="pcr_neutral"> Neutral PCR</label>
+                <label class="chk-pill" data-tip="Directional Supertrend + RSI + ADX ≥ Min ADX + IV ≤ Max IV cap (ideal for Option Buying)."><input type="checkbox" class="oo-flt" value="tech_adx_trend" checked> Tech+ADX+IV Cap</label>
+                <label class="chk-pill" data-tip="Tri-confirmation: Supertrend + PCR direction + ADX + IV ≤ Max IV cap."><input type="checkbox" class="oo-flt" value="tech_pcr_greeks" checked> Tech+PCR+Greeks</label>
+                <label class="chk-pill" data-tip="Podcast Strategy: Triggers when Intraday IV is expanding + Supertrend trend confirms direction (ideal with Δ=0.60–0.70 Option Buying!)."><input type="checkbox" class="oo-flt" value="iv_rising_buy" checked> Rising IV + 0.65Δ (Podcast)</label>
+                <label class="chk-pill" data-tip="Opening Range Breakout: Bullish above ORB High, Bearish below ORB Low."><input type="checkbox" class="oo-flt" value="orb_breakout" checked> ORB Breakout</label>
+                <label class="chk-pill" data-tip="Major Support/Resistance Breakout above R1/PDH or below S1/PDL."><input type="checkbox" class="oo-flt" value="sr_breakout" checked> Major S/R Breakout</label>
+                <label class="chk-pill" data-tip="Reversal bounce off Major Support (S1/PDL/5D-Low) or reject off Major Resistance."><input type="checkbox" class="oo-flt" value="sr_bounce"> Major S/R Bounce</label>
+                <label class="chk-pill" data-tip="Dhan ±1σ Intraday SD Breakout: Enters Bullish when spot crosses above Prev Close + 1σ, or Bearish below Prev Close − 1σ!"><input type="checkbox" class="oo-flt" value="sd1_breakout" checked> ±1σ SD Breakout</label>
+                <label class="chk-pill" data-tip="Dhan ±2σ/±3σ Extreme Exhaustion Reversion: Enters Bearish on rejection from +2σ/+3σ, or Bullish on bounce from −2σ/−3σ!"><input type="checkbox" class="oo-flt" value="sd2_reversion"> ±2σ/3σ SD Reversion</label>
+            </div>
+        </div>
+
+        <div id="ob-opt-status" class="status-bar" style="margin-top:4px;">Tick the strategies, adjustments, and Tech/PCR/IV filters you want to compare, then click <strong>Run Option Auto-Optimizer (Find Top 5)</strong>.</div>
+        <div class="table-wrap" style="margin-top:10px;">
+            <table>
+                <thead><tr><th>Rank</th><th>Winning Option Scenario (Strategy · Time · Adj · Filter · SL/TG)</th><th data-tip="Total Net % return across the entire selected horizon AFTER subtracting your SEBI taxes, brokerage & slippage.">Full Net %</th><th data-tip="Out-of-Sample (Most Recent 30% of Dates): Anti-overfitting test! Positive OOS % proves the strategy kept working on fresh unseen market days, not just lucky old data.">OOS (30%) % <span class="tip-dot">i</span></th><th>Net ₹</th><th>Trades</th><th>WR %</th><th data-tip="Profit Factor = Total Winning % ÷ Total Losing %. Above 1.3 is healthy; above 2.0 is strong.">PF</th><th>Max DD</th><th data-tip="Composite ranking score = 55% Full Net % + 45% OOS (30%) % − 40% Max Drawdown. Rewards consistent profit with low drawdown.">Score</th><th>Action</th></tr></thead>
+                <tbody id="ob-opt-tbody"><tr><td colspan="11" class="muted">Click "Run Option Auto-Optimizer (Find Top 5)" to rank the best option setups.</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- EQUITY CURVE + PERIOD BREAKDOWN -->
+    <div class="two-col" id="ob-report-anchor">
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Cumulative Option P&amp;L Curve (Gross vs Net after SEBI Cost &amp; Slippage)</h2>
+                <span class="muted" id="ob-curve-meta">Run a backtest to plot curve</span>
+            </div>
+            <div class="chart-box"><canvas id="ob-equity-canvas"></canvas></div>
+            <div style="margin-top:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                    <strong style="font-size:12.5px;" data-tip="Underwater Drawdown Chart: Shows how far below the previous equity peak your strategy dropped at every point in time (0% = at a new profit peak; deeper red dip = deeper temporary drawdown).">Underwater Drawdown Curve (% Below Peak) <span class="tip-dot">i</span></strong>
+                    <span class="muted" id="ob-dd-meta" style="font-size:11.5px;">Max Drawdown: —</span>
+                </div>
+                <div class="chart-box" style="height:125px;"><canvas id="ob-dd-canvas"></canvas></div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Daily / Weekly / Monthly P&amp;L</h2>
+                <div class="tabs" style="margin-bottom:0;">
+                    <button type="button" class="tab-btn active" data-period="daily">Daily</button>
+                    <button type="button" class="tab-btn" data-period="weekly">Weekly</button>
+                    <button type="button" class="tab-btn" data-period="monthly">Monthly</button>
+                </div>
+            </div>
+            <div class="table-wrap" style="max-height:290px;">
+                <table>
+                    <thead><tr><th>Period</th><th>Trades</th><th>WR %</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Net ₹</th></tr></thead>
+                    <tbody id="ob-period-tbody"><tr><td colspan="7" class="muted">Run a backtest to view breakdown.</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- TRADE-BY-TRADE LOG -->
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Option Trade-by-Trade Log (With Adjustments, Entry/Exit Times &amp; Net P&amp;L)</h2>
+            <span class="muted" id="ob-trades-count">0 trades</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>#</th><th>Scrip</th><th>Strategy</th><th>Legs / Mode</th><th>Entry (IST)</th><th>Exit (IST)</th><th>Spot Entry → Exit</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Cum Net %</th><th>Net ₹</th><th>Adjustments &amp; Notes</th></tr></thead>
+                <tbody id="ob-trades-tbody"><tr><td colspan="13" class="muted">No trades yet.</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- SAVED OPTION BACKTEST RUNS -->
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Saved Option Strategy Backtests (`isoquant_backtest`)</h2>
+            <button type="button" class="sec xs" id="btn-reload-ob-hist">Refresh Saved Option Runs</button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>ID</th><th>Created</th><th>Run Name</th><th>Window / Timing</th><th>Horizon</th><th>Cost %</th><th>Trades</th><th>WR %</th><th>Gross %</th><th>Net %</th><th>Net ₹</th><th>Max DD</th><th>CSV</th></tr></thead>
+                <tbody id="ob-hist-tbody"><tr><td colspan="13" class="muted">Loading saved option runs...</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+const OPT_CATALOG = {{ option_catalog_json|safe }};
+const HORIZON_LABELS = OPT_CATALOG.horizon_labels || {"1d":"1 Day","1w":"1 Week","1m":"1 Month","3m":"3 Months","6m":"6 Months","custom":"Custom"};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+const fmtPct = (v, d=2) => v == null ? "—" : `<span class="${Number(v)>=0?'pos':'neg'}">${Number(v)>=0?'+':''}${Number(v).toFixed(d)}%</span>`;
+const fmtInr = v => v == null ? "—" : `<span class="${Number(v)>=0?'pos':'neg'}">${Number(v)>=0?'+':''}₹${Number(v).toLocaleString("en-IN",{maximumFractionDigits:0})}</span>`;
+
+let CURRENT_OB_RES = null;
+let CURRENT_OB_PERIOD = "daily";
+let LAST_OB_OPT = null;
+
+function initSelects() {
+    document.getElementById("ob-strategy").innerHTML = Object.entries(OPT_CATALOG.strategies).map(([k, v]) => `<option value="${esc(k)}" ${k==="short_strangle"?"selected":""}>${esc(v)}</option>`).join("");
+    document.getElementById("ob-adjustment").innerHTML = Object.entries(OPT_CATALOG.adjustments).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+    document.getElementById("ob-filter").innerHTML = Object.entries(OPT_CATALOG.entry_filters).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+}
+
+function updateVisibility() {
+    const mode = document.getElementById("ob-mode").value;
+    const strat = document.getElementById("ob-strategy").value;
+    const smode = document.getElementById("ob-strike-mode").value;
+    const isBuy = ["auto_directional_buy", "buy_ce", "buy_pe", "auto_directional_debit_spread", "bull_call_debit_spread", "bear_put_debit_spread", "long_straddle_breakout"].includes(strat);
+    document.getElementById("ob-hold-wrap").style.display = mode === "positional" ? "flex" : "none";
+    document.getElementById("ob-otm-wrap").style.display = smode === "steps" ? "flex" : "none";
+    document.getElementById("ob-wing-wrap").style.display = smode === "steps" ? "flex" : "none";
+    document.getElementById("ob-short-sd-wrap").style.display = smode === "sd" ? "flex" : "none";
+    document.getElementById("ob-wing-sd-wrap").style.display = smode === "sd" ? "flex" : "none";
+    document.getElementById("ob-custom-dates").classList.toggle("show", document.getElementById("ob-horizon").value === "custom");
+    document.getElementById("ob-filter-params").classList.toggle("show", isBuy || document.getElementById("ob-filter").value !== "none");
+    const cm = document.getElementById("ob-cost-mode").value;
+    document.getElementById("cost-pct-wrap").style.display = cm === "pct" ? "flex" : "none";
+    document.getElementById("cost-brok-wrap").style.display = cm === "inr_slippage" ? "flex" : "none";
+    document.getElementById("cost-slip-wrap").style.display = cm === "inr_slippage" ? "flex" : "none";
+}
+
+document.getElementById("btn-toggle-guide").addEventListener("click", () => {
+    const g = document.getElementById("quick-guide-body");
+    g.style.display = g.style.display === "none" ? "grid" : "none";
+});
+["ob-mode", "ob-strategy", "ob-horizon", "ob-filter", "ob-cost-mode", "ob-strike-mode"].forEach(id => {
+    document.getElementById(id).addEventListener("change", updateVisibility);
+});
+
+document.querySelectorAll(".opt-preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const p = btn.dataset.preset;
+        document.getElementById("ob-kama-exit").checked = false;
+        document.getElementById("ob-trail-sl").value = "0";
+        document.getElementById("ob-strike-mode").value = "steps";
+        if (p === "no1_steady_iv_atm") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "auto_directional_buy";
+            document.getElementById("ob-entry-time").value = "11:00";
+            document.getElementById("ob-exit-time").value = "15:25";
+            document.getElementById("ob-filter").value = "iv_rising_buy";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-target-delta").value = "0.50";
+            document.getElementById("ob-max-iv").value = "18";
+            document.getElementById("ob-min-adx").value = "20";
+            document.getElementById("ob-sl").value = "25";
+            document.getElementById("ob-target").value = "40";
+            document.getElementById("ob-trail-sl").value = "0";
+            document.getElementById("ob-kama-exit").checked = false;
+        } else if (p === "buy_tech_greeks") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "auto_directional_buy";
+            document.getElementById("ob-entry-time").value = "09:30";
+            document.getElementById("ob-exit-time").value = "15:20";
+            document.getElementById("ob-filter").value = "tech_adx_trend";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-target-delta").value = "0.60";
+            document.getElementById("ob-max-iv").value = "22";
+            document.getElementById("ob-min-adx").value = "20";
+            document.getElementById("ob-sl").value = "25";
+            document.getElementById("ob-target").value = "60";
+            document.getElementById("ob-trail-sl").value = "20";
+            document.getElementById("ob-kama-exit").checked = true;
+        } else if (p === "podcast_iv_buy") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "auto_directional_buy";
+            document.getElementById("ob-entry-time").value = "09:30";
+            document.getElementById("ob-exit-time").value = "15:25";
+            document.getElementById("ob-filter").value = "iv_rising_buy";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-target-delta").value = "0.65";
+            document.getElementById("ob-max-iv").value = "24";
+            document.getElementById("ob-min-adx").value = "20";
+            document.getElementById("ob-sl").value = "35";
+            document.getElementById("ob-target").value = "60";
+            document.getElementById("ob-trail-sl").value = "0";
+            document.getElementById("ob-kama-exit").checked = false;
+        } else if (p === "sd1_breakout_buy") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "auto_directional_buy";
+            document.getElementById("ob-entry-time").value = "09:20";
+            document.getElementById("ob-exit-time").value = "15:25";
+            document.getElementById("ob-filter").value = "sd1_breakout";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-target-delta").value = "0.65";
+            document.getElementById("ob-max-iv").value = "24";
+            document.getElementById("ob-sl").value = "20";
+            document.getElementById("ob-target").value = "95";
+            document.getElementById("ob-trail-sl").value = "0";
+            document.getElementById("ob-kama-exit").checked = true;
+        } else if (p === "sd_condor") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "iron_condor";
+            document.getElementById("ob-strike-mode").value = "sd";
+            document.getElementById("ob-short-sd").value = "1.0";
+            document.getElementById("ob-wing-sd").value = "2.0";
+            document.getElementById("ob-entry-time").value = "09:40";
+            document.getElementById("ob-exit-time").value = "15:25";
+            document.getElementById("ob-filter").value = "none";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-sl").value = "35";
+            document.getElementById("ob-target").value = "55";
+        } else if (p === "sr_breakout_buy") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "auto_directional_buy";
+            document.getElementById("ob-entry-time").value = "09:30";
+            document.getElementById("ob-exit-time").value = "15:25";
+            document.getElementById("ob-filter").value = "sr_breakout";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-target-delta").value = "0.65";
+            document.getElementById("ob-max-iv").value = "24";
+            document.getElementById("ob-sl").value = "35";
+            document.getElementById("ob-target").value = "60";
+        } else if (p === "atm_breakout_spread") {
+            document.getElementById("ob-mode").value = "positional";
+            document.getElementById("ob-hold-days").value = "5";
+            document.getElementById("ob-strategy").value = "auto_directional_spread";
+            document.getElementById("ob-entry-time").value = "09:40";
+            document.getElementById("ob-exit-time").value = "15:15";
+            document.getElementById("ob-otm-steps").value = "0";
+            document.getElementById("ob-wing-steps").value = "6";
+            document.getElementById("ob-filter").value = "orb_breakout";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-sl").value = "40";
+            document.getElementById("ob-target").value = "60";
+            document.getElementById("ob-cost-mode").value = "inr_slippage";
+        } else if (p === "buy_debit_spread") {
+            document.getElementById("ob-mode").value = "positional";
+            document.getElementById("ob-hold-days").value = "4";
+            document.getElementById("ob-strategy").value = "auto_directional_debit_spread";
+            document.getElementById("ob-entry-time").value = "09:40";
+            document.getElementById("ob-exit-time").value = "15:15";
+            document.getElementById("ob-wing-steps").value = "3";
+            document.getElementById("ob-filter").value = "tech_pcr_greeks";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-target-delta").value = "0.60";
+            document.getElementById("ob-max-iv").value = "22";
+            document.getElementById("ob-sl").value = "30";
+            document.getElementById("ob-target").value = "65";
+            document.getElementById("ob-kama-exit").checked = true;
+        } else if (p === "time_strangle") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "short_strangle";
+            document.getElementById("ob-entry-time").value = "09:40";
+            document.getElementById("ob-exit-time").value = "15:25";
+            document.getElementById("ob-otm-steps").value = "2";
+            document.getElementById("ob-filter").value = "none";
+            document.getElementById("ob-adjustment").value = "leg_sl_cost_trail";
+            document.getElementById("ob-sl").value = "30";
+            document.getElementById("ob-target").value = "50";
+        } else if (p === "pos_condor") {
+            document.getElementById("ob-mode").value = "positional";
+            document.getElementById("ob-hold-days").value = "5";
+            document.getElementById("ob-strategy").value = "iron_condor";
+            document.getElementById("ob-entry-time").value = "09:40";
+            document.getElementById("ob-exit-time").value = "15:15";
+            document.getElementById("ob-otm-steps").value = "3";
+            document.getElementById("ob-wing-steps").value = "3";
+            document.getElementById("ob-filter").value = "none";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-sl").value = "35";
+            document.getElementById("ob-target").value = "55";
+        } else if (p === "calm_fly") {
+            document.getElementById("ob-mode").value = "intraday";
+            document.getElementById("ob-strategy").value = "iron_butterfly";
+            document.getElementById("ob-entry-time").value = "09:45";
+            document.getElementById("ob-exit-time").value = "15:25";
+            document.getElementById("ob-wing-steps").value = "3";
+            document.getElementById("ob-filter").value = "iv_adx_pcr_combo";
+            document.getElementById("ob-adjustment").value = "none";
+            document.getElementById("ob-sl").value = "30";
+            document.getElementById("ob-target").value = "50";
+        }
+        updateVisibility();
+        const st = document.getElementById("ob-status");
+        st.className = "status-bar ok";
+        st.textContent = "Option recipe loaded! Customize any value (e.g. Custom Level 63000, Target Delta, SL/Target) and click 'Run & Save Option Backtest'.";
+    });
+});
+
+function collectPayload() {
+    return {
+        symbol: document.getElementById("ob-symbol").value,
+        mode: document.getElementById("ob-mode").value,
+        strategy: document.getElementById("ob-strategy").value,
+        adjustment: document.getElementById("ob-adjustment").value,
+        horizon: document.getElementById("ob-horizon").value,
+        entry_time: document.getElementById("ob-entry-time").value.trim() || "09:40",
+        exit_time: document.getElementById("ob-exit-time").value.trim() || "15:25",
+        positional_hold_days: Number(document.getElementById("ob-hold-days").value || 5),
+        otm_steps: Number(document.getElementById("ob-otm-steps").value || 2),
+        wing_steps: Number(document.getElementById("ob-wing-steps").value || 2),
+        strike_mode: document.getElementById("ob-strike-mode").value || "steps",
+        short_sd_mult: Number(document.getElementById("ob-short-sd").value || 1.0),
+        wing_sd_mult: Number(document.getElementById("ob-wing-sd").value || 2.0),
+        sl_pct: Number(document.getElementById("ob-sl").value || 0),
+        target_pct: Number(document.getElementById("ob-target").value || 0),
+        leg_sl_pct: Number(document.getElementById("ob-leg-sl").value || 35),
+        breach_pct: Number(document.getElementById("ob-breach").value || 0.85),
+        entry_filter: document.getElementById("ob-filter").value,
+        adx_max: Number(document.getElementById("ob-adx-max").value || 22),
+        rsi_band: Number(document.getElementById("ob-rsi-band").value || 15),
+        open_range_max: Number(document.getElementById("ob-or-max").value || 0.70),
+        min_iv_pct: Number(document.getElementById("ob-min-iv").value || 13),
+        max_iv_pct: Number(document.getElementById("ob-max-iv").value || 22),
+        min_adx_trend: Number(document.getElementById("ob-min-adx").value || 20),
+        target_delta: Number(document.getElementById("ob-target-delta").value || 0.60),
+        trail_sl_pct: Number(document.getElementById("ob-trail-sl").value || 0),
+        custom_level: Number(document.getElementById("ob-custom-level").value || 0),
+        pcr_low: Number(document.getElementById("ob-pcr-low").value || 0.75),
+        pcr_high: Number(document.getElementById("ob-pcr-high").value || 1.25),
+        use_kama_exit: document.getElementById("ob-kama-exit").checked,
+        cost_mode: document.getElementById("ob-cost-mode").value,
+        round_trip_cost_pct: Number(document.getElementById("ob-cost-pct").value || 0.35),
+        brokerage_per_order_inr: Number(document.getElementById("ob-brok-inr").value || 20),
+        slippage_pts_per_leg: Number(document.getElementById("ob-slip-pts").value || 2.0),
+        capital_inr: Number(document.getElementById("ob-capital").value || 200000),
+        lots: Number(document.getElementById("ob-lots").value || 1),
+        start_date: document.getElementById("ob-start-date").value,
+        end_date: document.getElementById("ob-end-date").value,
+    };
+}
+
+function drawEquityCurve(curve) {
+    const pal = (window.ISOQUANT_THEME && window.ISOQUANT_THEME.getChartPalette)
+        ? window.ISOQUANT_THEME.getChartPalette()
+        : { bg: "#0c1420", axisText: "#94a3b8", zeroLine: "#334155", t0Curve: "#38bdf8", profit: "#22c55e", loss: "#f87171" };
+    const canvas = document.getElementById("ob-equity-canvas");
+    canvas._iqLastCurve = curve;
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(300, rect.width * dpr);
+    canvas.height = Math.max(200, rect.height * dpr);
+    ctx.scale(dpr, dpr);
+    const W = rect.width, H = rect.height;
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, W, H);
+    if (!curve || curve.length < 2) {
+        ctx.fillStyle = pal.axisText;
+        ctx.font = "13px Arial";
+        ctx.fillText("Not enough trades to plot cumulative curve.", 20, H / 2);
+        return;
+    }
+    const vals = curve.flatMap(p => [p.cum_gross_pct, p.cum_net_pct, 0]);
+    const minV = Math.min(...vals), maxV = Math.max(...vals);
+    const span = Math.max(0.2, maxV - minV);
+    const padL = 56, padR = 16, padT = 18, padB = 28;
+    const xAt = i => padL + (i / (curve.length - 1)) * (W - padL - padR);
+    const yAt = v => padT + ((maxV - v) / span) * (H - padT - padB);
+
+    ctx.strokeStyle = pal.zeroLine; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, yAt(0)); ctx.lineTo(W - padR, yAt(0)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = pal.t0Curve; ctx.lineWidth = 1.7; ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    curve.forEach((p, i) => i === 0 ? ctx.moveTo(xAt(i), yAt(p.cum_gross_pct)) : ctx.lineTo(xAt(i), yAt(p.cum_gross_pct)));
+    ctx.stroke(); ctx.setLineDash([]);
+
+    const lastNet = curve[curve.length - 1].cum_net_pct;
+    ctx.strokeStyle = lastNet >= 0 ? pal.profit : pal.loss; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    curve.forEach((p, i) => i === 0 ? ctx.moveTo(xAt(i), yAt(p.cum_net_pct)) : ctx.lineTo(xAt(i), yAt(p.cum_net_pct)));
+    ctx.stroke();
+
+    ctx.fillStyle = pal.axisText; ctx.font = "11px Arial";
+    [maxV, (maxV + minV) / 2, minV].forEach(v => ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(2)}%`, 4, yAt(v) + 4));
+    ctx.fillText(curve[0].time.slice(0, 10), padL, H - 8);
+    ctx.fillText(curve[curve.length - 1].time.slice(0, 10), W - padR - 72, H - 8);
+    ctx.fillStyle = pal.t0Curve; ctx.fillText("--- Gross Cum %", padL + 8, 14);
+    ctx.fillStyle = lastNet >= 0 ? pal.profit : pal.loss; ctx.fillText("━━ Net Cum % (after cost)", padL + 120, 14);
+}
+function drawDrawdownCurve(curve) {
+    const pal = (window.ISOQUANT_THEME && window.ISOQUANT_THEME.getChartPalette)
+        ? window.ISOQUANT_THEME.getChartPalette()
+        : { bg: "#0c1420", axisText: "#94a3b8", zeroLine: "#334155", loss: "#f87171" };
+    const canvas = document.getElementById("ob-dd-canvas");
+    if (!canvas) return;
+    canvas._iqLastCurve = curve;
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(300, rect.width * dpr);
+    canvas.height = Math.max(110, rect.height * dpr);
+    ctx.scale(dpr, dpr);
+    const W = rect.width, H = rect.height;
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, W, H);
+    if (!curve || curve.length < 2) {
+        ctx.fillStyle = pal.axisText;
+        ctx.font = "12px Arial";
+        ctx.fillText("Not enough trades to plot drawdown.", 20, H / 2);
+        return;
+    }
+    const dds = curve.map(p => Number(p.drawdown_pct || 0));
+    const minDD = Math.min(-0.5, ...dds);
+    const span = Math.max(0.5, 0 - minDD);
+    const padL = 56, padR = 16, padT = 12, padB = 22;
+    const xAt = i => padL + (i / (curve.length - 1)) * (W - padL - padR);
+    const yAt = v => padT + ((0 - v) / span) * (H - padT - padB);
+
+    ctx.strokeStyle = pal.zeroLine; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, yAt(0)); ctx.lineTo(W - padR, yAt(0)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Shaded red underwater area
+    ctx.fillStyle = "rgba(239, 68, 68, 0.24)";
+    ctx.beginPath();
+    ctx.moveTo(xAt(0), yAt(0));
+    curve.forEach((p, i) => ctx.lineTo(xAt(i), yAt(Number(p.drawdown_pct || 0))));
+    ctx.lineTo(xAt(curve.length - 1), yAt(0));
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = pal.loss || "#ef4444";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    curve.forEach((p, i) => i === 0 ? ctx.moveTo(xAt(i), yAt(Number(p.drawdown_pct || 0))) : ctx.lineTo(xAt(i), yAt(Number(p.drawdown_pct || 0))));
+    ctx.stroke();
+
+    ctx.fillStyle = pal.axisText; ctx.font = "11px Arial";
+    ctx.fillText("0.0%", 6, yAt(0) + 4);
+    ctx.fillText(`${(minDD / 2).toFixed(1)}%`, 6, yAt(minDD / 2) + 4);
+    ctx.fillText(`${minDD.toFixed(1)}%`, 6, yAt(minDD) + 4);
+    ctx.fillText(curve[0].time.slice(0, 10), padL, H - 5);
+    ctx.fillText(curve[curve.length - 1].time.slice(0, 10), W - padR - 72, H - 5);
+}
+window.addEventListener("isoquant:themechange", () => {
+    const cv = document.getElementById("ob-equity-canvas");
+    if (cv && cv._iqLastCurve) drawEquityCurve(cv._iqLastCurve);
+    const dv = document.getElementById("ob-dd-canvas");
+    if (dv && dv._iqLastCurve) drawDrawdownCurve(dv._iqLastCurve);
+});
+
+function renderPeriod() {
+    if (!CURRENT_OB_RES) return;
+    const rows = (CURRENT_OB_RES.period_breakdown && CURRENT_OB_RES.period_breakdown[CURRENT_OB_PERIOD]) || [];
+    document.getElementById("ob-period-tbody").innerHTML = rows.map(r => `
+        <tr><td><strong>${esc(r.period)}</strong></td><td>${r.trades}</td><td>${r.win_rate_pct!=null?r.win_rate_pct+'%':'—'}</td><td>${fmtPct(r.gross_pct)}</td><td class="muted">${Number(r.cost_pct).toFixed(2)}%</td><td>${fmtPct(r.net_pct)}</td><td>${fmtInr(r.net_inr)}</td></tr>
+    `).join("") || `<tr><td colspan="7" class="muted">No trades.</td></tr>`;
+}
+
+function renderResult(d) {
+    CURRENT_OB_RES = d;
+    const m = d.metrics || {};
+    const mg = d.margin_info || {};
+    const df = d.data_fidelity || {};
+    const ddPeriod = (m.max_dd_start && m.max_dd_end) ? `${m.max_dd_start} → ${m.max_dd_end}` : "—";
+    const cagrTxt = m.est_cagr_pct != null ? ` · Est. CAGR: <strong class="${m.est_cagr_pct >= 20 ? 'pos' : ''}">${m.est_cagr_pct >= 0 ? '+' : ''}${m.est_cagr_pct}%</strong>` : "";
+    document.getElementById("ob-kpis").innerHTML = `
+        <div class="kpi"><div class="kpi-lbl">Net P&amp;L &amp; Est. CAGR</div><div class="kpi-val">${fmtPct(m.net_pnl_pct)}</div><div class="kpi-sub">${fmtInr(m.net_pnl_inr)}${cagrTxt}</div></div>
+        <div class="kpi" data-tip="Peak-to-trough worst temporary drop in your account during the backtest.\nWorst Drop: -${Number(m.max_drawdown_pct||0).toFixed(2)}% (-₹${Number(m.max_drawdown_inr||0).toLocaleString('en-IN')})\nPeriod: ${ddPeriod}\nMax Consecutive Losses: ${m.max_losing_streak ?? 0} trades\nWorst Single Trade: ₹${Number(m.worst_trade_inr||0).toLocaleString('en-IN')}"><div class="kpi-lbl">Max Drawdown &amp; Streak <span class="tip-dot">i</span></div><div class="kpi-val neg">-${Number(m.max_drawdown_pct||0).toFixed(2)}% <span style="font-size:13px;">(-₹${Number(m.max_drawdown_inr||0).toLocaleString("en-IN", {maximumFractionDigits:0})})</span></div><div class="kpi-sub">${esc(ddPeriod)} · Max Loss Streak: <strong>${m.max_losing_streak ?? 0}</strong></div></div>
+        <div class="kpi"><div class="kpi-lbl">Win Rate &amp; Avg Win/Loss</div><div class="kpi-val">${m.win_rate_pct ?? 0}% <span style="font-size:13px;">(${m.wins}W/${m.losses}L)</span></div><div class="kpi-sub">Avg Win: <span class="pos">+₹${Number(m.avg_win_inr||0).toLocaleString("en-IN",{maximumFractionDigits:0})}</span> · Avg Loss: <span class="neg">₹${Number(m.avg_loss_inr||0).toLocaleString("en-IN",{maximumFractionDigits:0})}</span></div></div>
+        <div class="kpi"><div class="kpi-lbl">Profit Factor / OOS (30%)</div><div class="kpi-val">${m.profit_factor ?? 0}</div><div class="kpi-sub">OOS (30%): ${fmtPct(m.oos_net_pnl_pct)} · Cost: <span class="neg">-${Number(m.cost_pnl_pct||0).toFixed(2)}%</span></div></div>
+        <div class="kpi"><div class="kpi-lbl">Est. NSE Margin (${mg.lots||1} Lot)</div><div class="kpi-val">₹${Number(mg.estimated_margin_inr||0).toLocaleString("en-IN")}</div><div class="kpi-sub">ROI on Margin: <strong>${mg.roi_on_margin_pct ?? 0}%</strong> (Saved ${mg.margin_saved_pct||0}%)</div></div>
+        <div class="kpi"><div class="kpi-lbl">Option Data Fidelity</div><div class="kpi-val">${df.real_snapshot_pct ?? 0}% Live</div><div class="kpi-sub">${df.bs_modeled_pct ?? 100}% BS IV-Calibrated (${df.trading_days||0} days)</div></div>
+    `;
+    const pbBtn = document.getElementById("btn-save-playbook");
+    if (pbBtn) pbBtn.style.display = "inline-block";
+    const ddMeta = document.getElementById("ob-dd-meta");
+    if (ddMeta) ddMeta.innerHTML = `Max Drawdown: <span class="neg">-${Number(m.max_drawdown_pct||0).toFixed(2)}% (-₹${Number(m.max_drawdown_inr||0).toLocaleString("en-IN",{maximumFractionDigits:0})})</span> · Worst Streak: <strong>${m.max_losing_streak ?? 0}</strong> (${esc(ddPeriod)})`;
+    const csvBtn = document.getElementById("btn-ob-csv");
+    if (d.run_id) {
+        csvBtn.href = `/backtesting/api/export/${d.run_id}.csv`;
+        csvBtn.style.display = "inline-block";
+    }
+    document.getElementById("ob-curve-meta").textContent = `${d.run_name} · ${m.total_trades} trades`;
+    drawEquityCurve(d.equity_curve || []);
+    drawDrawdownCurve(d.equity_curve || []);
+    renderPeriod();
+
+    const trades = d.trades || [];
+    document.getElementById("ob-trades-count").textContent = `${trades.length} closed option trades`;
+    document.getElementById("ob-trades-tbody").innerHTML = trades.map((t, i) => `
+        <tr>
+            <td>${i+1}</td>
+            <td><strong>${esc(t.symbol)}</strong></td>
+            <td>${esc(t.strategy)}</td>
+            <td>${esc(t.direction)}</td>
+            <td class="muted">${esc(t.entry_time)}</td>
+            <td class="muted">${esc(t.exit_time)}</td>
+            <td class="muted">₹${Number(t.entry_price||0).toLocaleString("en-IN")} → ₹${Number(t.exit_price||0).toLocaleString("en-IN")}</td>
+            <td>${fmtPct(t.gross_pct, 2)}</td>
+            <td class="muted">${Number(t.cost_pct).toFixed(2)}%</td>
+            <td>${fmtPct(t.net_pct, 2)}</td>
+            <td>${fmtPct(t.cum_net_pct, 2)}</td>
+            <td>${fmtInr(t.net_inr)}</td>
+            <td class="muted">${t.adjustments && t.adjustments!=="None" ? `<strong>[ADJ: ${esc(t.adjustments)}]</strong> ` : ""}${esc(t.notes)}</td>
+        </tr>
+    `).join("") || `<tr><td colspan="13" class="muted">Zero trades generated — try relaxing your Entry Filter or widening the Horizon.</td></tr>`;
+}
+
+async function runOptionBacktest(customPayload = null) {
+    const btn = document.getElementById("btn-run-ob");
+    const st = document.getElementById("ob-status");
+    btn.disabled = true;
+    st.className = "status-bar";
+    st.textContent = "Running dedicated 5m Option Strategy backtest across stored futures & option chain data...";
+    try {
+        const csrf = document.querySelector("#opt-csrf input[name=csrfmiddlewaretoken]").value;
+        const resp = await fetch("/option-backtesting/api/run/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify(customPayload || collectPayload()),
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.status !== "ok") throw new Error(data.error || "Option backtest failed.");
+        renderResult(data);
+        loadHistory();
+        st.className = "status-bar ok";
+        st.innerHTML = `Option Backtest <strong>#${data.run_id}</strong> saved (${esc(data.storage_backend)}): <strong>${data.metrics.total_trades} trades</strong> | Net <strong>${data.metrics.net_pnl_pct}%</strong> (₹${Number(data.metrics.net_pnl_inr).toLocaleString("en-IN")}) &nbsp; <a href="#ob-report-anchor" style="font-weight:700; text-decoration:underline; color:inherit;">↓ View Equity Curve &amp; Trade Log</a>`;
+    } catch (e) {
+        st.className = "status-bar err";
+        st.textContent = `Error: ${e.message}`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function compareAdjustments() {
+    const btn = document.getElementById("btn-compare-adj");
+    const st = document.getElementById("ob-status");
+    btn.disabled = true;
+    st.className = "status-bar";
+    st.textContent = "Comparing all 4 Adjustment methods side-by-side on the exact same setup & cost...";
+    try {
+        const csrf = document.querySelector("#opt-csrf input[name=csrfmiddlewaretoken]").value;
+        const resp = await fetch("/option-backtesting/api/compare/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify(collectPayload()),
+        });
+        const d = await resp.json();
+        if (!resp.ok || d.status !== "ok") throw new Error(d.error || "Comparison failed.");
+        document.getElementById("adj-compare-panel").style.display = "block";
+        document.getElementById("adj-compare-meta").textContent = `${d.symbol} · ${d.data_fidelity.trading_days} days (${d.data_fidelity.real_snapshot_pct}% live snapshots)`;
+        document.getElementById("adj-compare-tbody").innerHTML = (d.comparison || []).map((r, i) => `
+            <tr>
+                <td><span class="rank-badge ${i===0?'r1':''}">#${i+1}</span> <strong>${esc(r.label)}</strong></td>
+                <td>${r.total_trades}</td>
+                <td>${r.avg_adjustments}</td>
+                <td>${r.win_rate_pct}%</td>
+                <td>${fmtPct(r.gross_pnl_pct)}</td>
+                <td class="muted">-${Number(r.cost_pnl_pct).toFixed(2)}%</td>
+                <td>${fmtPct(r.net_pnl_pct)}</td>
+                <td>${fmtPct(r.oos_net_pnl_pct)}</td>
+                <td>${fmtInr(r.net_pnl_inr)}</td>
+                <td>${r.profit_factor}</td>
+                <td class="neg">-${Number(r.max_drawdown_pct).toFixed(2)}%</td>
+            </tr>
+        `).join("");
+        st.className = "status-bar ok";
+        st.textContent = "4-Adjustment Side-by-Side Comparison ready! See which adjustment (or No Adjustment) performed best after your cost & slippage.";
+    } catch (e) {
+        st.className = "status-bar err";
+        st.textContent = `Compare Error: ${e.message}`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function runOptionOptimizer() {
+    const btn = document.getElementById("btn-run-ob-opt");
+    const st = document.getElementById("ob-opt-status");
+    const tbody = document.getElementById("ob-opt-tbody");
+    btn.disabled = true;
+    st.className = "status-bar";
+    st.textContent = "Optimizing Entry Times × Strategies × Adjustments × SL/Target × Tech/PCR/IV filters...";
+    try {
+        const csrf = document.querySelector("#opt-csrf input[name=csrfmiddlewaretoken]").value;
+        const base = collectPayload();
+        const optPayload = {
+            ...base,
+            strategies: Array.from(document.querySelectorAll(".oo-strat:checked")).map(x => x.value),
+            adjustments: Array.from(document.querySelectorAll(".oo-adj:checked")).map(x => x.value),
+            entry_filters: Array.from(document.querySelectorAll(".oo-flt:checked")).map(x => x.value),
+            entry_times: document.getElementById("opt-entry-times").value.split(",").map(s=>s.trim()).filter(Boolean),
+            otm_steps_list: document.getElementById("opt-otms").value.split(",").map(s=>s.trim()).filter(Boolean),
+            sl_list: document.getElementById("opt-sls").value.split(",").map(s=>s.trim()).filter(Boolean),
+            target_list: document.getElementById("opt-tgs").value.split(",").map(s=>s.trim()).filter(Boolean),
+            adx_max_list: document.getElementById("opt-adxs").value.split(",").map(s=>s.trim()).filter(Boolean),
+            min_iv_list: document.getElementById("opt-ivs").value.split(",").map(s=>s.trim()).filter(Boolean),
+            max_iv_list: document.getElementById("opt-max-ivs").value.split(",").map(s=>s.trim()).filter(Boolean),
+            target_delta_list: document.getElementById("opt-deltas").value.split(",").map(s=>s.trim()).filter(Boolean),
+            pcr_bands: document.getElementById("opt-pcrs").value.split(",").map(s=>s.trim()).filter(Boolean),
+            min_trades: Number(document.getElementById("opt-min-tr").value || 3),
+            max_evaluations: Number(document.getElementById("opt-max-eval").value || 0),
+            top_k: 5,
+        };
+        const resp = await fetch("/option-backtesting/api/optimize/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify(optPayload),
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.status !== "ok") throw new Error(data.error || "Option optimizer failed.");
+        LAST_OB_OPT = data;
+        const rows = data.top_results || [];
+        document.getElementById("btn-ob-opt-csv").style.display = rows.length ? "inline-block" : "none";
+        tbody.innerHTML = rows.map((r, idx) => `
+            <tr>
+                <td><span class="rank-badge ${r.rank===1?'r1':''}">#${r.rank}</span></td>
+                <td><strong>${esc(r.params_label)}</strong></td>
+                <td>${fmtPct(r.net_pnl_pct)}</td>
+                <td>${fmtPct(r.oos_net_pnl_pct)}</td>
+                <td>${fmtInr(r.net_pnl_inr)}</td>
+                <td>${r.total_trades}</td>
+                <td>${r.win_rate_pct}%</td>
+                <td>${r.profit_factor}</td>
+                <td class="neg">-${Number(r.max_drawdown_pct).toFixed(2)}%</td>
+                <td><strong>${r.score}</strong></td>
+                <td style="white-space:nowrap;">
+                    <button type="button" class="xs apply-ob-opt" data-idx="${idx}">Run Full Report</button>
+                    <button type="button" class="teal xs save-ob-opt" data-idx="${idx}" title="Save this Top-5 scenario into your Paper-Bot Playbook with plain-English notes">⭐ Save</button>
+                </td>
+            </tr>
+        `).join("") || `<tr><td colspan="11" class="muted">No valid option scenarios found. Try lowering Min Trades or relaxing filters.</td></tr>`;
+
+        tbody.querySelectorAll(".apply-ob-opt").forEach(b => {
+            b.addEventListener("click", async () => {
+                const ap = rows[Number(b.dataset.idx)].apply_payload;
+                document.getElementById("ob-strategy").value = ap.strategy;
+                document.getElementById("ob-entry-time").value = ap.entry_time;
+                document.getElementById("ob-exit-time").value = ap.exit_time;
+                document.getElementById("ob-adjustment").value = ap.adjustment;
+                document.getElementById("ob-filter").value = ap.entry_filter;
+                document.getElementById("ob-otm-steps").value = ap.otm_steps;
+                if (ap.strike_mode) document.getElementById("ob-strike-mode").value = ap.strike_mode;
+                if (ap.short_sd_mult != null) document.getElementById("ob-short-sd").value = ap.short_sd_mult;
+                if (ap.wing_sd_mult != null) document.getElementById("ob-wing-sd").value = ap.wing_sd_mult;
+                document.getElementById("ob-sl").value = ap.sl_pct;
+                document.getElementById("ob-target").value = ap.target_pct;
+                document.getElementById("ob-adx-max").value = ap.adx_max;
+                document.getElementById("ob-min-iv").value = ap.min_iv_pct;
+                if (ap.max_iv_pct != null) document.getElementById("ob-max-iv").value = ap.max_iv_pct;
+                if (ap.target_delta != null) document.getElementById("ob-target-delta").value = ap.target_delta;
+                document.getElementById("ob-pcr-low").value = ap.pcr_low;
+                document.getElementById("ob-pcr-high").value = ap.pcr_high;
+                updateVisibility();
+                await runOptionBacktest(ap);
+                document.getElementById("ob-report-anchor").scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+        });
+
+        tbody.querySelectorAll(".save-ob-opt").forEach(b => {
+            b.addEventListener("click", async () => {
+                const row = rows[Number(b.dataset.idx)];
+                await saveScenarioToPlaybook(row.apply_payload, row, row.params_label);
+            });
+        });
+
+        st.className = "status-bar ok";
+        st.textContent = `Evaluated ${data.evaluated_combinations} of ${data.total_combinations_space} option scenarios on ${data.symbol} (${data.mode}, ${data.horizon_label}) — Top ${rows.length} ranked by Out-of-Sample + Net P&L.`;
+    } catch (e) {
+        st.className = "status-bar err";
+        st.textContent = `Optimizer Error: ${e.message}`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+document.getElementById("btn-ob-opt-csv").addEventListener("click", () => {
+    if (!LAST_OB_OPT || !LAST_OB_OPT.top_results) return;
+    const lines = ["Rank,Symbol,Mode,Scenario,Net_Pct,OOS_30_Pct,Net_INR,Trades,WR_Pct,PF,Max_DD_Pct,Score"];
+    LAST_OB_OPT.top_results.forEach(r => {
+        lines.push([r.rank, LAST_OB_OPT.symbol, LAST_OB_OPT.mode, `"${String(r.params_label).replace(/"/g,'""')}"`, r.net_pnl_pct, r.oos_net_pnl_pct, r.net_pnl_inr, r.total_trades, r.win_rate_pct, r.profit_factor, r.max_drawdown_pct, r.score].join(","));
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = `isoquant_option_top5_${LAST_OB_OPT.symbol}_${LAST_OB_OPT.mode}.csv`;
+    a.click();
+});
+
+async function loadHistory() {
+    try {
+        const resp = await fetch("/option-backtesting/api/history/");
+        const d = await resp.json();
+        const runs = d.runs || [];
+        document.getElementById("ob-hist-tbody").innerHTML = runs.map(r => `
+            <tr>
+                <td>#${r.id}</td>
+                <td class="muted">${esc(r.created_at)}</td>
+                <td><strong>${esc(r.run_name)}</strong></td>
+                <td><strong>${esc(r.timeframe || "—")}</strong></td>
+                <td>${esc(HORIZON_LABELS[r.horizon] || r.horizon)}</td>
+                <td>${Number(r.round_trip_cost_pct).toFixed(2)}%</td>
+                <td>${r.total_trades}</td>
+                <td>${r.win_rate_pct!=null?r.win_rate_pct+'%':'—'}</td>
+                <td>${fmtPct(r.gross_pnl_pct)}</td>
+                <td>${fmtPct(r.net_pnl_pct)}</td>
+                <td>${fmtInr(r.net_pnl_inr)}</td>
+                <td class="neg">-${Number(r.max_drawdown_pct).toFixed(2)}%</td>
+                <td><a class="btn sec" style="padding:4px 8px;font-size:11px;" href="/backtesting/api/export/${r.id}.csv">CSV</a></td>
+            </tr>
+        `).join("") || `<tr><td colspan="13" class="muted">No saved option backtests yet.</td></tr>`;
+    } catch { /* ignore */ }
+}
+
+document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    CURRENT_OB_PERIOD = b.dataset.period;
+    renderPeriod();
+}));
+document.getElementById("btn-run-ob").addEventListener("click", () => runOptionBacktest());
+document.getElementById("btn-compare-adj").addEventListener("click", compareAdjustments);
+document.getElementById("btn-save-playbook").addEventListener("click", async () => {
+    if (!CURRENT_OB_RES) return;
+    await saveScenarioToPlaybook(CURRENT_OB_RES.params, CURRENT_OB_RES.metrics, CURRENT_OB_RES.run_name);
+});
+
+async function saveScenarioToPlaybook(p, m, defaultTitle) {
+    const defName = `My Strategy: ${p.symbol} ${p.entry_filter} (${p.entry_time} · Δ${p.target_delta ?? 0.50} · SL${p.sl_pct}/TG${p.target_pct})`;
+    const name = window.prompt("Give this strategy a memorable name for your Top-3 Paper-Bot Playbook:", defName);
+    if (!name || !name.trim()) return;
+    const autoDesc = `Saved from Option Backtester (${p.horizon || '6m'}): ${defaultTitle}. Entry ${p.entry_time}→${p.exit_time}, Filter=${p.entry_filter}, Delta=${p.target_delta ?? 0.50}, Max IV≤${p.max_iv_pct ?? 24}%, SL=-${p.sl_pct}%, Target=+${p.target_pct}%, KAMA Exit=${p.use_kama_exit ? 'ON' : 'OFF'}.`;
+    const userNote = window.prompt("When should you use this strategy? (Plain-English reminder so you never forget!)", autoDesc) || autoDesc;
+    const btSum = `Backtest: Net ${m.net_pnl_pct >= 0 ? '+' : ''}${m.net_pnl_pct}% · Est. CAGR ${m.est_cagr_pct != null ? (m.est_cagr_pct >= 0 ? '+' : '') + m.est_cagr_pct + '%' : '—'} · Max DD -${Number(m.max_drawdown_pct || 0).toFixed(2)}% · WR ${m.win_rate_pct}% (${m.total_trades} trades) · PF ${m.profit_factor}`;
+    try {
+        const csrf = document.querySelector("#opt-csrf input[name=csrfmiddlewaretoken]").value;
+        const resp = await fetch("/advanced-strategy/api/paper-portfolio/playbook/save/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify({
+                name: name.trim(),
+                description: userNote.trim(),
+                when_to_use: `Saved low-DD scenario (Max DD -${Number(m.max_drawdown_pct || 0).toFixed(2)}%, Est. CAGR ${m.est_cagr_pct ?? '—'}%)`,
+                backtest_summary: btSum,
+                symbol: p.symbol || "BANKNIFTY",
+                mode: p.mode || "intraday",
+                option_strategy: p.strategy || "auto_directional_buy",
+                entry_filter: p.entry_filter || "iv_rising_buy",
+                entry_start: p.entry_time || "11:00",
+                entry_cutoff: "14:45",
+                exit_time: p.exit_time || "15:25",
+                target_delta: p.target_delta ?? 0.50,
+                sl_pct: p.sl_pct ?? 25,
+                target_pct: p.target_pct ?? 40,
+                max_iv_pct: p.max_iv_pct ?? 18,
+                min_adx: p.min_adx_trend ?? 20,
+                min_iv_rise: 0.40,
+                use_kama_exit: !!p.use_kama_exit,
+                est_cagr_pct: m.est_cagr_pct,
+                max_dd_pct: m.max_drawdown_pct,
+                win_rate_pct: m.win_rate_pct,
+                profit_factor: m.profit_factor,
+                activate: false,
+            }),
+        });
+        const out = await resp.json();
+        if (!resp.ok || out.status !== "ok") throw new Error(out.error || "Could not save strategy");
+        const st = document.getElementById("ob-status");
+        st.className = "status-bar ok";
+        st.innerHTML = `⭐ Saved <strong>${esc(name.trim())}</strong> to your Paper-Bot Playbook! Open <a href="/advanced-strategy/" style="font-weight:700; text-decoration:underline; color:inherit;">Strategy Builder → Live Paper Portfolio</a> anytime to view its description or activate it live!`;
+    } catch (e) {
+        alert(`Save to Playbook failed: ${e.message}`);
+    }
+}
+document.getElementById("btn-run-ob-opt").addEventListener("click", runOptionOptimizer);
+document.getElementById("btn-reload-ob-hist").addEventListener("click", loadHistory);
+
+async function loadSrLevels() {
+    const sym = document.getElementById("ob-symbol").value;
+    document.getElementById("sr-sym-lbl").textContent = sym;
+    try {
+        const resp = await fetch(`/option-backtesting/api/sr-levels/?symbol=${encodeURIComponent(sym)}`);
+        const d = await resp.json();
+        if (!d.available) {
+            document.getElementById("sr-spot-meta").textContent = "No S/R data yet";
+            return;
+        }
+        const pcrTxt = d.pcr != null ? ` · Live PCR ${d.pcr}` : "";
+        document.getElementById("sr-spot-meta").innerHTML = `Spot: <strong>₹${Number(d.spot).toLocaleString("en-IN")}</strong> · Pivot (PP): <strong>₹${Number(d.pivot).toLocaleString("en-IN")}</strong>${pcrTxt} (${esc(d.as_of)})`;
+        const mkChip = (x, cls, tip) => `<button type="button" class="sec xs sr-lvl-btn" data-lvl="${x.price}" data-tip="${esc(tip || 'Click to load into Custom Breakout Level ₹')}"><span class="${cls}">${esc(x.label)}: ₹${Number(x.price).toLocaleString("en-IN")}</span></button>`;
+        document.getElementById("sr-res-chips").innerHTML = (d.major_resistances || []).map(x => mkChip(x, "neg", `${x.label} = ₹${Number(x.price).toLocaleString("en-IN")}.\nBreak above this resistance signals bullish momentum (Buy CE / Bull Put Spread); rejection signals bearish pullback.\nClick to load into Custom Breakout Level ₹!`)).join("");
+        document.getElementById("sr-sup-chips").innerHTML = (d.major_supports || []).map(x => mkChip(x, "pos", `${x.label} = ₹${Number(x.price).toLocaleString("en-IN")}.\nBounce off this support signals bullish reversal; breakdown below signals bearish momentum (Buy PE / Bear Call Spread).\nClick to load into Custom Breakout Level ₹!`)).join("");
+
+        // Render Live Daily ±1σ / ±2σ / ±3σ SD Chips (Dhan 20-Session Method + Option IV)
+        const sd = d.sd_levels;
+        if (sd && sd.available) {
+            const hp = sd.history_proof || {};
+            const ivTxt = sd.iv_1d_pts != null ? ` · IV 1D ±1σ: ±${Number(sd.iv_1d_pts).toFixed(0)} pts (ATM IV ${sd.atm_iv_pct}%)` : "";
+            document.getElementById("sd-live-summary").innerHTML = `<strong>${esc(sd.session_mode)}</strong> · Prev Close (${esc(sd.anchor_date)}): <strong>₹${Number(sd.anchor_close).toLocaleString("en-IN")}</strong> · 20d 1&sigma; = <strong>${sd.sd_20d_pct}% (&plusmn;${Number(sd.sd1_pts).toFixed(0)} pts)</strong>${ivTxt} · Close in &plusmn;1&sigma;: <strong>${hp.close_in_1s_pct ?? "—"}%</strong> vs Intraday: <strong>${hp.intraday_in_1s_pct ?? "—"}%</strong>`;
+            const sdChips = [
+                { label: "+3σ Fat-Tail", price: sd.sd3_high, cls: "neg", tip: `+3σ Upper Fat-Tail Shock Level (Prev Close + 3×1σ = +${Number(sd.sd3_pts).toFixed(0)} pts).\nHappens ~5x more often in India than textbooks predict (${hp.breach_3s_count ?? 0} times in last ${hp.sessions_evaluated ?? 0} sessions).\nClick to load as Custom Breakout Level ₹.` },
+                { label: "+2σ Exhaustion/Wing", price: sd.sd2_high, cls: "neg", tip: `+2σ Upper Band (Prev Close + 2×1σ = +${Number(sd.sd2_pts).toFixed(0)} pts).\n~${hp.close_in_2s_pct ?? 93}% of closes stay inside ±2σ. Ideal upper protective wing for Iron Condors or watching for overbought rejection!\nClick to load as Custom Breakout Level ₹.` },
+                { label: "+1σ Breakout", price: sd.sd1_high, cls: "pos", tip: `+1σ Upper Breakout Level (Prev Close + ${sd.sd_20d_pct}% = +${Number(sd.sd1_pts).toFixed(0)} pts).\nCrossing above +1σ intraday triggers the Bullish ±1σ SD Breakout filter (intraday ±1σ is breached on ~${hp.intraday_breach_1s_pct ?? 55}% of days!).\nClick to load as Custom Breakout Level ₹.` },
+                { label: "−1σ Breakdown", price: sd.sd1_low, cls: "neg", tip: `−1σ Lower Breakdown Level (Prev Close − ${sd.sd_20d_pct}% = −${Number(sd.sd1_pts).toFixed(0)} pts).\nBreaking below −1σ intraday triggers the Bearish ±1σ SD Breakout filter (Buy PE / Bear Call Spread).\nClick to load as Custom Breakout Level ₹.` },
+                { label: "−2σ Exhaustion/Wing", price: sd.sd2_low, cls: "pos", tip: `−2σ Lower Band (Prev Close − 2×1σ = −${Number(sd.sd2_pts).toFixed(0)} pts).\nIdeal lower protective wing for Iron Condors or spotting oversold bounce reversals!\nClick to load as Custom Breakout Level ₹.` },
+                { label: "−3σ Fat-Tail", price: sd.sd3_low, cls: "pos", tip: `−3σ Lower Fat-Tail Shock Level (Prev Close − 3×1σ = −${Number(sd.sd3_pts).toFixed(0)} pts).\nExtreme crash/panic zone — always keep hedged wings!\nClick to load as Custom Breakout Level ₹.` },
+            ];
+            if (sd.iv_exp_high != null && sd.iv_exp_low != null) {
+                sdChips.push({ label: `Expiry +1σ (${sd.iv_dte_days}d IV)`, price: sd.iv_exp_high, cls: "muted", tip: `Option Market Implied Expiry Upper 1σ = Spot + (Spot × ATM IV × √(${sd.iv_dte_days}/365)) = +${Number(sd.iv_exp_pts).toFixed(0)} pts.\nUseful for positional multi-day Iron Condor / Strangle strikes!` });
+                sdChips.push({ label: `Expiry −1σ (${sd.iv_dte_days}d IV)`, price: sd.iv_exp_low, cls: "muted", tip: `Option Market Implied Expiry Lower 1σ = Spot − (Spot × ATM IV × √(${sd.iv_dte_days}/365)) = −${Number(sd.iv_exp_pts).toFixed(0)} pts.\nUseful for positional multi-day Iron Condor / Strangle strikes!` });
+            }
+            document.getElementById("sd-level-chips").innerHTML = sdChips.map(c => mkChip(c, c.cls, c.tip)).join("");
+        } else {
+            document.getElementById("sd-live-summary").textContent = "Not enough daily candles yet";
+            document.getElementById("sd-level-chips").innerHTML = "";
+        }
+
+        document.querySelectorAll(".sr-lvl-btn").forEach(b => b.addEventListener("click", () => {
+            document.getElementById("ob-custom-level").value = b.dataset.lvl;
+            document.getElementById("ob-filter").value = "custom_level";
+            updateVisibility();
+            const st = document.getElementById("ob-status");
+            st.className = "status-bar ok";
+            st.textContent = `Loaded Level ₹${Number(b.dataset.lvl).toLocaleString("en-IN")} into Custom Breakout Level! Click 'Run & Save Option Backtest' to test breaking above/below it.`;
+        }));
+    } catch { /* ignore */ }
+}
+
+document.getElementById("ob-symbol").addEventListener("change", loadSrLevels);
+document.getElementById("btn-reload-sr").addEventListener("click", loadSrLevels);
+
+// Theme-safe floating hover tooltip for all [data-tip] elements (Dark / Yellow / Light)
+(function initHoverTips() {
+    const tipEl = document.createElement("div");
+    tipEl.className = "iq-float-tip";
+    document.body.appendChild(tipEl);
+    let activeTarget = null;
+    function place(ev) {
+        const pad = 14;
+        const tw = tipEl.offsetWidth || 310;
+        const th = tipEl.offsetHeight || 80;
+        let x = ev.clientX + pad;
+        let y = ev.clientY + pad;
+        if (x + tw > window.innerWidth - 10) x = Math.max(10, ev.clientX - tw - pad);
+        if (y + th > window.innerHeight - 10) y = Math.max(10, ev.clientY - th - pad);
+        tipEl.style.left = `${x}px`;
+        tipEl.style.top = `${y}px`;
+    }
+    document.addEventListener("mouseover", (ev) => {
+        const el = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;
+        if (!el || !el.getAttribute("data-tip")) return;
+        activeTarget = el;
+        tipEl.textContent = el.getAttribute("data-tip");
+        tipEl.style.display = "block";
+        place(ev);
+    });
+    document.addEventListener("mousemove", (ev) => {
+        if (activeTarget && tipEl.style.display === "block") place(ev);
+    });
+    document.addEventListener("mouseout", (ev) => {
+        if (!activeTarget) return;
+        const rel = ev.relatedTarget;
+        if (!rel || !activeTarget.contains(rel)) {
+            activeTarget = null;
+            tipEl.style.display = "none";
+        }
+    });
+})();
+
+initSelects();
+updateVisibility();
+loadSrLevels();
+loadHistory();
+</script>
+</body>
+</html>

@@ -1091,6 +1091,266 @@ def get_straddle_strangle_payload(
     }
 
 
+def get_intraday_iv_charts_payload(
+    symbol: str,
+    *,
+    expiry: str | None = None,
+    days: int = 3,
+    custom_strike: float | None = None,
+    min_iv_rise: float = 0.40,
+    max_iv_cap: float = 24.0,
+    delta_min: float = 0.60,
+    delta_max: float = 0.70,
+) -> dict:
+    """Build Intraday IV Charts (ATM IV + 0.60-0.70Δ ITM CE/PE IV + Custom Strike IV + Smile/Skew) & Rising-IV Buyer Alert."""
+    chain = get_option_chain_payload(symbol, expiry_str=expiry)
+    if chain.get("status") != "ok":
+        return chain
+
+    exp_date = date.fromisoformat(chain["expiry"])
+    spot = float(chain.get("spot") or 0.0)
+    atm = float(chain.get("atm_strike") or 0.0)
+    dte_days = max(1, int(chain.get("dte_days") or 7))
+    t_yrs = max(1 / 365.0, dte_days / 365.0)
+    base_iv = max(0.08, float(chain.get("atm_iv_pct") or 16.0) / 100.0)
+    rows = chain.get("rows") or []
+    strikes = [float(r["strike"]) for r in rows]
+
+    def _row_greeks(row_obj: dict, opt_type: str) -> dict:
+        side = row_obj.get(opt_type) or {}
+        k = float(row_obj["strike"])
+        iv_pct = float(side.get("iv_pct") or 0.0)
+        iv_dec = (iv_pct / 100.0) if iv_pct > 0.5 else base_iv
+        g = bs_price_and_greeks(spot, k, t_yrs, iv_dec, opt_type) if spot > 0 else {"delta": 0.5, "theta": 0.0, "vega": 0.0, "price": 0.0}
+        raw_d = side.get("delta")
+        delta_v = float(raw_d) if (raw_d is not None and abs(float(raw_d)) > 1e-4) else float(g["delta"])
+        return {
+            "strike": k,
+            "option_type": opt_type,
+            "ltp": round(float(side.get("ltp") or g["price"]), 2),
+            "iv_pct": round(iv_pct if iv_pct > 0 else iv_dec * 100.0, 2),
+            "delta": round(delta_v, 3),
+            "theta": round(float(g["theta"]), 2),
+            "vega": round(float(g["vega"]), 2),
+            "oi": int(side.get("oi") or 0),
+        }
+
+    # Auto-pick 0.60–0.70 Delta ITM Call & Put strikes (closest to midpoint 0.65!)
+    mid_delta = (float(delta_min) + float(delta_max)) / 2.0
+    ce_cands = [_row_greeks(r, "CE") for r in rows if r.get("CE")]
+    pe_cands = [_row_greeks(r, "PE") for r in rows if r.get("PE")]
+
+    def _pick_delta_leg(cands: list[dict]) -> dict | None:
+        if not cands:
+            return None
+        in_band = [c for c in cands if float(delta_min) <= abs(c["delta"]) <= float(delta_max)]
+        pool = in_band or cands
+        return min(pool, key=lambda c: abs(abs(c["delta"]) - mid_delta))
+
+    target_ce = _pick_delta_leg(ce_cands)
+    target_pe = _pick_delta_leg(pe_cands)
+
+    needed_strikes = {atm}
+    if target_ce:
+        needed_strikes.add(target_ce["strike"])
+    if target_pe:
+        needed_strikes.add(target_pe["strike"])
+    cust_k = float(custom_strike) if (custom_strike is not None and float(custom_strike) > 0) else None
+    if cust_k is not None:
+        needed_strikes.add(cust_k)
+
+    cutoff = timezone.now() - timedelta(days=max(1, min(15, int(days))))
+    qs = (
+        OptionChainSnapshot.objects.using("options")
+        .filter(
+            underlying_symbol=chain["symbol"],
+            expiry_date=exp_date,
+            strike_price__in=sorted(needed_strikes),
+            observed_at__gte=cutoff,
+        )
+        .order_by("observed_at")
+        .values("observed_at", "strike_price", "option_type", "implied_volatility", "last_price", "underlying_price")
+    )
+
+    by_ts: dict[datetime, dict] = defaultdict(dict)
+    spot_by_ts: dict[datetime, float] = {}
+    for rec in qs:
+        ts = rec["observed_at"]
+        iv_raw = float(rec["implied_volatility"] or 0.0)
+        iv_pct = round(iv_raw * 100.0, 2) if 0 < iv_raw <= 3.0 else round(iv_raw, 2)
+        if iv_pct <= 0.1:
+            continue
+        by_ts[ts][(float(rec["strike_price"]), rec["option_type"])] = {
+            "iv_pct": iv_pct,
+            "ltp": round(float(rec["last_price"] or 0.0), 2),
+        }
+        if rec["underlying_price"]:
+            spot_by_ts[ts] = float(rec["underlying_price"])
+
+    curves: dict[str, list[dict]] = defaultdict(list)
+    atm_avg_series: list[dict] = []
+    ts_sorted = sorted(by_ts.keys())
+    ce_lbl = f"0.65Δ Call ({int(target_ce['strike'])} CE)" if target_ce else None
+    pe_lbl = f"0.65Δ Put ({int(target_pe['strike'])} PE)" if target_pe else None
+
+    for ts in ts_sorted:
+        t_lbl = ts.astimezone(IST).strftime("%m-%d %H:%M")
+        slot = by_ts[ts]
+        sp_v = round(spot_by_ts.get(ts, spot), 2)
+        c_atm = slot.get((atm, "CE"))
+        p_atm = slot.get((atm, "PE"))
+        if c_atm:
+            curves[f"ATM Call IV ({int(atm)} CE)"].append({"time_ist": t_lbl, "iv_pct": c_atm["iv_pct"], "ltp": c_atm["ltp"], "spot": sp_v})
+        if p_atm:
+            curves[f"ATM Put IV ({int(atm)} PE)"].append({"time_ist": t_lbl, "iv_pct": p_atm["iv_pct"], "ltp": p_atm["ltp"], "spot": sp_v})
+        atm_vals = [x["iv_pct"] for x in (c_atm, p_atm) if x]
+        if atm_vals:
+            avg_iv = round(sum(atm_vals) / len(atm_vals), 2)
+            pt = {"time_ist": t_lbl, "iv_pct": avg_iv, "spot": sp_v, "day": ts.astimezone(IST).date().isoformat()}
+            curves[f"ATM Avg IV ({int(atm)})"].append(pt)
+            atm_avg_series.append(pt)
+        if target_ce and ce_lbl:
+            tc = slot.get((target_ce["strike"], "CE"))
+            if tc:
+                curves[ce_lbl].append({"time_ist": t_lbl, "iv_pct": tc["iv_pct"], "ltp": tc["ltp"], "spot": sp_v})
+        if target_pe and pe_lbl:
+            tp = slot.get((target_pe["strike"], "PE"))
+            if tp:
+                curves[pe_lbl].append({"time_ist": t_lbl, "iv_pct": tp["iv_pct"], "ltp": tp["ltp"], "spot": sp_v})
+        if cust_k is not None:
+            cc = slot.get((cust_k, "CE"))
+            cp = slot.get((cust_k, "PE"))
+            if cc:
+                curves[f"Custom {int(cust_k)} CE IV"].append({"time_ist": t_lbl, "iv_pct": cc["iv_pct"], "ltp": cc["ltp"], "spot": sp_v})
+            if cp:
+                curves[f"Custom {int(cust_k)} PE IV"].append({"time_ist": t_lbl, "iv_pct": cp["iv_pct"], "ltp": cp["ltp"], "spot": sp_v})
+
+    # IV Smile / Skew across ATM ± 8 strikes
+    atm_idx = min(range(len(rows)), key=lambda i: abs(float(rows[i]["strike"]) - atm)) if rows else 0
+    lo_i = max(0, atm_idx - 8)
+    hi_i = min(len(rows), atm_idx + 9)
+    smile = []
+    for r in rows[lo_i:hi_i]:
+        cg = _row_greeks(r, "CE") if r.get("CE") else None
+        pg = _row_greeks(r, "PE") if r.get("PE") else None
+        smile.append({
+            "strike": float(r["strike"]),
+            "is_atm": abs(float(r["strike"]) - atm) < 1e-6,
+            "ce_iv": cg["iv_pct"] if cg else None,
+            "pe_iv": pg["iv_pct"] if pg else None,
+            "ce_delta": cg["delta"] if cg else None,
+            "pe_delta": pg["delta"] if pg else None,
+            "ce_ltp": cg["ltp"] if cg else None,
+            "pe_ltp": pg["ltp"] if pg else None,
+        })
+
+    # Determine Live Direction using recent 15m/5m futures Supertrend + close slope
+    direction = "NEUTRAL"
+    dir_reason = "Waiting for clear trend"
+    try:
+        from chain.backtesting_engine import _calc_supertrend, _load_raw_bars_with_warmup
+        import numpy as _np
+        b15, _ = _load_raw_bars_with_warmup(chain["symbol"], "15m", "1w")
+        if len(b15) >= 20:
+            hi_a = _np.array([b["high"] for b in b15], dtype=_np.float64)
+            lo_a = _np.array([b["low"] for b in b15], dtype=_np.float64)
+            cl_a = _np.array([b["close"] for b in b15], dtype=_np.float64)
+            st_dir, _ = _calc_supertrend(hi_a, lo_a, cl_a, 10, 3.0)
+            st_last = int(st_dir[-1])
+            ema_fast = float(_np.mean(cl_a[-5:]))
+            ema_slow = float(_np.mean(cl_a[-15:]))
+            if st_last == 1:
+                direction = "BULLISH"
+                dir_reason = f"15m Supertrend UP (Spot ₹{cl_a[-1]:.0f}, 5-bar avg ₹{ema_fast:.0f})"
+            elif st_last == -1:
+                direction = "BEARISH"
+                dir_reason = f"15m Supertrend DOWN (Spot ₹{cl_a[-1]:.0f}, 5-bar avg ₹{ema_fast:.0f})"
+            elif ema_fast > ema_slow:
+                direction = "BULLISH"
+                dir_reason = "Short-term momentum UP"
+            elif ema_fast < ema_slow:
+                direction = "BEARISH"
+                dir_reason = "Short-term momentum DOWN"
+    except Exception:
+        pass
+
+    # Evaluate Live Rising-IV Expansion State (Podcast Option Buyer Rule!)
+    latest_iv = atm_avg_series[-1]["iv_pct"] if atm_avg_series else round(base_iv * 100.0, 2)
+    latest_time = atm_avg_series[-1]["time_ist"] if atm_avg_series else chain.get("observed_at_ist", "")
+    latest_day = atm_avg_series[-1]["day"] if atm_avg_series else ""
+    today_pts = [p["iv_pct"] for p in atm_avg_series if p["day"] == latest_day] or [latest_iv]
+    today_iv_low = min(today_pts)
+    today_iv_high = max(today_pts)
+    lookback_iv = atm_avg_series[max(0, len(atm_avg_series) - 4)]["iv_pct"] if len(atm_avg_series) >= 2 else latest_iv
+    prev_iv = atm_avg_series[-2]["iv_pct"] if len(atm_avg_series) >= 2 else latest_iv
+    iv_chg_recent = round(latest_iv - lookback_iv, 2)
+    iv_chg_step = round(latest_iv - prev_iv, 2)
+    iv_chg_from_low = round(latest_iv - today_iv_low, 2)
+
+    min_rise = max(0.05, float(min_iv_rise))
+    max_cap = max(10.0, float(max_iv_cap))
+    if (iv_chg_recent >= min_rise and iv_chg_step >= -0.05) or (iv_chg_from_low >= min_rise * 1.6 and iv_chg_step > 0):
+        iv_state, iv_tone = "RISING (VEGA TAILWIND)", "bull"
+    elif iv_chg_recent <= -min_rise:
+        iv_state, iv_tone = "FALLING (IV CRUSH — AVOID BUY)", "bear"
+    else:
+        iv_state, iv_tone = "FLAT / STABLE", "neutral"
+
+    rec_leg = target_ce if direction == "BULLISH" else (target_pe if direction == "BEARISH" else target_ce)
+    iv_below_cap = latest_iv <= max_cap
+    trigger_active = (iv_state.startswith("RISING")) and iv_below_cap and (direction in ("BULLISH", "BEARISH")) and (rec_leg is not None)
+    alert_signal = {
+        "trigger_active": trigger_active,
+        "signal_key": f"{chain['symbol']}:{chain['expiry']}:{int(rec_leg['strike']) if rec_leg else 0}{rec_leg['option_type'] if rec_leg else ''}:{latest_time}",
+        "iv_state": iv_state,
+        "iv_tone": iv_tone,
+        "latest_atm_iv": latest_iv,
+        "latest_time_ist": latest_time,
+        "today_iv_low": today_iv_low,
+        "today_iv_high": today_iv_high,
+        "iv_chg_recent": iv_chg_recent,
+        "iv_chg_step": iv_chg_step,
+        "iv_chg_from_low": iv_chg_from_low,
+        "iv_below_cap": iv_below_cap,
+        "min_iv_rise": min_rise,
+        "max_iv_cap": max_cap,
+        "direction": direction,
+        "direction_reason": dir_reason,
+        "recommended_leg": rec_leg,
+        "suggested_sl_ltp": round(rec_leg["ltp"] * 0.70, 1) if rec_leg else None,
+        "suggested_target_ltp": round(rec_leg["ltp"] * 1.60, 1) if rec_leg else None,
+        "action_title": (
+            f"BUY {chain['symbol']} {int(rec_leg['strike'])} {rec_leg['option_type']} (Δ {rec_leg['delta']:+.2f})"
+            if rec_leg
+            else "NO STRIKE"
+        ),
+        "reason": (
+            f"ATM IV rising ({iv_chg_recent:+.2f}% recent / {iv_chg_from_low:+.2f}% off day low, IV {latest_iv:.2f}% ≤ cap {max_cap:.0f}%) + {dir_reason}"
+            if trigger_active
+            else (
+                f"ATM IV {latest_iv:.2f}% exceeds Max IV Cap {max_cap:.0f}% (options pricey — wait for pullback)"
+                if (iv_state.startswith("RISING") and not iv_below_cap)
+                else f"Waiting for Rising IV (≥ +{min_rise:.2f}%) + clear trend — currently {iv_state} ({iv_chg_recent:+.2f}%) & {direction}."
+            )
+        ),
+    }
+
+    return {
+        "status": "ok",
+        "symbol": chain["symbol"],
+        "expiry": chain["expiry"],
+        "spot": spot,
+        "atm_strike": atm,
+        "dte_days": dte_days,
+        "available_strikes": strikes,
+        "target_ce": target_ce,
+        "target_pe": target_pe,
+        "curves": dict(curves),
+        "smile": smile,
+        "alert_signal": alert_signal,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Cross-Market: Stocks Data, Heat Map, Options Screener, Technical Signals
 # ---------------------------------------------------------------------------

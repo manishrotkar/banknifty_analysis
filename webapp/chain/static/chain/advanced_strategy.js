@@ -140,7 +140,28 @@
         };
     }
 
+    function getCanvasPalette() {
+        if (window.ISOQUANT_THEME && typeof window.ISOQUANT_THEME.getChartPalette === "function") {
+            return window.ISOQUANT_THEME.getChartPalette();
+        }
+        return {
+            bg: "#0b111b",
+            grid: "#1e293b",
+            axisText: "#94a3b8",
+            zeroLine: "#475569",
+            crosshair: "rgba(226,232,240,0.45)",
+            profit: "#22c55e",
+            profitFill: "rgba(34,197,94,0.18)",
+            loss: "#ef4444",
+            lossFill: "rgba(239,68,68,0.18)",
+            t0Curve: "#38bdf8",
+            spotLine: "#f59e0b",
+            series: ["#38bdf8", "#22c55e", "#f59e0b", "#f43f5e", "#a855f7", "#14b8a6"],
+        };
+    }
+
     function prepCanvas(canvas) {
+        const pal = getCanvasPalette();
         const rect = canvas.parentElement.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
         const w = Math.max(320, Math.floor(rect.width));
@@ -149,18 +170,19 @@
         canvas.height = h * dpr;
         const ctx = canvas.getContext("2d");
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = "#0b111b";
+        ctx.fillStyle = pal.bg;
         ctx.fillRect(0, 0, w, h);
-        return { ctx, w, h };
+        return { ctx, w, h, pal };
     }
 
     function drawEmptyCanvas(canvas, msg) {
         canvas.onmousemove = null;
         canvas.onmouseleave = null;
+        canvas._iqRedraw = () => drawEmptyCanvas(canvas, msg);
         const tip = canvas.parentElement.querySelector(".chart-tip");
         if (tip) tip.style.display = "none";
-        const { ctx, w, h } = prepCanvas(canvas);
-        ctx.fillStyle = "#64748b";
+        const { ctx, w, h, pal } = prepCanvas(canvas);
+        ctx.fillStyle = pal.axisText;
         ctx.font = "13px Arial";
         ctx.textAlign = "center";
         ctx.fillText(msg, w / 2, h / 2);
@@ -182,46 +204,46 @@
         const pad = { l: 68, r: 22, t: 22, b: 36 };
 
         function render(hoverX) {
-            const { ctx, w, h } = prepCanvas(canvas);
+            const { ctx, w, h, pal } = prepCanvas(canvas);
             const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
             const sx = (x) => pad.l + ((x - minX) / (maxX - minX || 1)) * pw;
             const sy = (y) => pad.t + ((maxY - y) / (maxY - minY || 1)) * ph;
             const yZero = sy(0);
 
-            ctx.strokeStyle = "#1e293b";
+            ctx.strokeStyle = pal.grid;
             ctx.lineWidth = 1;
             for (let i = 0; i <= 4; i++) {
                 const gy = pad.t + (ph * i) / 4;
                 ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(w - pad.r, gy); ctx.stroke();
                 const val = maxY - ((maxY - minY) * i) / 4;
-                ctx.fillStyle = "#94a3b8"; ctx.font = "10px Arial"; ctx.textAlign = "right";
+                ctx.fillStyle = pal.axisText; ctx.font = "10.5px Arial"; ctx.textAlign = "right";
                 ctx.fillText(`₹${Math.round(val).toLocaleString("en-IN")}`, pad.l - 6, gy + 3);
             }
 
-            ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.2;
+            ctx.strokeStyle = pal.zeroLine; ctx.lineWidth = 1.2;
             ctx.beginPath(); ctx.moveTo(pad.l, yZero); ctx.lineTo(w - pad.r, yZero); ctx.stroke();
 
             for (let i = 0; i < grid.length - 1; i++) {
                 const x1 = sx(grid[i].spot), y1 = sy(grid[i].expiry_pnl);
                 const x2 = sx(grid[i + 1].spot), y2 = sy(grid[i + 1].expiry_pnl);
                 const avg = (grid[i].expiry_pnl + grid[i + 1].expiry_pnl) / 2;
-                ctx.fillStyle = avg >= 0 ? "rgba(34,197,94,0.18)" : "rgba(239,68,68,0.18)";
+                ctx.fillStyle = avg >= 0 ? pal.profitFill : pal.lossFill;
                 ctx.beginPath();
                 ctx.moveTo(x1, yZero); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x2, yZero);
                 ctx.closePath(); ctx.fill();
             }
 
-            ctx.lineWidth = 2.2;
+            ctx.lineWidth = 2.3;
             for (let i = 0; i < grid.length - 1; i++) {
                 const avg = (grid[i].expiry_pnl + grid[i + 1].expiry_pnl) / 2;
-                ctx.strokeStyle = avg >= 0 ? "#22c55e" : "#ef4444";
+                ctx.strokeStyle = avg >= 0 ? pal.profit : pal.loss;
                 ctx.beginPath();
                 ctx.moveTo(sx(grid[i].spot), sy(grid[i].expiry_pnl));
                 ctx.lineTo(sx(grid[i + 1].spot), sy(grid[i + 1].expiry_pnl));
                 ctx.stroke();
             }
 
-            ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = pal.t0Curve; ctx.lineWidth = 1.9; ctx.setLineDash([5, 4]);
             ctx.beginPath();
             grid.forEach((g, idx) => {
                 const px = sx(g.spot), py = sy(g.t0_pnl);
@@ -230,32 +252,33 @@
             ctx.stroke(); ctx.setLineDash([]);
 
             const spotX = sx(payoff.sim_spot || payoff.spot);
-            ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = pal.spotLine; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
             ctx.beginPath(); ctx.moveTo(spotX, pad.t); ctx.lineTo(spotX, h - pad.b); ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = "#fbbf24"; ctx.font = "11px Arial"; ctx.textAlign = "center";
+            ctx.fillStyle = pal.spotLine; ctx.font = "bold 11px Arial"; ctx.textAlign = "center";
             ctx.fillText(`Spot ${payoff.sim_spot || payoff.spot}`, spotX, pad.t - 6);
 
             (payoff.metrics.breakevens || []).forEach((be) => {
                 const bx = sx(be);
-                ctx.fillStyle = "#e2e8f0";
+                ctx.fillStyle = pal.axisText;
                 ctx.beginPath(); ctx.arc(bx, yZero, 4, 0, Math.PI * 2); ctx.fill();
                 ctx.font = "10px Arial"; ctx.fillText(`BE ${be}`, bx, yZero - 8);
             });
 
-            ctx.fillStyle = "#94a3b8"; ctx.font = "10px Arial"; ctx.textAlign = "center";
+            ctx.fillStyle = pal.axisText; ctx.font = "10.5px Arial"; ctx.textAlign = "center";
             for (let i = 0; i <= 5; i++) {
                 const xv = minX + ((maxX - minX) * i) / 5;
                 ctx.fillText(Math.round(xv).toString(), sx(xv), h - 12);
             }
 
             if (hoverX !== null && hoverX >= pad.l && hoverX <= w - pad.r) {
-                ctx.strokeStyle = "rgba(226,232,240,0.45)";
+                ctx.strokeStyle = pal.crosshair;
                 ctx.lineWidth = 1;
                 ctx.beginPath(); ctx.moveTo(hoverX, pad.t); ctx.lineTo(hoverX, h - pad.b); ctx.stroke();
             }
         }
 
+        canvas._iqRedraw = () => render(null);
         render(null);
         bindCanvasHover(canvas, render, (mx, _my, w) => {
             const pw = w - pad.l - pad.r;
@@ -278,12 +301,12 @@
         const pad = { l: 60, r: 16, t: 18, b: 44 };
 
         function render(hoverIdx) {
-            const { ctx, w, h } = prepCanvas(canvas);
+            const { ctx, w, h, pal } = prepCanvas(canvas);
             const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
             const sy = (v) => pad.t + ((maxY - v) / (maxY - minY)) * ph;
             const y0 = sy(0);
 
-            ctx.strokeStyle = "#334155"; ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(w - pad.r, y0); ctx.stroke();
+            ctx.strokeStyle = pal.zeroLine; ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(w - pad.r, y0); ctx.stroke();
             const grpW = pw / labels.length;
             const bw = Math.max(2, grpW * 0.36);
 
@@ -294,7 +317,7 @@
                     ctx.fillRect(gx, pad.t, grpW, ph);
                 }
                 if (hoverIdx === i) {
-                    ctx.fillStyle = "rgba(255,255,255,0.09)";
+                    ctx.fillStyle = pal.grid;
                     ctx.fillRect(gx, pad.t, grpW, ph);
                 }
                 const yA = sy(seriesA[i]);
@@ -306,19 +329,20 @@
                 ctx.fillRect(gx + grpW * 0.1 + bw + 1, Math.min(yB, y0), bw, Math.abs(yB - y0));
 
                 if (i % Math.max(1, Math.ceil(labels.length / 10)) === 0 || i === markerIdx) {
-                    ctx.fillStyle = i === markerIdx ? "#fbbf24" : "#94a3b8";
-                    ctx.font = "9px Arial"; ctx.textAlign = "center";
+                    ctx.fillStyle = i === markerIdx ? pal.spotLine : pal.axisText;
+                    ctx.font = "9.5px Arial"; ctx.textAlign = "center";
                     ctx.fillText(String(lbl), gx + grpW / 2, h - 12);
                 }
             });
 
-            ctx.fillStyle = "#94a3b8"; ctx.font = "10px Arial"; ctx.textAlign = "right";
+            ctx.fillStyle = pal.axisText; ctx.font = "10.5px Arial"; ctx.textAlign = "right";
             [maxY, (maxY + minY) / 2, minY].forEach((v) => {
                 const txt = Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : Math.round(v).toString();
                 ctx.fillText(txt, pad.l - 5, sy(v) + 3);
             });
         }
 
+        canvas._iqRedraw = () => render(null);
         render(null);
         bindCanvasHover(canvas, render, (mx, _my, w) => {
             const pw = w - pad.l - pad.r;
@@ -335,8 +359,6 @@
         });
     }
 
-    const PALETTE = ["#38bdf8", "#22c55e", "#f59e0b", "#f43f5e", "#a855f7", "#14b8a6"];
-
     function drawMultiLineChart(canvas, seriesMap, valueKey, legendEl) {
         const names = Object.keys(seriesMap || {}).filter((k) => (seriesMap[k] || []).length > 0);
         if (!names.length) {
@@ -351,22 +373,23 @@
         const pad = { l: 66, r: 20, t: 18, b: 36 };
 
         function render(hoverIdx) {
-            const { ctx, w, h } = prepCanvas(canvas);
+            const { ctx, w, h, pal } = prepCanvas(canvas);
+            const colors = pal.series;
             const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
             const sx = (i, len) => pad.l + (i / Math.max(1, len - 1)) * pw;
             const sy = (v) => pad.t + ((maxY - v) / (maxY - minY)) * ph;
 
-            ctx.strokeStyle = "#1e293b";
+            ctx.strokeStyle = pal.grid;
             for (let i = 0; i <= 4; i++) {
                 const gy = pad.t + (ph * i) / 4;
                 ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(w - pad.r, gy); ctx.stroke();
                 const val = maxY - ((maxY - minY) * i) / 4;
                 const txt = Math.abs(val) >= 1e5 ? `${(val / 1e5).toFixed(1)}L` : val.toFixed(1);
-                ctx.fillStyle = "#94a3b8"; ctx.font = "10px Arial"; ctx.textAlign = "right";
+                ctx.fillStyle = pal.axisText; ctx.font = "10.5px Arial"; ctx.textAlign = "right";
                 ctx.fillText(txt, pad.l - 6, gy + 3);
             }
 
-            ctx.fillStyle = "#94a3b8"; ctx.font = "9px Arial"; ctx.textAlign = "center";
+            ctx.fillStyle = pal.axisText; ctx.font = "9.5px Arial"; ctx.textAlign = "center";
             for (let i = 0; i <= 5; i++) {
                 const idx = Math.min(refSeries.length - 1, Math.floor((refSeries.length - 1) * (i / 5)));
                 ctx.fillText(refSeries[idx].time_ist || "", sx(idx, refSeries.length), h - 12);
@@ -374,9 +397,9 @@
 
             names.forEach((name, sIdx) => {
                 const pts = seriesMap[name];
-                const col = PALETTE[sIdx % PALETTE.length];
+                const col = colors[sIdx % colors.length];
                 ctx.strokeStyle = col;
-                ctx.lineWidth = 2.1;
+                ctx.lineWidth = 2.2;
                 ctx.beginPath();
                 pts.forEach((p, idx) => {
                     const x = sx(idx, pts.length), y = sy(Number(p[valueKey] || 0));
@@ -394,16 +417,18 @@
 
             if (hoverIdx !== null && hoverIdx < refSeries.length) {
                 const hx = sx(hoverIdx, refSeries.length);
-                ctx.strokeStyle = "rgba(226,232,240,0.45)";
+                ctx.strokeStyle = pal.crosshair;
                 ctx.lineWidth = 1;
                 ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, h - pad.b); ctx.stroke();
             }
         }
 
+        canvas._iqRedraw = () => render(null);
         render(null);
+        const colorsNow = getCanvasPalette().series;
         const legMeta = names.map((name, sIdx) => {
             const pts = seriesMap[name];
-            const col = PALETTE[sIdx % PALETTE.length];
+            const col = colorsNow[sIdx % colorsNow.length];
             const vals = pts.map((p) => Number(p[valueKey] || 0));
             const first = vals[0], last = vals[vals.length - 1];
             const chg = last - first;
@@ -420,10 +445,11 @@
             if (mx < pad.l || mx > w - pad.r) return null;
             const idx = Math.max(0, Math.min(refSeries.length - 1, Math.round(((mx - pad.l) / pw) * (refSeries.length - 1))));
             const tLbl = refSeries[idx].time_ist || `#${idx}`;
+            const curCols = getCanvasPalette().series;
             const rowsHtml = names.map((name, sIdx) => {
                 const pts = seriesMap[name];
                 const pt = pts[Math.min(idx, pts.length - 1)];
-                const col = PALETTE[sIdx % PALETTE.length];
+                const col = curCols[sIdx % curCols.length];
                 return `<span class="swatch" style="background:${col};"></span>${esc(name)}: <strong>${fmtNum(pt[valueKey])}</strong>`;
             }).join("<br>");
             return { hoverX: idx, html: `<strong>${esc(tLbl)}</strong><br>${rowsHtml}` };
@@ -431,6 +457,15 @@
 
         return legMeta;
     }
+
+    // Automatically redraw all active 2D canvases cleanly whenever the user switches Dark / Yellow / Light theme!
+    window.addEventListener("isoquant:themechange", () => {
+        document.querySelectorAll("canvas").forEach((cv) => {
+            if (typeof cv._iqRedraw === "function") {
+                try { cv._iqRedraw(); } catch { /* ignore */ }
+            }
+        });
+    });
 
     // ---------------------------------------------------------------------
     // Core Chain Load & Global Header
@@ -699,6 +734,8 @@
         const hr = Number(tot.hit_rate_pct || 0);
         $("pp-hitrate-lbl").textContent = `${hr.toFixed(1)}% (${tot.winners || 0}W / ${tot.losers || 0}L)`;
         $("pp-hitrate-fill").style.width = `${tot.count ? Math.max(0, Math.min(100, hr)) : 50}%`;
+
+        if (data.capital_xirr) renderCapitalXirr(data.capital_xirr);
 
         // Category-Wise P&L Cards (Click to filter, EVERY card shows ₹ AND %)
         const cards = [
@@ -1325,6 +1362,225 @@
         loadStraddlePeriodReport();
     }
 
+    // ---------------------------------------------------------------------
+    // Intraday IV Charts + Rising-IV 0.60-0.70Δ Option Buyer Popup & 3-Min Beep
+    // ---------------------------------------------------------------------
+    let IV_AUDIO_CTX = null;
+    let IV_BEEP_TIMER = null;
+    let IV_BEEP_STOP_AT = 0;
+    let IV_LAST_SIGNAL_KEY = "";
+    let IV_LAST_DATA = null;
+
+    function unlockIvAudio() {
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            if (!IV_AUDIO_CTX) IV_AUDIO_CTX = new AC();
+            if (IV_AUDIO_CTX.state === "suspended") IV_AUDIO_CTX.resume();
+            return IV_AUDIO_CTX;
+        } catch {
+            return null;
+        }
+    }
+    ["click", "keydown", "touchstart"].forEach((ev) => {
+        document.addEventListener(ev, unlockIvAudio, { once: true, passive: true });
+    });
+
+    function playIvBeepPulse() {
+        const ctx = unlockIvAudio();
+        if (!ctx) return;
+        try {
+            const now = ctx.currentTime;
+            [[880, 0.0, 0.18], [1175, 0.22, 0.22]].forEach(([freq, off, dur]) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(freq, now + off);
+                gain.gain.setValueAtTime(0.001, now + off);
+                gain.gain.exponentialRampToValueAtTime(0.24, now + off + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + off);
+                osc.stop(now + off + dur + 0.02);
+            });
+        } catch { /* ignore */ }
+    }
+
+    function stopIvBeepLoop() {
+        if (IV_BEEP_TIMER) { clearInterval(IV_BEEP_TIMER); IV_BEEP_TIMER = null; }
+        IV_BEEP_STOP_AT = 0;
+        const sb = $("btn-iv-stop-beep");
+        if (sb) sb.style.display = "none";
+        const sb2 = $("btn-asb-stop-beep");
+        if (sb2) sb2.style.display = "none";
+        const ov = $("iv-alert-overlay");
+        if (ov) ov.style.display = "none";
+    }
+
+    function startIvBeepLoop(durationSec = 180) {
+        if (IV_BEEP_TIMER) clearInterval(IV_BEEP_TIMER);
+        IV_BEEP_STOP_AT = Date.now() + durationSec * 1000;
+        const sb = $("btn-iv-stop-beep");
+        if (sb) sb.style.display = "inline-block";
+        const sb2 = $("btn-asb-stop-beep");
+        if (sb2) sb2.style.display = "inline-block";
+        playIvBeepPulse();
+        const updCountdown = () => {
+            const rem = Math.max(0, Math.ceil((IV_BEEP_STOP_AT - Date.now()) / 1000));
+            const cd = $("iv-beep-countdown");
+            if (cd) cd.textContent = `Beep Active: ${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`;
+            if (rem <= 0) {
+                stopIvBeepLoop();
+                return false;
+            }
+            return true;
+        };
+        updCountdown();
+        IV_BEEP_TIMER = setInterval(() => {
+            if (updCountdown()) playIvBeepPulse();
+        }, 2200);
+    }
+
+    function showIvAlertPopup(sig, isTest = false) {
+        const leg = sig && sig.recommended_leg;
+        const ov = $("iv-alert-overlay");
+        if (!ov) return;
+        $("iv-modal-title").textContent = isTest
+            ? `⚡ [TEST] ${sig ? sig.action_title : "RISING IV OPTION BUY ALERT"}`
+            : `⚡ RISING IV BUY ALERT: ${sig ? sig.action_title : ""}`;
+        $("iv-modal-body").innerHTML = leg ? `
+            <div style="font-size:18px; font-weight:800; margin-bottom:10px; color:var(--iq-pos, #4ade80);">${esc(sig.action_title)}</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+                <div class="kpi" style="padding:8px 10px;"><div class="k-lbl">Option LTP / Delta</div><div class="k-val" style="font-size:15px;">₹${leg.ltp} · Δ ${leg.delta >= 0 ? "+" : ""}${leg.delta}</div></div>
+                <div class="kpi" style="padding:8px 10px;"><div class="k-lbl">Strike IV / ATM IV</div><div class="k-val" style="font-size:15px;">${leg.iv_pct}% / ${sig.latest_atm_iv}%</div></div>
+                <div class="kpi" style="padding:8px 10px;"><div class="k-lbl">Suggested SL (-30%)</div><div class="k-val neg" style="font-size:15px;">₹${sig.suggested_sl_ltp}</div></div>
+                <div class="kpi" style="padding:8px 10px;"><div class="k-lbl">Suggested Target (+60%)</div><div class="k-val pos" style="font-size:15px;">₹${sig.suggested_target_ltp}</div></div>
+            </div>
+            <div><strong>IV State:</strong> ${esc(sig.iv_state)} (${sig.iv_chg_recent >= 0 ? "+" : ""}${sig.iv_chg_recent}% recent)</div>
+            <div><strong>Direction:</strong> ${esc(sig.direction)} &mdash; ${esc(sig.direction_reason)}</div>
+            <div><strong>Greeks:</strong> Theta ${leg.theta}/day · Vega ${leg.vega}/1% IV · Expiry ${esc(IV_LAST_DATA?.expiry || "")}</div>
+            <div class="muted" style="margin-top:8px;">Manual Paper / Fyers Execution Only — Click "Stop Beep &amp; Acknowledge" to silence the 3-minute alarm.</div>
+        ` : `<p>No active option strike data loaded yet. Refresh IV Charts first.</p>`;
+        ov.style.display = "flex";
+        startIvBeepLoop(180);
+    }
+
+    function drawIvSmileChart(canvas, smileRows, legendEl) {
+        if (!canvas) return;
+        const rows = (smileRows || []).filter((r) => r.ce_iv != null || r.pe_iv != null);
+        if (rows.length < 2) { drawEmptyCanvas(canvas, "Not enough strike IV points for smile curve."); return; }
+        const series = {
+            "Call IV (%)": rows.filter((r) => r.ce_iv != null).map((r) => ({ time_ist: String(Math.round(r.strike)), iv_pct: r.ce_iv })),
+            "Put IV (%)": rows.filter((r) => r.pe_iv != null).map((r) => ({ time_ist: String(Math.round(r.strike)), iv_pct: r.pe_iv })),
+        };
+        drawMultiLineChart(canvas, series, "iv_pct", legendEl);
+    }
+
+    async function loadIntradayIvCharts(isPoll = false) {
+        const qs = new URLSearchParams({
+            symbol: STATE.symbol,
+            expiry: STATE.expiry,
+            days: $("iv-days").value || "3",
+            custom_strike: $("iv-custom-strike").value || "",
+            min_iv_rise: $("iv-min-rise").value || "0.40",
+            max_iv_cap: $("iv-max-cap").value || "24",
+            delta_min: $("iv-dmin").value || "0.60",
+            delta_max: $("iv-dmax").value || "0.70",
+        });
+        const data = await safeFetchJson(`/advanced-strategy/api/iv-charts/?${qs}`);
+        if (!data || data.status !== "ok") return;
+        IV_LAST_DATA = data;
+
+        // Populate custom strike dropdown while keeping current choice
+        const cSel = $("iv-custom-strike");
+        if (cSel && data.available_strikes && data.available_strikes.length) {
+            const cur = cSel.value;
+            cSel.innerHTML = `<option value="">+ Overlay Custom Strike (Optional)</option>` + data.available_strikes.map((k) => {
+                const lbl = Math.abs(k - data.atm_strike) < 1e-6 ? `${Math.round(k)} (ATM)` : `${Math.round(k)}`;
+                return `<option value="${k}" ${String(k) === cur ? "selected" : ""}>${lbl}</option>`;
+            }).join("");
+        }
+
+        const sig = data.alert_signal || {};
+        const tCe = data.target_ce;
+        const tPe = data.target_pe;
+        const ban = $("iv-alert-banner");
+        if (ban) {
+            ban.innerHTML = `<strong>${sig.trigger_active ? "⚡ LIVE RISING-IV BUY SIGNAL ACTIVE:" : "IV Scanner Status:"}</strong> ${esc(sig.reason || "")} ${sig.recommended_leg ? `| <strong>Focus Strike: ${esc(sig.action_title)} @ ₹${sig.recommended_leg.ltp}</strong>` : ""}`;
+        }
+
+        $("iv-kpis").innerHTML = `
+            <div class="kpi">
+                <div class="k-lbl">ATM Avg IV (${Math.round(data.atm_strike)})</div>
+                <div class="k-val">${sig.latest_atm_iv ?? "—"}%</div>
+                <div class="k-sub">Recent: <strong class="${(sig.iv_chg_recent||0)>=0?'pos':'neg'}">${(sig.iv_chg_recent||0)>=0?'+':''}${sig.iv_chg_recent ?? 0}%</strong> · Day Range: ${sig.today_iv_low ?? "—"}–${sig.today_iv_high ?? "—"}%</div>
+            </div>
+            <div class="kpi">
+                <div class="k-lbl">Intraday IV State</div>
+                <div class="k-val" style="font-size:15px;">${esc(sig.iv_state || "—")}</div>
+                <div class="k-sub">Cap: ${sig.iv_below_cap ? "✅ Below Max IV Cap" : "⚠️ Above Max IV Cap"} (${sig.max_iv_cap}%)</div>
+            </div>
+            <div class="kpi">
+                <div class="k-lbl">Live Trend Direction</div>
+                <div class="k-val ${sig.direction==='BULLISH'?'pos':(sig.direction==='BEARISH'?'neg':'')}" style="font-size:16px;">${esc(sig.direction || "NEUTRAL")}</div>
+                <div class="k-sub">${esc(sig.direction_reason || "")}</div>
+            </div>
+            <div class="kpi">
+                <div class="k-lbl">Auto 0.60–0.70Δ Call (Bullish)</div>
+                <div class="k-val" style="font-size:15px;">${tCe ? `${Math.round(tCe.strike)} CE · ₹${tCe.ltp}` : "—"}</div>
+                <div class="k-sub">${tCe ? `Δ +${tCe.delta} · IV ${tCe.iv_pct}% · Θ ${tCe.theta}/d` : "—"}</div>
+            </div>
+            <div class="kpi">
+                <div class="k-lbl">Auto 0.60–0.70Δ Put (Bearish)</div>
+                <div class="k-val" style="font-size:15px;">${tPe ? `${Math.round(tPe.strike)} PE · ₹${tPe.ltp}` : "—"}</div>
+                <div class="k-sub">${tPe ? `Δ ${tPe.delta} · IV ${tPe.iv_pct}% · Θ ${tPe.theta}/d` : "—"}</div>
+            </div>
+        `;
+
+        drawMultiLineChart($("iv-line-canvas"), data.curves || {}, "iv_pct", $("iv-line-legend"));
+        drawIvSmileChart($("iv-smile-canvas"), data.smile || [], $("iv-smile-legend"));
+
+        const dMin = Number($("iv-dmin").value || 0.60);
+        const dMax = Number($("iv-dmax").value || 0.70);
+        $("iv-smile-body").innerHTML = (data.smile || []).map((r) => {
+            const ceHit = r.ce_delta != null && Math.abs(r.ce_delta) >= dMin && Math.abs(r.ce_delta) <= dMax;
+            const peHit = r.pe_delta != null && Math.abs(r.pe_delta) >= dMin && Math.abs(r.pe_delta) <= dMax;
+            return `
+                <tr class="${r.is_atm ? "atm-row" : ""}">
+                    <td><strong>${Math.round(r.strike)}${r.is_atm ? " (ATM)" : ""}</strong></td>
+                    <td>${r.ce_iv != null ? r.ce_iv + "%" : "—"}</td>
+                    <td class="${ceHit ? "pos" : ""}">${r.ce_delta != null ? (ceHit ? `★ +${r.ce_delta}` : `+${r.ce_delta}`) : "—"}</td>
+                    <td>${r.ce_ltp != null ? "₹" + r.ce_ltp : "—"}</td>
+                    <td>${r.pe_iv != null ? r.pe_iv + "%" : "—"}</td>
+                    <td class="${peHit ? "neg" : ""}">${r.pe_delta != null ? (peHit ? `★ ${r.pe_delta}` : r.pe_delta) : "—"}</td>
+                    <td>${r.pe_ltp != null ? "₹" + r.pe_ltp : "—"}</td>
+                    <td>
+                        ${ceHit ? `<button type="button" class="teal xs iv-load-leg" data-k="${r.strike}" data-opt="CE">Buy CE</button>` : ""}
+                        ${peHit ? `<button type="button" class="danger xs iv-load-leg" data-k="${r.strike}" data-opt="PE">Buy PE</button>` : ""}
+                    </td>
+                </tr>
+            `;
+        }).join("") || `<tr><td colspan="8" class="muted">No strike IV rows available.</td></tr>`;
+
+        $("iv-smile-body").querySelectorAll(".iv-load-leg").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                STATE.legs = [makeLegFromChain(btn.dataset.k, btn.dataset.opt, "BUY", 1, true)];
+                switchTab("tab-builder");
+                evaluateBuilder();
+                toast(`Loaded BUY ${Math.round(btn.dataset.k)} ${btn.dataset.opt} into Strategy Builder!`);
+            });
+        });
+
+        // Fire Popup + 3-Min Auto Beep if Rising-IV trigger is active and not yet acknowledged for this snapshot
+        if (sig.trigger_active && $("iv-alert-enable").checked && sig.signal_key !== IV_LAST_SIGNAL_KEY) {
+            IV_LAST_SIGNAL_KEY = sig.signal_key;
+            showIvAlertPopup(sig, false);
+        } else if (!isPoll && sig.trigger_active) {
+            toast(`⚡ Rising IV Alert Active: ${sig.action_title}`);
+        }
+    }
+
     async function loadStraddlePeriodReport() {
         const monthVal = $("ss-month-filter").value || "ALL";
         const stratVal = $("ss-strat-filter").value || "ALL";
@@ -1681,11 +1937,357 @@
         loadActiveTabData(tabId);
     }
 
+    // ---------------------------------------------------------------------
+    // Automated ±1σ SD Breakout + 0.65Δ + KAMA Paper Bot (3-Min Beep on ALL Events!)
+    // ---------------------------------------------------------------------
+    let ASB_LAST_DATA = null;
+    let ASB_LAST_EVENT_KEY = "";
+    let ASB_LAST_PREALERT_KEY = "";
+
+    function showAutoBotPopup(ev, isTest = false) {
+        const ov = $("iv-alert-overlay");
+        if (!ov) return;
+        $("iv-modal-title").textContent = isTest ? `🤖 [TEST] ${ev.title}` : ev.title;
+        const isExit = String(ev.event_type || "").startsWith("AUTO_EXIT");
+        const pnlRow = isExit
+            ? `<div class="kpi" style="padding:8px 10px;"><div class="k-lbl">Closed P&amp;L</div><div class="k-val ${(ev.pnl_inr||0)>=0?'pos':'neg'}" style="font-size:16px;">${(ev.pnl_inr||0)>=0?'+':''}₹${Number(ev.pnl_inr||0).toLocaleString("en-IN")} (${(ev.pnl_pct||0)>=0?'+':''}${ev.pnl_pct}%)</div></div>`
+            : `<div class="kpi" style="padding:8px 10px;"><div class="k-lbl">SL / Target Rules</div><div class="k-val" style="font-size:14px;">SL -${ev.sl_pct ?? 20}% · TG +${ev.target_pct ?? 95}% · KAMA ON</div></div>`;
+        $("iv-modal-body").innerHTML = `
+            <div style="font-size:17px; font-weight:800; margin-bottom:10px; color:${isExit ? 'var(--iq-warn, #fbbf24)' : 'var(--iq-pos, #4ade80)'};">${esc(ev.summary)}</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+                <div class="kpi" style="padding:8px 10px;"><div class="k-lbl">Contract &amp; Price</div><div class="k-val" style="font-size:14px;">${esc(ev.contract_symbol || "")} @ ₹${ev.exit_price ?? ev.entry_price ?? "—"}</div></div>
+                ${pnlRow}
+            </div>
+            <div><strong>Trigger / Condition:</strong> ${esc(ev.reason || ev.summary)}</div>
+            <div><strong>Live Spot / 5m KAMA:</strong> ₹${ev.spot ?? "—"} / ₹${ev.kama ?? "—"}</div>
+            <div class="muted" style="margin-top:8px;">Logged automatically in your Live Paper Portfolio (SQLite). Sound alarm beeps for 3 minutes until you click <strong>Stop Beep &amp; Acknowledge</strong>!</div>
+        `;
+        ov.style.display = "flex";
+        startIvBeepLoop(180);
+    }
+
+    function renderAutoSd1Bot(d) {
+        if (!d || d.status !== "ok") return;
+        ASB_LAST_DATA = d;
+        const cfg = d.config || {};
+        const lv = d.live || {};
+        const st = d.bot_stats || {};
+
+        // Sync inputs (without disrupting user typing while focused)
+        const syncVal = (id, val) => { const el = $(id); if (el && document.activeElement !== el && val != null) el.value = val; };
+        syncVal("asb-lots", cfg.lots);
+        syncVal("asb-start", cfg.entry_start);
+        syncVal("asb-exit", cfg.exit_time);
+        syncVal("asb-delta", cfg.target_delta);
+        syncVal("asb-sl", cfg.sl_pct);
+        syncVal("asb-tg", cfg.target_pct);
+        syncVal("asb-maxiv", cfg.max_iv_pct);
+        syncVal("asb-ivrise", cfg.min_iv_rise);
+        syncVal("asb-minadx", cfg.min_adx);
+        if ($("asb-kama") && document.activeElement !== $("asb-kama")) $("asb-kama").checked = !!cfg.use_kama_exit;
+
+        if ($("asb-active-name")) $("asb-active-name").textContent = cfg.strategy_name || "Auto Option Strategy";
+        const ivBadge = $("asb-iv-src-badge");
+        if (ivBadge) {
+            const isLive = lv.iv_data_source === "FYERS_LIVE_60S";
+            ivBadge.textContent = isLive ? "LIVE 60S FYERS IV" : "DB SNAPSHOT IV";
+            ivBadge.className = `badge ${isLive ? "b-pos" : "b-info"}`;
+        }
+
+        // Populate Strategy Playbook Dropdown & Description Card
+        const pb = d.playbook || [];
+        const pbSel = $("asb-playbook-select");
+        if (pbSel && pb.length) {
+            pbSel.innerHTML = pb.map((p) => `<option value="${esc(p.code)}" ${p.code === cfg.strategy_code ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+        }
+        const apb = d.active_playbook || pb.find((p) => p.code === cfg.strategy_code);
+        if ($("asb-playbook-desc")) {
+            if (apb) {
+                $("asb-playbook-desc").innerHTML = `
+                    <div><strong>What It Does:</strong> ${esc(apb.description)}</div>
+                    ${apb.when_to_use ? `<div><strong>When To Use:</strong> ${esc(apb.when_to_use)}</div>` : ""}
+                    ${apb.backtest_summary ? `<div class="pos" style="margin-top:2px;"><strong>Verified Stats:</strong> ${esc(apb.backtest_summary)}</div>` : ""}
+                `;
+            } else {
+                $("asb-playbook-desc").textContent = `Custom active strategy: ${cfg.strategy_name || cfg.entry_filter} (${cfg.entry_start}–${cfg.exit_time} IST · Δ=${cfg.target_delta} · SL -${cfg.sl_pct}% / TG +${cfg.target_pct}%).`;
+            }
+        }
+        if ($("asb-playbook-tbody")) {
+            $("asb-playbook-tbody").innerHTML = pb.map((p) => {
+                const isAct = p.code === cfg.strategy_code;
+                return `
+                    <tr>
+                        <td>
+                            <strong>${esc(p.name)}</strong> ${isAct ? `<span class="badge b-pos">ACTIVE</span>` : ""}
+                            <div class="muted" style="margin-top:2px;">${esc(p.description)}</div>
+                        </td>
+                        <td class="muted">${esc(p.entry_start)}→${esc(p.exit_time)} · ${esc(p.entry_filter)} · Δ${p.target_delta} · IV≤${p.max_iv_pct}% · SL${p.sl_pct}%/TG${p.target_pct}%${p.use_kama_exit ? " · KAMA" : ""}</td>
+                        <td class="${(p.est_cagr_pct||0)>=20?'pos':''}"><strong>${p.est_cagr_pct != null ? (p.est_cagr_pct>=0?'+':'') + p.est_cagr_pct + '%' : '—'}</strong></td>
+                        <td class="neg">${p.max_dd_pct != null ? '-' + Number(p.max_dd_pct).toFixed(2) + '%' : '—'}</td>
+                        <td>${p.win_rate_pct != null ? p.win_rate_pct + '%' : '—'} / PF ${p.profit_factor ?? '—'}</td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" class="teal xs asb-pb-use" data-code="${esc(p.code)}">${isAct ? "Reload" : "Activate"}</button>
+                            ${p.is_builtin ? "" : `<button type="button" class="danger xs asb-pb-del" data-id="${p.id}">Del</button>`}
+                        </td>
+                    </tr>
+                `;
+            }).join("") || `<tr><td colspan="6" class="muted">No saved Playbook strategies yet.</td></tr>`;
+            $("asb-playbook-tbody").querySelectorAll(".asb-pb-use").forEach((b) => {
+                b.addEventListener("click", () => activatePlaybookStrategy(b.dataset.code));
+            });
+            $("asb-playbook-tbody").querySelectorAll(".asb-pb-del").forEach((b) => {
+                b.addEventListener("click", () => deletePlaybookStrategy(Number(b.dataset.id)));
+            });
+        }
+
+        const tBtn = $("btn-asb-toggle");
+        if (tBtn) {
+            tBtn.textContent = cfg.enabled ? "Pause Auto Paper Bot" : "Enable Auto Paper Bot";
+            tBtn.className = cfg.enabled ? "danger xs" : "teal xs";
+        }
+        if (d.telegram) renderTelegramSettings(d.telegram);
+        const badge = $("asb-status-badge");
+        if (badge) {
+            badge.textContent = d.bot_status || (cfg.enabled ? "ARMED" : "PAUSED");
+            badge.className = `badge ${String(d.bot_status || "").includes("OPEN") ? "b-pos" : (cfg.enabled ? "b-warn" : "b-info")}`;
+        }
+        if ($("asb-status-detail")) $("asb-status-detail").textContent = d.status_detail || "";
+
+        const ceTxt = lv.target_ce ? `${Math.round(lv.target_ce.strike)}CE (Δ+${lv.target_ce.delta} @ ₹${lv.target_ce.ltp})` : "—";
+        const peTxt = lv.target_pe ? `${Math.round(lv.target_pe.strike)}PE (Δ${lv.target_pe.delta} @ ₹${lv.target_pe.ltp})` : "—";
+        const ivChg = lv.iv_chg_30m != null ? `${lv.iv_chg_30m >= 0 ? "+" : ""}${lv.iv_chg_30m}%` : "—";
+        if ($("asb-live-strip")) {
+            $("asb-live-strip").innerHTML = `
+                <span><strong>Spot:</strong> ₹${lv.spot ? Number(lv.spot).toLocaleString("en-IN") : "—"}</span>
+                <span><strong>ATM IV / Δ30m:</strong> <strong>${lv.atm_iv_pct ?? "—"}%</strong> (<span class="${(lv.iv_chg_30m||0)>=0?'pos':'neg'}">${ivChg}</span>)</span>
+                <span><strong>Trend:</strong> <strong>ST ${esc(lv.supertrend || "—")}</strong> · ADX ${lv.adx ?? "—"} · RSI ${lv.rsi ?? "—"}</span>
+                <span><strong>Ready CE:</strong> <span class="pos">${esc(ceTxt)}</span></span>
+                <span><strong>Ready PE:</strong> <span class="neg">${esc(peTxt)}</span></span>
+                <span><strong>±1&sigma; / KAMA:</strong> ₹${lv.sd1_low ? Number(lv.sd1_low).toLocaleString("en-IN") : "—"}–₹${lv.sd1_high ? Number(lv.sd1_high).toLocaleString("en-IN") : "—"} / ₹${lv.kama ? Number(lv.kama).toLocaleString("en-IN") : "—"}</span>
+                <span><strong>1-Month Bot Record:</strong> <strong>${st.total_trades ?? 0}</strong> trades (${st.wins ?? 0}W/${st.losses ?? 0}L, WR ${st.win_rate_pct ?? 0}%) · Net <strong class="${(st.total_pnl_inr||0)>=0?'pos':'neg'}">${(st.total_pnl_inr||0)>=0?'+':''}₹${Number(st.total_pnl_inr||0).toLocaleString("en-IN")}</strong></span>
+            `;
+        }
+
+        // Fire 3-Min Sound Beep + Popup on EVERY Auto-Entry / Auto-Exit event!
+        if (d.event && d.event.event_key && d.event.event_key !== ASB_LAST_EVENT_KEY) {
+            ASB_LAST_EVENT_KEY = d.event.event_key;
+            showAutoBotPopup(d.event, false);
+            loadPaperPortfolio(false);
+        } else if (cfg.enabled && String(d.bot_status || "").startsWith("APPROACHING")) {
+            // Also ring 3-Min Sound Beep when spot approaches ±1σ breakout level!
+            const pKey = `${d.bot_status}:${(lv.time_ist || "").slice(0, 10)}`;
+            if (pKey !== ASB_LAST_PREALERT_KEY) {
+                ASB_LAST_PREALERT_KEY = pKey;
+                showAutoBotPopup({
+                    event_type: "APPROACHING_SD1",
+                    title: `⚠️ ${d.bot_status} ALERT`,
+                    summary: d.status_detail,
+                    reason: "Price is within 0.15% of today's ±1σ Breakout level — Auto Paper Bot is armed to enter on break!",
+                    contract_symbol: d.bot_status.includes("+1σ") ? (lv.target_ce?.contract_symbol || "BANKNIFTY CE") : (lv.target_pe?.contract_symbol || "BANKNIFTY PE"),
+                    entry_price: d.bot_status.includes("+1σ") ? lv.target_ce?.ltp : lv.target_pe?.ltp,
+                    sl_pct: cfg.sl_pct,
+                    target_pct: cfg.target_pct,
+                    spot: lv.spot,
+                    kama: lv.kama,
+                }, false);
+            }
+        }
+    }
+
+    async function loadAutoSd1Bot() {
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/auto-sd1/");
+        if (data && data.status === "ok") renderAutoSd1Bot(data);
+    }
+
+    async function saveAutoSd1BotConfig(overrides = {}) {
+        const payload = {
+            lots: Number($("asb-lots").value || 1),
+            entry_start: ($("asb-start").value || "11:00").trim(),
+            exit_time: ($("asb-exit").value || "15:25").trim(),
+            target_delta: Number($("asb-delta").value || 0.50),
+            sl_pct: Number($("asb-sl").value || 25),
+            target_pct: Number($("asb-tg").value || 40),
+            max_iv_pct: Number($("asb-maxiv").value || 18),
+            min_iv_rise: Number($("asb-ivrise").value || 0.40),
+            min_adx: Number($("asb-minadx").value || 20),
+            use_kama_exit: $("asb-kama").checked,
+            ...overrides,
+        };
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/auto-sd1/config/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRF() },
+            body: JSON.stringify(payload),
+        });
+        if (data && data.status === "ok") {
+            renderAutoSd1Bot(data);
+            toast(data.config.enabled ? `Auto Paper Bot ENABLED (${data.config.strategy_name})!` : "Auto Paper Bot settings saved.");
+        }
+    }
+
+    async function activatePlaybookStrategy(codeOrId) {
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/playbook/activate/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRF() },
+            body: JSON.stringify({ code: codeOrId }),
+        });
+        if (data && data.status === "ok") {
+            renderAutoSd1Bot(data);
+            toast(`Loaded Playbook Strategy: ${data.config.strategy_name}`);
+        }
+    }
+
+    async function deletePlaybookStrategy(id) {
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/playbook/delete/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRF() },
+            body: JSON.stringify({ id }),
+        });
+        if (data && data.status === "ok") {
+            loadAutoSd1Bot();
+            toast("Deleted custom Playbook strategy.");
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Capital Ledger (Deposits / Withdrawals) & Live XIRR Calculator
+    // ---------------------------------------------------------------------
+    function renderCapitalXirr(cx) {
+        if (!cx) return;
+        const fmtRs = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+        const fmtP = (v) => v == null ? "—" : `<span class="${Number(v) >= 0 ? "pos" : "neg"}">${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}%</span>`;
+        if ($("pp-xirr-note")) $("pp-xirr-note").textContent = cx.xirr_note || "";
+        if ($("pp-xirr-kpis")) {
+            $("pp-xirr-kpis").innerHTML = `
+                <div class="kpi" style="padding:9px 11px;">
+                    <div class="k-lbl">Net Capital Invested</div>
+                    <div class="k-val" style="font-size:17px;">${fmtRs(cx.net_invested_inr)}</div>
+                    <div class="k-sub">Dep: ${fmtRs(cx.total_deposited_inr)} · Wdr: ${fmtRs(cx.total_withdrawn_inr)}</div>
+                </div>
+                <div class="kpi" style="padding:9px 11px;">
+                    <div class="k-lbl">Current Account Equity</div>
+                    <div class="k-val" style="font-size:17px;">${fmtRs(cx.current_equity_inr)}</div>
+                    <div class="k-sub">Net Cap + Live P&amp;L (<span class="${(cx.total_pnl_inr||0)>=0?'pos':'neg'}">${(cx.total_pnl_inr||0)>=0?'+':''}${fmtRs(cx.total_pnl_inr)}</span>)</div>
+                </div>
+                <div class="kpi" style="padding:9px 11px;">
+                    <div class="k-lbl">Simple Return %</div>
+                    <div class="k-val" style="font-size:17px;">${fmtP(cx.simple_return_pct)}</div>
+                    <div class="k-sub">Total P&amp;L &divide; Net Contributed Capital</div>
+                </div>
+                <div class="kpi" style="padding:9px 11px;" title="True cashflow-weighted annualized return (exact Excel =XIRR formula) accounting for every deposit & withdrawal date!">
+                    <div class="k-lbl">Live Annualized XIRR %</div>
+                    <div class="k-val" style="font-size:18px;">${fmtP(cx.xirr_pct)}</div>
+                    <div class="k-sub">${cx.days_active || 0} calendar day(s) active · Auto-updates every 10s</div>
+                </div>
+                <div class="kpi" style="padding:9px 11px;">
+                    <div class="k-lbl">Compounded CAGR %</div>
+                    <div class="k-val" style="font-size:17px;">${fmtP(cx.cagr_pct)}</div>
+                    <div class="k-sub">${cx.days_active >= 7 ? `Annualized over ${cx.days_active}d` : "Needs ≥ 7 days active"}</div>
+                </div>
+            `;
+        }
+        const entries = cx.entries || [];
+        if ($("pp-cf-tbody")) {
+            $("pp-cf-tbody").innerHTML = entries.map((e) => {
+                const isDep = e.tx_type === "DEPOSIT";
+                const signed = isDep ? `-₹${Number(e.amount_inr).toLocaleString("en-IN")}` : `+₹${Number(e.amount_inr).toLocaleString("en-IN")}`;
+                return `
+                    <tr>
+                        <td><strong>${esc(e.tx_date)}</strong></td>
+                        <td><span class="badge ${isDep ? "b-pos" : "b-warn"}">${esc(e.tx_type)}</span></td>
+                        <td><strong>₹${Number(e.amount_inr).toLocaleString("en-IN")}</strong></td>
+                        <td class="muted">${signed}</td>
+                        <td class="muted">${esc(e.notes || "—")}</td>
+                        <td><button type="button" class="danger xs pp-cf-del" data-id="${e.id}">Delete</button></td>
+                    </tr>
+                `;
+            }).join("") || `<tr><td colspan="6" class="muted">No deposits or withdrawals logged yet. Add your starting capital above!</td></tr>`;
+            $("pp-cf-tbody").querySelectorAll(".pp-cf-del").forEach((b) => {
+                b.addEventListener("click", () => deleteCapitalCashflow(Number(b.dataset.id)));
+            });
+        }
+    }
+
+    async function addCapitalCashflow() {
+        const amt = Number($("pp-cf-amt").value || 0);
+        if (amt <= 0) { toast("Enter a positive amount in ₹"); return; }
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/cashflows/add/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRF() },
+            body: JSON.stringify({
+                tx_type: $("pp-cf-type").value,
+                amount_inr: amt,
+                tx_date: $("pp-cf-date").value || "",
+                notes: $("pp-cf-notes").value || "",
+            }),
+        });
+        if (data && data.status === "ok") {
+            renderCapitalXirr(data.capital_xirr);
+            $("pp-cf-notes").value = "";
+            $("pp-cf-table-wrap").style.display = "block";
+            toast(`Logged ${$("pp-cf-type").value} of ₹${amt.toLocaleString("en-IN")} — Live XIRR updated!`);
+        }
+    }
+
+    async function deleteCapitalCashflow(id) {
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/cashflows/delete/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRF() },
+            body: JSON.stringify({ id }),
+        });
+        if (data && data.status === "ok") {
+            renderCapitalXirr(data.capital_xirr);
+            toast("Removed cashflow entry & recalculated XIRR.");
+        }
+    }
+
+    function renderTelegramSettings(tg) {
+        if (!tg) return;
+        if ($("asb-tg-chatid") && document.activeElement !== $("asb-tg-chatid")) $("asb-tg-chatid").value = tg.chat_id || "";
+        if ($("asb-tg-token") && document.activeElement !== $("asb-tg-token") && tg.has_token && !$("asb-tg-token").value) {
+            $("asb-tg-token").placeholder = `Saved (${tg.bot_token_masked || "***"})`;
+        }
+        if ($("asb-tg-enable") && document.activeElement !== $("asb-tg-enable")) $("asb-tg-enable").checked = !!tg.enabled;
+        if ($("asb-tg-status")) {
+            $("asb-tg-status").textContent = tg.has_token
+                ? `${tg.enabled ? "✅ Enabled" : "Paused"} (${tg.source}) · Last: ${tg.last_status || "Ready"}`
+                : "Not configured — get free token from @BotFather on Telegram";
+        }
+    }
+
+    async function saveTelegramSettings() {
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/telegram/save/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRF() },
+            body: JSON.stringify({
+                enabled: $("asb-tg-enable").checked,
+                bot_token: ($("asb-tg-token").value || "").trim(),
+                chat_id: ($("asb-tg-chatid").value || "").trim(),
+            }),
+        });
+        if (data && data.status === "ok") {
+            $("asb-tg-token").value = "";
+            renderTelegramSettings(data.telegram);
+            toast("Saved Telegram alert settings locally in SQLite!");
+        }
+    }
+
+    async function testTelegramAlert() {
+        toast("Sending test Telegram alert to your phone...");
+        const data = await safeFetchJson("/advanced-strategy/api/paper-portfolio/telegram/test/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRF() },
+            body: "{}",
+        });
+        if (data && data.telegram) renderTelegramSettings(data.telegram);
+        if (data && data.status === "ok") toast("✅ Test Telegram alert sent! Check your phone.");
+        else toast(`⚠️ Telegram test failed: ${(data && data.result && data.result.reason) || "Check token & chat ID"}`);
+    }
+
     function loadActiveTabData(forcedId) {
         const activeBtn = document.querySelector(".tab-btn.active");
         const tabId = forcedId || (activeBtn ? activeBtn.dataset.tab : "tab-builder");
         if (tabId === "tab-builder") { if (STATE.payoff) drawPayoffChart($("payoff-canvas"), STATE.payoff); }
-        else if (tabId === "tab-paper") { updatePaperFormVisibility(); loadPaperPortfolio(false); }
+        else if (tabId === "tab-paper") { updatePaperFormVisibility(); loadPaperPortfolio(false); loadAutoSd1Bot(); }
         else if (tabId === "tab-groups") { renderGroups(); }
         else if (tabId === "tab-basket") { renderBasket(); }
         else if (tabId === "tab-watchlist") { if (!STATE.stocksData) loadStocksOverview(); else renderWatchlist(); }
@@ -1696,6 +2298,7 @@
         else if (tabId === "tab-oi") { loadOICharts(); }
         else if (tabId === "tab-multistrike") { loadMultistrike(); }
         else if (tabId === "tab-straddle") { loadStraddleStrangle(); }
+        else if (tabId === "tab-iv-charts") { loadIntradayIvCharts(false); }
         else if (tabId === "tab-stocks") { if (!STATE.stocksData) loadStocksOverview(); else { renderHeatMap(); renderStocksTable(); } }
         else if (tabId === "tab-screener" && !STATE.loadedTabs.has(tabId)) { STATE.loadedTabs.add(tabId); loadScreener(); }
         else if (tabId === "tab-technicals" && !STATE.loadedTabs.has(tabId)) { STATE.loadedTabs.add(tabId); loadTechnicalSignals(); }
@@ -1877,6 +2480,73 @@
 
     $("btn-load-ss").addEventListener("click", loadStraddleStrangle);
     $("ss-days").addEventListener("change", loadStraddleStrangle);
+    $("btn-load-iv").addEventListener("click", () => loadIntradayIvCharts(false));
+    ["iv-days", "iv-custom-strike", "iv-min-rise", "iv-max-cap", "iv-dmin", "iv-dmax"].forEach((id) => {
+        if ($(id)) $(id).addEventListener("change", () => loadIntradayIvCharts(false));
+    });
+    $("btn-iv-test-alert").addEventListener("click", async () => {
+        unlockIvAudio();
+        if (!IV_LAST_DATA) await loadIntradayIvCharts(false);
+        showIvAlertPopup((IV_LAST_DATA && IV_LAST_DATA.alert_signal) || null, true);
+    });
+    $("btn-iv-stop-beep").addEventListener("click", stopIvBeepLoop);
+    $("btn-asb-stop-beep").addEventListener("click", stopIvBeepLoop);
+    $("btn-asb-toggle").addEventListener("click", () => {
+        unlockIvAudio();
+        const curEn = Boolean(ASB_LAST_DATA && ASB_LAST_DATA.config && ASB_LAST_DATA.config.enabled);
+        saveAutoSd1BotConfig({ enabled: !curEn });
+    });
+    $("btn-asb-save").addEventListener("click", () => saveAutoSd1BotConfig({}));
+    $("btn-asb-activate-pb").addEventListener("click", () => {
+        const code = $("asb-playbook-select").value;
+        if (code) activatePlaybookStrategy(code);
+    });
+    $("btn-asb-toggle-pb").addEventListener("click", () => {
+        const w = $("asb-playbook-table-wrap");
+        if (w) w.style.display = w.style.display === "none" ? "block" : "none";
+    });
+    if ($("btn-asb-tg-save")) $("btn-asb-tg-save").addEventListener("click", saveTelegramSettings);
+    if ($("btn-asb-tg-test")) $("btn-asb-tg-test").addEventListener("click", testTelegramAlert);
+    if ($("pp-cf-date") && !$("pp-cf-date").value) {
+        $("pp-cf-date").value = new Date().toISOString().slice(0, 10);
+    }
+    if ($("btn-pp-cf-add")) $("btn-pp-cf-add").addEventListener("click", addCapitalCashflow);
+    if ($("btn-pp-toggle-cf")) {
+        $("btn-pp-toggle-cf").addEventListener("click", () => {
+            const w = $("pp-cf-table-wrap");
+            if (w) w.style.display = w.style.display === "none" ? "block" : "none";
+        });
+    }
+    $("btn-asb-check").addEventListener("click", () => { unlockIvAudio(); loadAutoSd1Bot(); toast("Checked live Strategy Playbook signals!"); });
+    $("btn-asb-test-beep").addEventListener("click", async () => {
+        unlockIvAudio();
+        if (!ASB_LAST_DATA) await loadAutoSd1Bot();
+        const lv = (ASB_LAST_DATA && ASB_LAST_DATA.live) || {};
+        const ce = lv.target_ce || {};
+        showAutoBotPopup({
+            event_type: "AUTO_ENTRY",
+            title: `🚀 AUTO PAPER ENTRY: BUY ${lv.symbol || "BANKNIFTY"} ${Math.round(ce.strike || 62600)} CE`,
+            summary: `AUTO BOUGHT ${Math.round(ce.strike || 62600)} CE (1 lot @ ₹${ce.ltp || 630}, Δ +${ce.delta || 0.65}) — BULLISH (+1σ BREAKOUT)`,
+            reason: `Spot crossed ABOVE +1σ (₹${lv.sd1_high || "63,518"}) · Auto SL -20%, Target +95%, 5m KAMA Exit ₹${lv.kama || "—"}.`,
+            contract_symbol: ce.contract_symbol || "BANKNIFTY CE",
+            entry_price: ce.ltp || 630,
+            sl_pct: 20,
+            target_pct: 95,
+            spot: lv.spot,
+            kama: lv.kama,
+        }, true);
+    });
+    $("btn-iv-modal-ack").addEventListener("click", stopIvBeepLoop);
+    $("btn-iv-modal-load").addEventListener("click", () => {
+        const leg = IV_LAST_DATA && IV_LAST_DATA.alert_signal && IV_LAST_DATA.alert_signal.recommended_leg;
+        stopIvBeepLoop();
+        if (leg) {
+            STATE.legs = [makeLegFromChain(leg.strike, leg.option_type, "BUY", 1, true)];
+            switchTab("tab-builder");
+            evaluateBuilder();
+            toast(`Loaded BUY ${Math.round(leg.strike)} ${leg.option_type} (Δ ${leg.delta}) into Strategy Builder!`);
+        }
+    });
     $("ss-month-filter").addEventListener("change", loadStraddlePeriodReport);
     $("ss-strat-filter").addEventListener("change", loadStraddlePeriodReport);
     $("ss-period-pills").querySelectorAll(".pill-btn").forEach((btn) => {
@@ -1932,16 +2602,27 @@
     });
     $("btn-fii-clear").addEventListener("click", () => { writeLS(LS_FIIDII, []); renderManualFiiDii(); });
 
-    // Live 10-second poll for Paper Portfolio when tab is open
+    // Live 10-second poll for Paper Portfolio & Auto ±1σ Paper Bot (runs across ALL tabs while Auto Bot is enabled!)
     setInterval(() => {
         const tabOpen = $("tab-paper").classList.contains("active");
         if (tabOpen && $("pp-autopoll").value === "on") {
             loadPaperPortfolio(false);
+            loadAutoSd1Bot();
+        } else if (ASB_LAST_DATA && ASB_LAST_DATA.config && ASB_LAST_DATA.config.enabled) {
+            loadAutoSd1Bot();
         }
     }, 10000);
 
+    // Live 60-second poll for Rising-IV 0.60-0.70Δ Option Buyer Alert (works even while browsing other tabs!)
+    setInterval(() => {
+        if ($("iv-alert-enable") && $("iv-alert-enable").checked && $("tab-iv-charts") && $("tab-iv-charts").classList.contains("active")) {
+            loadIntradayIvCharts(true);
+        }
+    }, 60000);
+
     // Boot
     loadGlobalChain(false);
+    loadAutoSd1Bot();
     renderGroups();
     renderBasket();
 })();

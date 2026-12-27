@@ -1,0 +1,761 @@
+/* ============================================================================
+   ISOQUANT Global 3-Theme System: Dark (Black) · Yellow (Warm) · Light (White)
+   Ensures every heading, number, table cell, badge, input, and chart container
+   stays crisp and WCAG high-contrast across all 11 ISOQUANT pages.
+   ============================================================================ */
+
+:root,
+html[data-theme="dark"] {
+    --iq-bg: #070b12;
+    --iq-bg-alt: #0d1420;
+    --iq-card: #111927;
+    --iq-card-2: #0d1522;
+    --iq-card-hover: #192438;
+    --iq-border: #273549;
+    --iq-border-strong: #3b4f6b;
+    --iq-text: #f1f5f9;
+    --iq-text-strong: #ffffff;
+    --iq-muted: #94a3b8;
+    --iq-nav-link: #a9bdd8;
+    --iq-nav-active: #ffffff;
+    --iq-accent: #2563eb;
+    --iq-accent-text: #ffffff;
+    --iq-pos: #4ade80;
+    --iq-neg: #f87171;
+    --iq-warn: #fbbf24;
+    --iq-info: #38bdf8;
+    --iq-input-bg: #0b121e;
+    --iq-input-text: #f1f5f9;
+    --iq-th-bg: #0c1320;
+    --iq-th-text: #9fb3cc;
+    --iq-canvas-bg: #0a101b;
+    --iq-banner-bg: #1e293b;
+    --iq-banner-text: #fde68a;
+    --iq-banner-border: #f59e0b;
+    color-scheme: dark;
+}
+
+html[data-theme="yellow"] {
+    --iq-bg: #fef9c3;
+    --iq-bg-alt: #fef3c7;
+    --iq-card: #fffbeb;
+    --iq-card-2: #fefce8;
+    --iq-card-hover: #fef08a;
+    --iq-border: #d9a520;
+    --iq-border-strong: #b45309;
+    --iq-text: #1c1917;
+    --iq-text-strong: #0c0a09;
+    --iq-muted: #57534e;
+    --iq-nav-link: #44403c;
+    --iq-nav-active: #92400e;
+    --iq-accent: #b45309;
+    --iq-accent-text: #ffffff;
+    --iq-pos: #15803d;
+    --iq-neg: #b91c1c;
+    --iq-warn: #9a3412;
+    --iq-info: #0369a1;
+    --iq-input-bg: #ffffff;
+    --iq-input-text: #1c1917;
+    --iq-th-bg: #fde68a;
+    --iq-th-text: #451a03;
+    --iq-canvas-bg: #fffef5;
+    --iq-banner-bg: #fef08a;
+    --iq-banner-text: #713f12;
+    --iq-banner-border: #ca8a04;
+    color-scheme: light;
+}
+
+html[data-theme="light"] {
+    --iq-bg: #f1f5f9;
+    --iq-bg-alt: #e2e8f0;
+    --iq-card: #ffffff;
+    --iq-card-2: #f8fafc;
+    --iq-card-hover: #e2e8f0;
+    --iq-border: #cbd5e1;
+    --iq-border-strong: #94a3b8;
+    --iq-text: #0f172a;
+    --iq-text-strong: #020617;
+    --iq-muted: #475569;
+    --iq-nav-link: #334155;
+    --iq-nav-active: #1d4ed8;
+    --iq-accent: #2563eb;
+    --iq-accent-text: #ffffff;
+    --iq-pos: #15803d;
+    --iq-neg: #dc2626;
+    --iq-warn: #b45309;
+    --iq-info: #0369a1;
+    --iq-input-bg: #ffffff;
+    --iq-input-text: #0f172a;
+    --iq-th-bg: #f1f5f9;
+    --iq-th-text: #334155;
+    --iq-canvas-bg: #ffffff;
+    --iq-banner-bg: #fffbeb;
+    --iq-banner-text: #92400e;
+    --iq-banner-border: #d97706;
+    color-scheme: light;
+}
+
+/* ---------- Theme Switcher Pill Widget ---------- */
+.iq-theme-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--iq-border-strong);
+    background: var(--iq-card);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+    margin-left: auto;
+    vertical-align: middle;
+}
+.iq-theme-switcher .iq-theme-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--iq-muted);
+    padding: 0 5px 0 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.iq-theme-btn {
+    padding: 5px 10px !important;
+    border-radius: 999px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: var(--iq-text) !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    line-height: 1.2 !important;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+.iq-theme-btn:hover {
+    background: var(--iq-card-hover) !important;
+}
+.iq-theme-btn.active {
+    background: var(--iq-accent) !important;
+    color: var(--iq-accent-text) !important;
+    border-color: var(--iq-accent) !important;
+}
+.iq-theme-floating {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9500;
+}
+
+/* ---------- Dark (Pure Black/Obsidian) Refinements ---------- */
+html[data-theme="dark"] body {
+    background: var(--iq-bg) !important;
+    color: var(--iq-text) !important;
+}
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .global-bar,
+html[data-theme="dark"] .tab-groups {
+    background: var(--iq-card) !important;
+    border-color: var(--iq-border) !important;
+}
+html[data-theme="dark"] .kpi,
+html[data-theme="dark"] .kpi-card,
+html[data-theme="dark"] .metric,
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .detail,
+html[data-theme="dark"] .meta-item,
+html[data-theme="dark"] .db-card,
+html[data-theme="dark"] .strat-card,
+html[data-theme="dark"] .fyers-top-strip,
+html[data-theme="dark"] .fyers-cat-card,
+html[data-theme="dark"] .fyers-toolbar,
+html[data-theme="dark"] .fyers-table,
+html[data-theme="dark"] .rule-box,
+html[data-theme="dark"] .slider-grid,
+html[data-theme="dark"] .chart-card,
+html[data-theme="dark"] .canvas-box,
+html[data-theme="dark"] .chart-box {
+    background: var(--iq-card-2) !important;
+    border-color: var(--iq-border) !important;
+}
+
+/* ---------- High-Contrast Overrides for Yellow & Light Themes ---------- */
+html[data-theme="yellow"] body,
+html[data-theme="light"] body {
+    background: var(--iq-bg) !important;
+    color: var(--iq-text) !important;
+}
+
+html[data-theme="yellow"] h1,
+html[data-theme="yellow"] h2,
+html[data-theme="yellow"] h3,
+html[data-theme="yellow"] h4,
+html[data-theme="yellow"] .section-title,
+html[data-theme="yellow"] .kpi-val:not(.pos):not(.neg),
+html[data-theme="yellow"] .kpi .k-val:not(.pos):not(.neg),
+html[data-theme="yellow"] .metric-value,
+html[data-theme="yellow"] .stat-value,
+html[data-theme="yellow"] .db-name,
+html[data-theme="yellow"] .heat-sym,
+html[data-theme="yellow"] .heat-px,
+html[data-theme="yellow"] .meta-item strong,
+html[data-theme="yellow"] .freshness-bar strong,
+html[data-theme="yellow"] .detail strong,
+html[data-theme="yellow"] .group-bar-pct,
+html[data-theme="yellow"] .strat-card h4,
+html[data-theme="yellow"] .fyers-sub-metrics strong,
+html[data-theme="yellow"] .fyers-group-title,
+html[data-theme="yellow"] .two-line-main,
+html[data-theme="yellow"] .alert-card strong,
+html[data-theme="light"] h1,
+html[data-theme="light"] h2,
+html[data-theme="light"] h3,
+html[data-theme="light"] h4,
+html[data-theme="light"] .section-title,
+html[data-theme="light"] .kpi-val:not(.pos):not(.neg),
+html[data-theme="light"] .kpi .k-val:not(.pos):not(.neg),
+html[data-theme="light"] .metric-value,
+html[data-theme="light"] .stat-value,
+html[data-theme="light"] .db-name,
+html[data-theme="light"] .heat-sym,
+html[data-theme="light"] .heat-px,
+html[data-theme="light"] .meta-item strong,
+html[data-theme="light"] .freshness-bar strong,
+html[data-theme="light"] .detail strong,
+html[data-theme="light"] .group-bar-pct,
+html[data-theme="light"] .strat-card h4,
+html[data-theme="light"] .fyers-sub-metrics strong,
+html[data-theme="light"] .fyers-group-title,
+html[data-theme="light"] .two-line-main,
+html[data-theme="light"] .alert-card strong {
+    color: var(--iq-text-strong) !important;
+}
+
+/* Navigation bars */
+html[data-theme="yellow"] .nav,
+html[data-theme="yellow"] .top-nav,
+html[data-theme="yellow"] .navigation,
+html[data-theme="light"] .nav,
+html[data-theme="light"] .top-nav,
+html[data-theme="light"] .navigation {
+    border-bottom-color: var(--iq-border) !important;
+}
+html[data-theme="yellow"] .nav a,
+html[data-theme="yellow"] .top-nav a,
+html[data-theme="yellow"] .navigation a,
+html[data-theme="light"] .nav a,
+html[data-theme="light"] .top-nav a,
+html[data-theme="light"] .navigation a {
+    color: var(--iq-nav-link) !important;
+}
+html[data-theme="yellow"] .nav a.active,
+html[data-theme="yellow"] .top-nav a.active,
+html[data-theme="yellow"] .navigation a.active,
+html[data-theme="yellow"] .navigation a[style*="color:#fff"],
+html[data-theme="yellow"] .nav a:hover,
+html[data-theme="yellow"] .top-nav a:hover,
+html[data-theme="yellow"] .navigation a:hover,
+html[data-theme="light"] .nav a.active,
+html[data-theme="light"] .top-nav a.active,
+html[data-theme="light"] .navigation a.active,
+html[data-theme="light"] .navigation a[style*="color:#fff"],
+html[data-theme="light"] .nav a:hover,
+html[data-theme="light"] .top-nav a:hover,
+html[data-theme="light"] .navigation a:hover {
+    color: var(--iq-nav-active) !important;
+    border-color: var(--iq-nav-active) !important;
+}
+
+/* Panels, Cards, Drawers, Modals */
+html[data-theme="yellow"] .panel,
+html[data-theme="yellow"] .card,
+html[data-theme="yellow"] .global-bar,
+html[data-theme="yellow"] .tab-groups,
+html[data-theme="yellow"] .topbar,
+html[data-theme="yellow"] .hero,
+html[data-theme="yellow"] .filters,
+html[data-theme="yellow"] .alert-modal,
+html[data-theme="yellow"] .pp-drawer,
+html[data-theme="yellow"] .collapsible-drawer,
+html[data-theme="yellow"] .pp-summary-bar,
+html[data-theme="yellow"] .wiz-card,
+html[data-theme="yellow"] .strat-card,
+html[data-theme="yellow"] .strategy-card,
+html[data-theme="yellow"] .fyers-top-strip,
+html[data-theme="yellow"] .fyers-toolbar,
+html[data-theme="yellow"] .chart-card,
+html[data-theme="yellow"] .chart-placeholder,
+html[data-theme="light"] .panel,
+html[data-theme="light"] .card,
+html[data-theme="light"] .global-bar,
+html[data-theme="light"] .tab-groups,
+html[data-theme="light"] .topbar,
+html[data-theme="light"] .hero,
+html[data-theme="light"] .filters,
+html[data-theme="light"] .alert-modal,
+html[data-theme="light"] .pp-drawer,
+html[data-theme="light"] .collapsible-drawer,
+html[data-theme="light"] .pp-summary-bar,
+html[data-theme="light"] .wiz-card,
+html[data-theme="light"] .strat-card,
+html[data-theme="light"] .strategy-card,
+html[data-theme="light"] .fyers-top-strip,
+html[data-theme="light"] .fyers-toolbar,
+html[data-theme="light"] .chart-card,
+html[data-theme="light"] .chart-placeholder {
+    background: var(--iq-card) !important;
+    border-color: var(--iq-border) !important;
+    color: var(--iq-text) !important;
+}
+
+html[data-theme="yellow"] .kpi,
+html[data-theme="yellow"] .kpi-card,
+html[data-theme="yellow"] .metric,
+html[data-theme="yellow"] .stat,
+html[data-theme="yellow"] .detail,
+html[data-theme="yellow"] .analysis-summary .detail,
+html[data-theme="yellow"] .strike-controls label,
+html[data-theme="yellow"] .strike-controls .detail,
+html[data-theme="yellow"] .meta-item,
+html[data-theme="yellow"] .db-card,
+html[data-theme="yellow"] .pp-cat-card,
+html[data-theme="yellow"] .fyers-cat-card,
+html[data-theme="yellow"] .fyers-table,
+html[data-theme="yellow"] .strat-legs,
+html[data-theme="yellow"] .slider-grid,
+html[data-theme="yellow"] .rule-box,
+html[data-theme="yellow"] .heat-card,
+html[data-theme="yellow"] .opt-row,
+html[data-theme="yellow"] .scrip-cell,
+html[data-theme="yellow"] .chk-pill,
+html[data-theme="yellow"] .range-box,
+html[data-theme="yellow"] .freshness-bar,
+html[data-theme="yellow"] .status-msg,
+html[data-theme="yellow"] .status-bar,
+html[data-theme="yellow"] .status,
+html[data-theme="yellow"] .status-toast,
+html[data-theme="yellow"] .notice,
+html[data-theme="yellow"] .alert-card,
+html[data-theme="yellow"] .alert-modal-head,
+html[data-theme="yellow"] .alert-modal-foot,
+html[data-theme="yellow"] .slider-item,
+html[data-theme="yellow"] .terminal,
+html[data-theme="yellow"] [style*="#0e1622"],
+html[data-theme="light"] .kpi,
+html[data-theme="light"] .kpi-card,
+html[data-theme="light"] .metric,
+html[data-theme="light"] .stat,
+html[data-theme="light"] .detail,
+html[data-theme="light"] .analysis-summary .detail,
+html[data-theme="light"] .strike-controls label,
+html[data-theme="light"] .strike-controls .detail,
+html[data-theme="light"] .meta-item,
+html[data-theme="light"] .db-card,
+html[data-theme="light"] .pp-cat-card,
+html[data-theme="light"] .fyers-cat-card,
+html[data-theme="light"] .fyers-table,
+html[data-theme="light"] .strat-legs,
+html[data-theme="light"] .slider-grid,
+html[data-theme="light"] .rule-box,
+html[data-theme="light"] .heat-card,
+html[data-theme="light"] .opt-row,
+html[data-theme="light"] .scrip-cell,
+html[data-theme="light"] .chk-pill,
+html[data-theme="light"] .range-box,
+html[data-theme="light"] .freshness-bar,
+html[data-theme="light"] .status-msg,
+html[data-theme="light"] .status-bar,
+html[data-theme="light"] .status,
+html[data-theme="light"] .status-toast,
+html[data-theme="light"] .notice,
+html[data-theme="light"] .alert-card,
+html[data-theme="light"] .alert-modal-head,
+html[data-theme="light"] .alert-modal-foot,
+html[data-theme="light"] .slider-item,
+html[data-theme="light"] .terminal,
+html[data-theme="light"] [style*="#0e1622"] {
+    background: var(--iq-card-2) !important;
+    border-color: var(--iq-border) !important;
+    color: var(--iq-text) !important;
+}
+
+/* Borders & active states for Fyers Paper Portfolio, Data Centre & RL Prediction */
+html[data-theme="yellow"] .metric,
+html[data-theme="light"] .metric,
+html[data-theme="yellow"] .strat-legs,
+html[data-theme="light"] .strat-legs {
+    border: 1px solid var(--iq-border) !important;
+}
+html[data-theme="yellow"] .fyers-cat-card:hover,
+html[data-theme="light"] .fyers-cat-card:hover,
+html[data-theme="yellow"] .db-card:hover,
+html[data-theme="light"] .db-card:hover {
+    background: var(--iq-card-hover) !important;
+    border-color: var(--iq-accent) !important;
+}
+html[data-theme="yellow"] .fyers-cat-card.active,
+html[data-theme="yellow"] .db-card.active {
+    background: #fef08a !important;
+    border-color: #b45309 !important;
+    box-shadow: inset 0 0 0 1px #b45309 !important;
+}
+html[data-theme="light"] .fyers-cat-card.active,
+html[data-theme="light"] .db-card.active {
+    background: #eff6ff !important;
+    border-color: #2563eb !important;
+    box-shadow: inset 0 0 0 1px #2563eb !important;
+}
+html[data-theme="yellow"] .fyers-group-hdr,
+html[data-theme="light"] .fyers-group-hdr {
+    background: var(--iq-th-bg) !important;
+    border-color: var(--iq-border) !important;
+    color: var(--iq-text-strong) !important;
+}
+html[data-theme="yellow"] .fyers-group-hdr:hover,
+html[data-theme="light"] .fyers-group-hdr:hover {
+    background: var(--iq-card-hover) !important;
+}
+html[data-theme="yellow"] .rule-box,
+html[data-theme="light"] .rule-box {
+    border-left: 4px solid var(--iq-info) !important;
+    color: var(--iq-text) !important;
+}
+html[data-theme="yellow"] .terminal,
+html[data-theme="light"] .terminal {
+    color: #14532d !important;
+    border: 1px solid var(--iq-border) !important;
+}
+html[data-theme="yellow"] .notice,
+html[data-theme="light"] .notice {
+    color: var(--iq-warn) !important;
+}
+html[data-theme="yellow"] .error,
+html[data-theme="light"] .error {
+    background: #fee2e2 !important;
+    border-color: #dc2626 !important;
+    color: #991b1b !important;
+}
+
+/* Heatmap directional tint (readable in light/yellow!) */
+html[data-theme="yellow"] .heat-card.heat-up,
+html[data-theme="light"] .heat-card.heat-up {
+    background: #dcfce7 !important;
+    border-color: #16a34a !important;
+}
+html[data-theme="yellow"] .heat-card.heat-dn,
+html[data-theme="light"] .heat-card.heat-dn {
+    background: #fee2e2 !important;
+    border-color: #dc2626 !important;
+}
+
+/* Canvas & Chart Containers */
+html[data-theme="yellow"] .canvas-box,
+html[data-theme="yellow"] .chart-box,
+html[data-theme="yellow"] .chart-wrap,
+html[data-theme="light"] .canvas-box,
+html[data-theme="light"] .chart-box,
+html[data-theme="light"] .chart-wrap {
+    background: var(--iq-canvas-bg) !important;
+    border-color: var(--iq-border) !important;
+}
+
+/* Tables */
+html[data-theme="yellow"] table,
+html[data-theme="light"] table {
+    color: var(--iq-text) !important;
+}
+html[data-theme="yellow"] th,
+html[data-theme="yellow"] .fyers-table th,
+html[data-theme="yellow"] .rl-detail-panels th,
+html[data-theme="light"] th,
+html[data-theme="light"] .fyers-table th,
+html[data-theme="light"] .rl-detail-panels th {
+    background: var(--iq-th-bg) !important;
+    color: var(--iq-th-text) !important;
+    border-bottom-color: var(--iq-border) !important;
+}
+html[data-theme="yellow"] .fyers-table th:hover,
+html[data-theme="light"] .fyers-table th:hover {
+    color: var(--iq-text-strong) !important;
+}
+html[data-theme="yellow"] td,
+html[data-theme="yellow"] .fyers-table td,
+html[data-theme="light"] td,
+html[data-theme="light"] .fyers-table td {
+    border-bottom-color: var(--iq-border) !important;
+    color: var(--iq-text) !important;
+}
+html[data-theme="yellow"] tr:hover td,
+html[data-theme="yellow"] .contracts tbody tr:hover,
+html[data-theme="yellow"] .contracts tbody tr.selected,
+html[data-theme="light"] tr:hover td,
+html[data-theme="light"] .contracts tbody tr:hover,
+html[data-theme="light"] .contracts tbody tr.selected {
+    background: var(--iq-card-hover) !important;
+}
+/* Option Chain middle STRIKE column + ITM + ATM rows (both /advanced-strategy/ & /options/) */
+html[data-theme="yellow"] .chain-table td.strike-col,
+html[data-theme="yellow"] .chain-table th.strike,
+html[data-theme="yellow"] .chain-table td.strike {
+    background: #fde68a !important;
+    color: #1c1917 !important;
+    border-left: 1px solid var(--iq-border) !important;
+    border-right: 1px solid var(--iq-border) !important;
+}
+html[data-theme="light"] .chain-table td.strike-col,
+html[data-theme="light"] .chain-table th.strike,
+html[data-theme="light"] .chain-table td.strike {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+    border-left: 1px solid var(--iq-border) !important;
+    border-right: 1px solid var(--iq-border) !important;
+}
+html[data-theme="yellow"] .chain-table td.itm {
+    background: rgba(217, 119, 6, 0.08) !important;
+}
+html[data-theme="light"] .chain-table td.itm {
+    background: rgba(37, 99, 235, 0.06) !important;
+}
+html[data-theme="yellow"] .atm-row td,
+html[data-theme="yellow"] .chain-table tr.atm-row td,
+html[data-theme="yellow"] .chain-table tbody tr.atm td.strike,
+html[data-theme="yellow"] tr.sel-cost td {
+    background: #fcd34d !important;
+    color: #0c0a09 !important;
+}
+html[data-theme="light"] .atm-row td,
+html[data-theme="light"] .chain-table tr.atm-row td,
+html[data-theme="light"] .chain-table tbody tr.atm td.strike,
+html[data-theme="light"] tr.sel-cost td {
+    background: #dbeafe !important;
+    color: #0f172a !important;
+}
+
+/* Form Inputs, Selects & Secondary Buttons */
+html[data-theme="yellow"] select,
+html[data-theme="yellow"] input,
+html[data-theme="yellow"] textarea,
+html[data-theme="light"] select,
+html[data-theme="light"] input,
+html[data-theme="light"] textarea {
+    background: var(--iq-input-bg) !important;
+    color: var(--iq-input-text) !important;
+    border-color: var(--iq-border-strong) !important;
+}
+html[data-theme="yellow"] label,
+html[data-theme="yellow"] .muted,
+html[data-theme="yellow"] .sub,
+html[data-theme="yellow"] .subtitle,
+html[data-theme="yellow"] .subtle,
+html[data-theme="yellow"] .kpi-lbl,
+html[data-theme="yellow"] .kpi .k-lbl,
+html[data-theme="yellow"] .kpi .k-sub,
+html[data-theme="yellow"] .kpi-label,
+html[data-theme="yellow"] .kpi-sub,
+html[data-theme="yellow"] .metric-name,
+html[data-theme="yellow"] .stat-label,
+html[data-theme="yellow"] .stat-sub,
+html[data-theme="yellow"] .reason-line,
+html[data-theme="yellow"] .meta-item span,
+html[data-theme="yellow"] .db-meta,
+html[data-theme="yellow"] .heat-meta,
+html[data-theme="yellow"] .group-bar-label,
+html[data-theme="yellow"] .eyebrow,
+html[data-theme="yellow"] .footer,
+html[data-theme="yellow"] .fyers-sub-metrics,
+html[data-theme="yellow"] .hitrate-head,
+html[data-theme="yellow"] .two-line-sub,
+html[data-theme="yellow"] .legend-bar,
+html[data-theme="yellow"] .slider-item label,
+html[data-theme="yellow"] [style*="#cbd5e1"],
+html[data-theme="light"] label,
+html[data-theme="light"] .muted,
+html[data-theme="light"] .sub,
+html[data-theme="light"] .subtitle,
+html[data-theme="light"] .subtle,
+html[data-theme="light"] .kpi-lbl,
+html[data-theme="light"] .kpi .k-lbl,
+html[data-theme="light"] .kpi .k-sub,
+html[data-theme="light"] .kpi-label,
+html[data-theme="light"] .kpi-sub,
+html[data-theme="light"] .metric-name,
+html[data-theme="light"] .stat-label,
+html[data-theme="light"] .stat-sub,
+html[data-theme="light"] .reason-line,
+html[data-theme="light"] .meta-item span,
+html[data-theme="light"] .db-meta,
+html[data-theme="light"] .heat-meta,
+html[data-theme="light"] .group-bar-label,
+html[data-theme="light"] .eyebrow,
+html[data-theme="light"] .footer,
+html[data-theme="light"] .fyers-sub-metrics,
+html[data-theme="light"] .hitrate-head,
+html[data-theme="light"] .two-line-sub,
+html[data-theme="light"] .legend-bar,
+html[data-theme="light"] .slider-item label,
+html[data-theme="light"] [style*="#cbd5e1"] {
+    color: var(--iq-muted) !important;
+}
+
+html[data-theme="yellow"] button.sec,
+html[data-theme="yellow"] button.secondary,
+html[data-theme="yellow"] button.ghost,
+html[data-theme="yellow"] .refresh-button,
+html[data-theme="yellow"] .analysis-refresh,
+html[data-theme="yellow"] a.btn-dl,
+html[data-theme="yellow"] a.btn-link,
+html[data-theme="yellow"] a.btn.sec,
+html[data-theme="yellow"] a.btn.ghost,
+html[data-theme="yellow"] .tab-btn:not(.active),
+html[data-theme="yellow"] .pill-btn:not(.active),
+html[data-theme="yellow"] .pill,
+html[data-theme="yellow"] .ind-pill,
+html[data-theme="light"] button.sec,
+html[data-theme="light"] button.secondary,
+html[data-theme="light"] button.ghost,
+html[data-theme="light"] .refresh-button,
+html[data-theme="light"] .analysis-refresh,
+html[data-theme="light"] a.btn-dl,
+html[data-theme="light"] a.btn-link,
+html[data-theme="light"] a.btn.sec,
+html[data-theme="light"] a.btn.ghost,
+html[data-theme="light"] .tab-btn:not(.active),
+html[data-theme="light"] .pill-btn:not(.active),
+html[data-theme="light"] .pill,
+html[data-theme="light"] .ind-pill {
+    background: var(--iq-card-2) !important;
+    color: var(--iq-text) !important;
+    border-color: var(--iq-border-strong) !important;
+}
+html[data-theme="yellow"] a.btn-dl:hover,
+html[data-theme="light"] a.btn-dl:hover,
+html[data-theme="yellow"] button.sec:hover,
+html[data-theme="light"] button.sec:hover,
+html[data-theme="yellow"] .pill-btn:not(.active):hover,
+html[data-theme="light"] .pill-btn:not(.active):hover {
+    background: var(--iq-card-hover) !important;
+}
+
+html[data-theme="yellow"] .paper-banner,
+html[data-theme="yellow"] .paper-pill,
+html[data-theme="yellow"] .db-pill,
+html[data-theme="light"] .paper-banner,
+html[data-theme="light"] .paper-pill,
+html[data-theme="light"] .db-pill {
+    background: var(--iq-banner-bg) !important;
+    color: var(--iq-banner-text) !important;
+    border-color: var(--iq-banner-border) !important;
+}
+
+/* High-Contrast Profit / Loss / Action Numbers */
+html[data-theme="yellow"] .pos,
+html[data-theme="yellow"] .pnl-pos,
+html[data-theme="yellow"] .pos-LONG,
+html[data-theme="yellow"] .side-buy,
+html[data-theme="yellow"] .positive,
+html[data-theme="yellow"] .green,
+html[data-theme="light"] .pos,
+html[data-theme="light"] .pnl-pos,
+html[data-theme="light"] .pos-LONG,
+html[data-theme="light"] .side-buy,
+html[data-theme="light"] .positive,
+html[data-theme="light"] .green {
+    color: var(--iq-pos) !important;
+}
+
+html[data-theme="yellow"] .neg,
+html[data-theme="yellow"] .pnl-neg,
+html[data-theme="yellow"] .pos-SHORT,
+html[data-theme="yellow"] .side-sell,
+html[data-theme="yellow"] .negative,
+html[data-theme="yellow"] .red,
+html[data-theme="light"] .neg,
+html[data-theme="light"] .pnl-neg,
+html[data-theme="light"] .pos-SHORT,
+html[data-theme="light"] .side-sell,
+html[data-theme="light"] .negative,
+html[data-theme="light"] .red {
+    color: var(--iq-neg) !important;
+}
+
+html[data-theme="yellow"] .sl-line,
+html[data-theme="light"] .sl-line {
+    color: var(--iq-warn) !important;
+}
+html[data-theme="yellow"] .ev-line,
+html[data-theme="light"] .ev-line {
+    color: var(--iq-info) !important;
+}
+
+/* Badges readable on Light & Yellow */
+html[data-theme="yellow"] .regime-ADAPTIVE,
+html[data-theme="light"] .regime-ADAPTIVE { background: #f3e8ff !important; color: #6b21a8 !important; border-color: #9333ea !important; }
+html[data-theme="yellow"] .regime-UPTREND,
+html[data-theme="light"] .regime-UPTREND { background: #dcfce7 !important; color: #166534 !important; border-color: #16a34a !important; }
+html[data-theme="yellow"] .regime-DOWNTREND,
+html[data-theme="light"] .regime-DOWNTREND { background: #fee2e2 !important; color: #991b1b !important; border-color: #dc2626 !important; }
+html[data-theme="yellow"] .regime-CHOPPY,
+html[data-theme="light"] .regime-CHOPPY { background: #fef3c7 !important; color: #92400e !important; border-color: #d97706 !important; }
+html[data-theme="yellow"] .act-flat-idle,
+html[data-theme="light"] .act-flat-idle { background: #e2e8f0 !important; color: #334155 !important; border-color: #94a3b8 !important; }
+html[data-theme="yellow"] .act-long-hold,
+html[data-theme="light"] .act-long-hold { background: #dcfce7 !important; color: #166534 !important; border-color: #16a34a !important; }
+html[data-theme="yellow"] .act-short-hold,
+html[data-theme="light"] .act-short-hold { background: #fee2e2 !important; color: #991b1b !important; border-color: #dc2626 !important; }
+html[data-theme="yellow"] .tag-pill,
+html[data-theme="light"] .tag-pill { background: #dbeafe !important; color: #1e40af !important; border-color: #3b82f6 !important; }
+html[data-theme="yellow"] .tag-pill.guarded,
+html[data-theme="light"] .tag-pill.guarded { background: #fef3c7 !important; color: #92400e !important; border-color: #d97706 !important; }
+html[data-theme="yellow"] .tf-best-badge,
+html[data-theme="light"] .tf-best-badge { background: #dcfce7 !important; color: #166534 !important; border-color: #16a34a !important; }
+html[data-theme="yellow"] .db-badge,
+html[data-theme="light"] .db-badge { background: #dcfce7 !important; color: #166534 !important; }
+html[data-theme="yellow"] .mood-bull,
+html[data-theme="light"] .mood-bull { background: #dcfce7 !important; color: #14532d !important; border-color: #16a34a !important; }
+html[data-theme="yellow"] .mood-bear,
+html[data-theme="light"] .mood-bear { background: #fee2e2 !important; color: #7f1d1d !important; border-color: #dc2626 !important; }
+html[data-theme="yellow"] .mood-neutral,
+html[data-theme="light"] .mood-neutral { background: #fef3c7 !important; color: #78350f !important; border-color: #d97706 !important; }
+html[data-theme="yellow"] .alert-modal-head h3,
+html[data-theme="light"] .alert-modal-head h3 { color: #b45309 !important; }
+html[data-theme="yellow"] .group-bar-track,
+html[data-theme="light"] .group-bar-track { background: var(--iq-bg-alt) !important; border-color: var(--iq-border) !important; }
+html[data-theme="yellow"] .b-bull,
+html[data-theme="light"] .b-bull,
+html[data-theme="yellow"] .b-long,
+html[data-theme="light"] .b-long,
+html[data-theme="yellow"] .source-badge.live,
+html[data-theme="light"] .source-badge.live { background: #dcfce7 !important; color: #166534 !important; border-color: #16a34a !important; }
+html[data-theme="yellow"] .b-bear,
+html[data-theme="light"] .b-bear,
+html[data-theme="yellow"] .b-short,
+html[data-theme="light"] .b-short { background: #fee2e2 !important; color: #991b1b !important; border-color: #dc2626 !important; }
+html[data-theme="yellow"] .b-neut,
+html[data-theme="light"] .b-neut,
+html[data-theme="yellow"] .source-badge.demo,
+html[data-theme="light"] .source-badge.demo { background: #fef3c7 !important; color: #92400e !important; border-color: #d97706 !important; }
+html[data-theme="yellow"] .b-info,
+html[data-theme="light"] .b-info,
+html[data-theme="yellow"] .seg-EQUITY,
+html[data-theme="light"] .seg-EQUITY,
+html[data-theme="yellow"] .source-badge,
+html[data-theme="light"] .source-badge,
+html[data-theme="yellow"] .source-badge.stored,
+html[data-theme="light"] .source-badge.stored { background: #dbeafe !important; color: #1e40af !important; border-color: #3b82f6 !important; }
+html[data-theme="yellow"] .seg-FUTURE,
+html[data-theme="light"] .seg-FUTURE { background: #f3e8ff !important; color: #6b21a8 !important; border-color: #9333ea !important; }
+html[data-theme="yellow"] .seg-OPTION,
+html[data-theme="light"] .seg-OPTION { background: #ccfbf1 !important; color: #115e59 !important; border-color: #0d9488 !important; }
+html[data-theme="yellow"] .b-flat,
+html[data-theme="light"] .b-flat { background: #e2e8f0 !important; color: #334155 !important; border-color: #94a3b8 !important; }
+html[data-theme="yellow"] .tag-pill.rollover,
+html[data-theme="light"] .tag-pill.rollover { background: #e0f2fe !important; color: #075985 !important; border-color: #0284c7 !important; }
+html[data-theme="yellow"] .tf-cell-best,
+html[data-theme="light"] .tf-cell-best { background: #dcfce7 !important; color: #14532d !important; }
+html[data-theme="yellow"] .b-info .ms-rm,
+html[data-theme="light"] .b-info .ms-rm { color: #1e40af !important; }
+html[data-theme="yellow"] .chart-tip,
+html[data-theme="light"] .chart-tip {
+    background: var(--iq-card) !important;
+    color: var(--iq-text) !important;
+    border-color: var(--iq-border-strong) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16) !important;
+}

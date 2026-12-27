@@ -14,18 +14,30 @@ from django.views.decorators.http import require_GET, require_POST
 from rl_prediction.data.futures_repository import SUPPORTED_SYMBOLS
 
 from .advanced_paper_portfolio import (
+    activate_bot_playbook_strategy,
+    add_capital_cashflow,
     add_paper_position,
     close_paper_position,
+    delete_bot_playbook_strategy,
+    delete_capital_cashflow,
     delete_paper_position,
+    evaluate_auto_sd1_paper_bot,
+    export_capital_ledger_csv,
     export_pnl_snapshots_csv,
     export_positions_csv,
+    get_auto_sd1_bot_config,
+    get_capital_xirr_summary,
+    list_bot_playbook_strategies,
     refresh_and_evaluate_portfolio,
+    save_bot_playbook_strategy,
+    update_auto_sd1_bot_config,
     update_portfolio_settings,
     update_position_sl_target,
 )
 from .advanced_strategy_engine import (
     evaluate_strategy_payoff,
     get_expiry_trades_payload,
+    get_intraday_iv_charts_payload,
     get_lot_sizes,
     get_multistrike_oi_payload,
     get_nse_fii_dii_payload,
@@ -41,6 +53,11 @@ from .straddle_decay_tracker import (
     export_straddle_decay_csv,
     get_straddle_monthly_report,
     sync_straddle_daily_decay,
+)
+from .telegram_notifier import (
+    get_telegram_config,
+    send_test_telegram_alert,
+    update_telegram_config,
 )
 
 logger = logging.getLogger(__name__)
@@ -243,6 +260,38 @@ def adv_straddle_strangle_api(request: HttpRequest) -> JsonResponse:
 
 @require_GET
 @never_cache
+def adv_iv_charts_api(request: HttpRequest) -> JsonResponse:
+    """Return Intraday IV Charts (ATM IV + 0.60–0.70Δ Strike IV + Smile/Skew) & Live Rising-IV Buyer Alert."""
+    symbol = (request.GET.get("symbol") or "BANKNIFTY").strip().upper()
+    expiry = (request.GET.get("expiry") or "").strip() or None
+    days = _opt_int(request.GET.get("days"), 3)
+    custom_strike = _opt_float(request.GET.get("custom_strike"))
+    min_iv_rise = _opt_float(request.GET.get("min_iv_rise")) or 0.40
+    max_iv_cap = _opt_float(request.GET.get("max_iv_cap")) or 24.0
+    delta_min = _opt_float(request.GET.get("delta_min")) or 0.60
+    delta_max = _opt_float(request.GET.get("delta_max")) or 0.70
+    try:
+        return JsonResponse(
+            get_intraday_iv_charts_payload(
+                symbol,
+                expiry=expiry,
+                days=days,
+                custom_strike=custom_strike,
+                min_iv_rise=min_iv_rise,
+                max_iv_cap=max_iv_cap,
+                delta_min=delta_min,
+                delta_max=delta_max,
+            )
+        )
+    except ValueError as exc:
+        return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+    except Exception:
+        logger.exception("Intraday IV charts failed for %s", symbol)
+        return JsonResponse({"status": "error", "error": "Intraday IV charts failed."}, status=500)
+
+
+@require_GET
+@never_cache
 def adv_stocks_overview_api(request: HttpRequest) -> JsonResponse:
     try:
         return JsonResponse(get_stocks_overview_payload())
@@ -424,6 +473,237 @@ def adv_paper_settings_api(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"status": "ok", "settings": settings, "portfolio": portfolio})
     except ValueError as exc:
         return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+
+
+@require_GET
+@never_cache
+def adv_paper_auto_sd1_api(request: HttpRequest) -> JsonResponse:
+    """Evaluate & return the Automated ±1σ SD Breakout + 0.65Δ + KAMA Paper Bot status & events."""
+    try:
+        return JsonResponse(evaluate_auto_sd1_paper_bot(allow_actions=True))
+    except Exception:
+        logger.exception("Auto ±1σ paper bot evaluation failed")
+        return JsonResponse({"status": "error", "error": "Auto paper bot evaluation failed."}, status=500)
+
+
+@require_POST
+@never_cache
+def adv_paper_auto_sd1_config_api(request: HttpRequest) -> JsonResponse:
+    """Enable/disable or tune the Automated ±1σ SD Breakout + KAMA Paper Bot settings."""
+    try:
+        body = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"status": "error", "error": "Invalid JSON body."}, status=400)
+    try:
+        cfg = update_auto_sd1_bot_config(
+            enabled=body.get("enabled") if "enabled" in body else None,
+            symbol=body.get("symbol"),
+            lots=_opt_int(body.get("lots")) if "lots" in body else None,
+            target_delta=_opt_float(body.get("target_delta")),
+            sl_pct=_opt_float(body.get("sl_pct")),
+            target_pct=_opt_float(body.get("target_pct")),
+            max_iv_pct=_opt_float(body.get("max_iv_pct")),
+            use_kama_exit=body.get("use_kama_exit") if "use_kama_exit" in body else None,
+            entry_start=body.get("entry_start"),
+            entry_cutoff=body.get("entry_cutoff"),
+            exit_time=body.get("exit_time"),
+            strategy_code=body.get("strategy_code"),
+            strategy_name=body.get("strategy_name"),
+            entry_filter=body.get("entry_filter"),
+            min_adx=_opt_float(body.get("min_adx")),
+            min_iv_rise=_opt_float(body.get("min_iv_rise")),
+            reset_today_lock=bool(body.get("reset_today_lock", False)),
+        )
+        ev = evaluate_auto_sd1_paper_bot(allow_actions=True)
+        ev["config"] = cfg
+        return JsonResponse(ev)
+    except ValueError as exc:
+        return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+    except Exception:
+        logger.exception("Auto ±1σ paper bot config update failed")
+        return JsonResponse({"status": "error", "error": "Failed to update Auto Paper Bot settings."}, status=500)
+
+
+@require_GET
+@never_cache
+def adv_paper_playbook_list_api(request: HttpRequest) -> JsonResponse:
+    try:
+        return JsonResponse({
+            "status": "ok",
+            "playbook": list_bot_playbook_strategies(),
+            "active_config": get_auto_sd1_bot_config(),
+        })
+    except Exception:
+        logger.exception("Playbook list failed")
+        return JsonResponse({"status": "error", "error": "Could not load Strategy Playbook."}, status=500)
+
+
+@require_POST
+@never_cache
+def adv_paper_playbook_save_api(request: HttpRequest) -> JsonResponse:
+    """Save any verified low-DD / ≥20% CAGR scenario into the persistent Playbook (with plain-English description)."""
+    try:
+        body = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"status": "error", "error": "Invalid JSON body."}, status=400)
+    try:
+        saved = save_bot_playbook_strategy(
+            name=str(body.get("name") or "").strip(),
+            description=str(body.get("description") or "").strip(),
+            when_to_use=str(body.get("when_to_use") or "").strip(),
+            backtest_summary=str(body.get("backtest_summary") or "").strip(),
+            symbol=str(body.get("symbol") or "BANKNIFTY").upper().strip(),
+            mode=str(body.get("mode") or "intraday").lower().strip(),
+            option_strategy=str(body.get("option_strategy") or "auto_directional_buy").strip(),
+            entry_filter=str(body.get("entry_filter") or "iv_rising_buy").strip(),
+            entry_start=str(body.get("entry_start") or "11:00").strip(),
+            entry_cutoff=str(body.get("entry_cutoff") or "14:45").strip(),
+            exit_time=str(body.get("exit_time") or "15:25").strip(),
+            target_delta=_opt_float(body.get("target_delta")) or 0.50,
+            sl_pct=_opt_float(body.get("sl_pct")) if body.get("sl_pct") not in (None, "") else 25.0,
+            target_pct=_opt_float(body.get("target_pct")) if body.get("target_pct") not in (None, "") else 40.0,
+            max_iv_pct=_opt_float(body.get("max_iv_pct")) or 18.0,
+            min_adx=_opt_float(body.get("min_adx")) or 20.0,
+            min_iv_rise=_opt_float(body.get("min_iv_rise")) or 0.40,
+            use_kama_exit=bool(body.get("use_kama_exit", False)),
+            est_cagr_pct=_opt_float(body.get("est_cagr_pct")),
+            max_dd_pct=_opt_float(body.get("max_dd_pct")),
+            win_rate_pct=_opt_float(body.get("win_rate_pct")),
+            profit_factor=_opt_float(body.get("profit_factor")),
+            rank_slot=_opt_int(body.get("rank_slot"), 0),
+            activate=bool(body.get("activate", False)),
+        )
+        return JsonResponse({
+            "status": "ok",
+            "saved": saved,
+            "playbook": list_bot_playbook_strategies(),
+        })
+    except ValueError as exc:
+        return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+    except Exception:
+        logger.exception("Playbook save failed")
+        return JsonResponse({"status": "error", "error": "Could not save strategy to Playbook."}, status=500)
+
+
+@require_POST
+@never_cache
+def adv_paper_playbook_activate_api(request: HttpRequest) -> JsonResponse:
+    """Activate a Playbook strategy in the Auto Paper Bot with 1 click."""
+    try:
+        body = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"status": "error", "error": "Invalid JSON body."}, status=400)
+    sid = body.get("strategy_id") or body.get("code")
+    if not sid:
+        return JsonResponse({"status": "error", "error": "strategy_id or code is required."}, status=400)
+    try:
+        activate_bot_playbook_strategy(sid)
+        return JsonResponse(evaluate_auto_sd1_paper_bot(allow_actions=False))
+    except ValueError as exc:
+        return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+    except Exception:
+        logger.exception("Playbook activate failed")
+        return JsonResponse({"status": "error", "error": "Failed to activate Playbook strategy."}, status=500)
+
+
+@require_POST
+@never_cache
+def adv_paper_playbook_delete_api(request: HttpRequest) -> JsonResponse:
+    try:
+        body = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"status": "error", "error": "Invalid JSON body."}, status=400)
+    sid = _opt_int(body.get("id"), 0)
+    if sid <= 0:
+        return JsonResponse({"status": "error", "error": "Valid id required."}, status=400)
+    try:
+        delete_bot_playbook_strategy(sid)
+        return JsonResponse({"status": "ok", "playbook": list_bot_playbook_strategies()})
+    except ValueError as exc:
+        return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+
+
+@require_GET
+@never_cache
+def adv_paper_cashflows_api(request: HttpRequest) -> JsonResponse:
+    try:
+        return JsonResponse({"status": "ok", "capital_xirr": get_capital_xirr_summary()})
+    except Exception:
+        logger.exception("Capital cashflows fetch failed")
+        return JsonResponse({"status": "error", "error": "Failed to load capital cashflows."}, status=500)
+
+
+@require_POST
+@never_cache
+def adv_paper_cashflow_add_api(request: HttpRequest) -> JsonResponse:
+    try:
+        body = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"status": "error", "error": "Invalid JSON body."}, status=400)
+    try:
+        entry = add_capital_cashflow(
+            tx_type=str(body.get("tx_type") or "DEPOSIT"),
+            amount_inr=float(body.get("amount_inr") or 0),
+            tx_date=(body.get("tx_date") or "").strip() or None,
+            notes=str(body.get("notes") or "").strip(),
+        )
+        return JsonResponse({"status": "ok", "entry": entry, "capital_xirr": get_capital_xirr_summary()})
+    except (ValueError, TypeError) as exc:
+        return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+    except Exception:
+        logger.exception("Capital cashflow add failed")
+        return JsonResponse({"status": "error", "error": "Failed to log capital cashflow."}, status=500)
+
+
+@require_POST
+@never_cache
+def adv_paper_cashflow_delete_api(request: HttpRequest) -> JsonResponse:
+    try:
+        body = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"status": "error", "error": "Invalid JSON body."}, status=400)
+    eid = _opt_int(body.get("id"), 0)
+    if eid <= 0:
+        return JsonResponse({"status": "error", "error": "Valid id required."}, status=400)
+    delete_capital_cashflow(eid)
+    return JsonResponse({"status": "ok", "capital_xirr": get_capital_xirr_summary()})
+
+
+@require_GET
+@never_cache
+def adv_paper_cashflows_csv_api(request: HttpRequest) -> HttpResponse:
+    csv_text = export_capital_ledger_csv()
+    resp = HttpResponse(csv_text, content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="paper_capital_xirr_ledger.csv"'
+    return resp
+
+
+@require_GET
+@never_cache
+def adv_paper_telegram_api(request: HttpRequest) -> JsonResponse:
+    return JsonResponse({"status": "ok", "telegram": get_telegram_config(mask_token=True)})
+
+
+@require_POST
+@never_cache
+def adv_paper_telegram_save_api(request: HttpRequest) -> JsonResponse:
+    try:
+        body = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"status": "error", "error": "Invalid JSON body."}, status=400)
+    cfg = update_telegram_config(
+        enabled=body.get("enabled") if "enabled" in body else None,
+        bot_token=body.get("bot_token"),
+        chat_id=body.get("chat_id"),
+    )
+    return JsonResponse({"status": "ok", "telegram": cfg})
+
+
+@require_POST
+@never_cache
+def adv_paper_telegram_test_api(request: HttpRequest) -> JsonResponse:
+    res = send_test_telegram_alert()
+    return JsonResponse({"status": "ok" if res["sent"] else "error", "result": res, "telegram": get_telegram_config(mask_token=True)})
 
 
 @require_POST

@@ -335,6 +335,8 @@
             .two-col { grid-template-columns: 1fr; }
         }
     </style>
+    <link rel="stylesheet" href="/static/chain/isoquant_theme.css?v=20261221b">
+    <script src="/static/chain/isoquant_theme.js?v=20261221"></script>
 </head>
 
 <body>
@@ -411,7 +413,9 @@
                 <button id="btn-refresh" type="button">Refresh Live Board</button>
                 <button id="btn-sync" type="button" class="secondary">Log &amp; Evaluate Outcomes</button>
                 <button id="btn-retrain" type="button" class="purple">Retrain Brain &amp; Timeframes</button>
-                <button id="btn-test-alert" type="button" class="amber">Test Pop-Up &amp; Beep</button>
+                <button id="btn-test-alert" type="button" class="amber">Test 3-Min Alarm</button>
+                <button id="btn-stop-alarm-top" type="button" style="display:none;background:#dc2626;border-color:#ef4444;">🔇 Stop Beep (03:00)</button>
+                <button id="btn-arm-audio" type="button" class="ghost">🔊 Arm Auto-Beep</button>
                 <button id="btn-desktop-notif" type="button" class="ghost">Enable Desktop Pop-Up</button>
                 <a class="btn-link" href="/rl-prediction/api/paper-trading/export.csv?timeframe=1h">Export CSV</a>
             </div>
@@ -607,9 +611,12 @@
                 <button type="button" class="ghost" id="btn-close-modal-x" style="padding:4px 10px;">✕</button>
             </div>
             <div class="alert-modal-body" id="alert-modal-body"></div>
-            <div class="alert-modal-foot">
-                <button type="button" class="amber" id="btn-replay-beep">Replay Beep Sound</button>
-                <button type="button" id="btn-ack-modal">Acknowledge &amp; Close</button>
+            <div class="alert-modal-foot" style="justify-content:space-between;align-items:center;">
+                <span id="alarm-countdown-badge" class="muted" style="font-weight:700;color:#fca5a5;"></span>
+                <div style="display:flex;gap:10px;">
+                    <button type="button" id="btn-stop-beep" style="background:#dc2626;border-color:#ef4444;">🔇 Stop Beep</button>
+                    <button type="button" id="btn-ack-modal">Acknowledge &amp; Close</button>
+                </div>
             </div>
         </div>
     </div>
@@ -651,12 +658,62 @@
         const alertModalBody = document.getElementById("alert-modal-body");
         const btnCloseModalX = document.getElementById("btn-close-modal-x");
         const btnAckModal = document.getElementById("btn-ack-modal");
-        const btnReplayBeep = document.getElementById("btn-replay-beep");
+        const btnStopBeep = document.getElementById("btn-stop-beep");
+        const btnStopAlarmTop = document.getElementById("btn-stop-alarm-top");
+        const btnArmAudio = document.getElementById("btn-arm-audio");
+        const alarmCountdownBadge = document.getElementById("alarm-countdown-badge");
 
         const ALERT_STORAGE_KEY = "isoquant_v2_alerted_signals_v1";
+        const ALARM_DURATION_MS = 180000; // 3 full minutes continuous auto-beep until stopped
+        const ALARM_INTERVAL_MS = 2500;   // beep pulse every 2.5 seconds
+        const ORIGINAL_TITLE = document.title;
+
         let audioCtx = null;
         let lastAlertTone = "long";
         let latestBoardRows = [];
+        let alarmBeepTimer = null;
+        let alarmTickTimer = null;
+        let alarmTitleTimer = null;
+        let alarmEndMs = 0;
+        let alarmActive = false;
+
+        function updateAudioArmUi() {
+            const armed = Boolean(audioCtx && audioCtx.state === "running");
+            if (armed) {
+                btnArmAudio.textContent = "🔊 Auto-Beep Armed";
+                btnArmAudio.style.borderColor = "#22c55e";
+                btnArmAudio.style.color = "#86efac";
+            } else {
+                btnArmAudio.textContent = "🔇 Click Once to Arm Auto-Beep";
+                btnArmAudio.style.borderColor = "#f59e0b";
+                btnArmAudio.style.color = "#fde68a";
+            }
+        }
+
+        function ensureAudioUnlocked() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return false;
+                if (!audioCtx) audioCtx = new AudioCtx();
+                if (audioCtx.state === "suspended") {
+                    audioCtx.resume().then(updateAudioArmUi).catch(() => {});
+                }
+                updateAudioArmUi();
+                return audioCtx.state === "running";
+            } catch {
+                return false;
+            }
+        }
+
+        // Automatically arm Web Audio on the very first user click or keypress anywhere on the page
+        ["pointerdown", "keydown"].forEach(evt => {
+            window.addEventListener(evt, () => {
+                ensureAudioUnlocked();
+                if (alarmActive) {
+                    playSignalBeep(lastAlertTone);
+                }
+            }, { passive: true });
+        });
 
         function esc(s) {
             return String(s ?? "").replace(/[&<>"']/g, m => ({
@@ -680,20 +737,24 @@
             return "act-flat-idle";
         }
 
-        // ---------- Web Audio Beep Synthesizer (Offline, Zero External Files) ----------
+        // ---------- Continuous 3-Minute Auto-Beep Alarm Synthesizer ----------
         function playSignalBeep(tone = "long") {
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
+                if (!AudioCtx) return false;
                 if (!audioCtx) audioCtx = new AudioCtx();
-                if (audioCtx.state === "suspended") audioCtx.resume();
+                if (audioCtx.state === "suspended") {
+                    audioCtx.resume().catch(() => {});
+                }
+                updateAudioArmUi();
+                if (audioCtx.state !== "running") return false;
 
                 const now = audioCtx.currentTime;
                 const seq = tone === "long"
-                    ? [[660, 0.0, 0.14], [990, 0.17, 0.22]]
+                    ? [[660, 0.0, 0.16], [990, 0.19, 0.24]]
                     : (tone === "short"
-                        ? [[880, 0.0, 0.14], [520, 0.17, 0.24]]
-                        : [[780, 0.0, 0.11], [780, 0.15, 0.11], [1040, 0.30, 0.18]]);
+                        ? [[880, 0.0, 0.16], [520, 0.19, 0.26]]
+                        : [[820, 0.0, 0.13], [820, 0.17, 0.13], [1100, 0.34, 0.22]]);
 
                 seq.forEach(([freq, offset, dur]) => {
                     const osc = audioCtx.createOscillator();
@@ -701,16 +762,75 @@
                     osc.type = tone === "exit" ? "triangle" : "sine";
                     osc.frequency.setValueAtTime(freq, now + offset);
                     gain.gain.setValueAtTime(0.001, now + offset);
-                    gain.gain.exponentialRampToValueAtTime(0.28, now + offset + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.35, now + offset + 0.02);
                     gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
                     osc.connect(gain);
                     gain.connect(audioCtx.destination);
                     osc.start(now + offset);
                     osc.stop(now + offset + dur + 0.02);
                 });
+                return true;
             } catch (e) {
-                console.warn("Audio beep blocked until user interaction:", e);
+                console.warn("Audio beep blocked until browser autoplay allowed:", e);
+                return false;
             }
+        }
+
+        function stopSignalAlarm() {
+            alarmActive = false;
+            if (alarmBeepTimer) { clearInterval(alarmBeepTimer); alarmBeepTimer = null; }
+            if (alarmTickTimer) { clearInterval(alarmTickTimer); alarmTickTimer = null; }
+            if (alarmTitleTimer) { clearInterval(alarmTitleTimer); alarmTitleTimer = null; }
+            document.title = ORIGINAL_TITLE;
+            btnStopAlarmTop.style.display = "none";
+            alarmCountdownBadge.textContent = "Alarm silenced.";
+            btnStopBeep.disabled = true;
+            btnStopBeep.textContent = "🔇 Alarm Stopped";
+        }
+
+        function startSignalAlarm(tone = "long", alertTitle = "NEW SIGNAL") {
+            stopSignalAlarm();
+            lastAlertTone = tone;
+            alarmActive = true;
+            alarmEndMs = Date.now() + ALARM_DURATION_MS;
+            btnStopBeep.disabled = false;
+            btnStopBeep.textContent = "🔇 Stop Beep";
+            btnStopAlarmTop.style.display = "inline-block";
+
+            // Immediate first beep attempt + repeat every 2.5s for 3 minutes until stopped
+            playSignalBeep(tone);
+            alarmBeepTimer = setInterval(() => {
+                if (!alarmActive || Date.now() >= alarmEndMs) {
+                    stopSignalAlarm();
+                    return;
+                }
+                playSignalBeep(tone);
+            }, ALARM_INTERVAL_MS);
+
+            // Live MM:SS countdown display in both modal & top bar
+            const updateCountdown = () => {
+                const remSec = Math.max(0, Math.ceil((alarmEndMs - Date.now()) / 1000));
+                if (remSec <= 0) {
+                    stopSignalAlarm();
+                    return;
+                }
+                const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+                const ss = String(remSec % 60).padStart(2, "0");
+                const armedNote = (audioCtx && audioCtx.state === "running")
+                    ? `🔔 AUTO-BEEPING — ${mm}:${ss} left (click Stop Beep to silence)`
+                    : `🔔 ALARM ACTIVE (${mm}:${ss}) — Click anywhere once or Allow Autoplay for sound`;
+                alarmCountdownBadge.textContent = armedNote;
+                btnStopAlarmTop.textContent = `🔇 Stop Beep (${mm}:${ss})`;
+            };
+            updateCountdown();
+            alarmTickTimer = setInterval(updateCountdown, 1000);
+
+            // Flash browser tab title so alert is unmistakable even from another tab
+            let flash = false;
+            alarmTitleTimer = setInterval(() => {
+                flash = !flash;
+                document.title = flash ? `🚨 ${alertTitle}` : ORIGINAL_TITLE;
+            }, 900);
         }
 
         function loadAlertedKeys() {
@@ -768,8 +888,13 @@
             alertModal.classList.add("open");
 
             const mode = alertModeSel.value;
+            const topSig = triggers[0];
+            const flashLabel = `${topSig.symbol} ${(topSig.next_action && topSig.next_action.label) || topSig.target_signal}`;
             if (mode === "both" || isTest) {
-                playSignalBeep(firstTone);
+                startSignalAlarm(firstTone, flashLabel);
+            } else {
+                alarmCountdownBadge.textContent = "Pop-up only mode (sound muted).";
+                btnStopBeep.disabled = true;
             }
 
             if (!isTest && "Notification" in window && Notification.permission === "granted") {
@@ -1298,12 +1423,28 @@
                 : `Desktop Notification permission: ${perm}`;
         });
 
-        const closeModal = () => alertModal.classList.remove("open");
+        const closeModal = () => {
+            stopSignalAlarm();
+            alertModal.classList.remove("open");
+        };
         btnCloseModalX.addEventListener("click", closeModal);
         btnAckModal.addEventListener("click", closeModal);
         alertModal.addEventListener("click", e => { if (e.target === alertModal) closeModal(); });
-        btnReplayBeep.addEventListener("click", () => playSignalBeep(lastAlertTone));
+        btnStopBeep.addEventListener("click", stopSignalAlarm);
+        btnStopAlarmTop.addEventListener("click", stopSignalAlarm);
+        btnArmAudio.addEventListener("click", () => {
+            ensureAudioUnlocked();
+            playSignalBeep("long");
+            statusEl.className = "status-msg ok";
+            statusEl.textContent = "Auto-Beep Alarm ARMED! Any new signal will ring continuously for 3 minutes until you click Stop Beep.";
+        });
+        window.addEventListener("keydown", e => {
+            if (e.key === "Escape" && (alarmActive || alertModal.classList.contains("open"))) {
+                closeModal();
+            }
+        });
 
+        ensureAudioUnlocked();
         loadBoard();
         setInterval(() => {
             if (autoRefreshSel.value === "on") {

@@ -1,0 +1,39 @@
+services:
+  isoquant-paper-bot:
+    build:
+      context: ../..
+      dockerfile: webapp/aws_bot/Dockerfile.aws-lite
+    container_name: isoquant-aws-paper-bot
+    restart: unless-stopped
+    env_file:
+      - ./aws_bot.env
+    environment:
+      - TZ=Asia/Kolkata
+      - ISOQUANT_DEBUG=0
+    volumes:
+      - isoquant_aws_data:/root/.local/share/isoquant
+      - ./fyers_auth:/home/manish/trading_project
+    command: >
+      python manage.py run_paper_auto_bot
+      --loop --interval 30 --retain-days 30 --activate-no1
+
+  isoquant-paper-web:
+    build:
+      context: ../..
+      dockerfile: webapp/aws_bot/Dockerfile.aws-lite
+    container_name: isoquant-aws-paper-web
+    restart: unless-stopped
+    env_file:
+      - ./aws_bot.env
+    environment:
+      - TZ=Asia/Kolkata
+      - ISOQUANT_DEBUG=0
+    ports:
+      - "8000:8000"
+    volumes:
+      - isoquant_aws_data:/root/.local/share/isoquant
+      - ./fyers_auth:/home/manish/trading_project
+    command: python manage.py runserver 0.0.0.0:8000 --noreload
+
+volumes:
+  isoquant_aws_data:

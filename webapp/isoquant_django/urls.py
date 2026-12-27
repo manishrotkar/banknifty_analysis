@@ -5,6 +5,7 @@ from django.urls import include, path
 from chain import views
 from chain import analysis_views
 from chain import backtesting_views
+from chain import option_backtesting_views
 from chain import data_centre_views
 from chain import rl_agent_views
 from chain import advanced_strategy_views
@@ -37,9 +38,17 @@ urlpatterns = [
     # Multi-Scenario Backtesting Engine (isolated `isoquant_backtest` DB)
     path("backtesting/", backtesting_views.backtesting_dashboard, name="backtesting-dashboard"),
     path("backtesting/api/run/", backtesting_views.backtesting_run_api, name="backtesting-run-api"),
+    path("backtesting/api/optimize/", backtesting_views.backtesting_optimize_api, name="backtesting-optimize-api"),
     path("backtesting/api/history/", backtesting_views.backtesting_history_api, name="backtesting-history-api"),
     path("backtesting/api/run/<int:run_id>/", backtesting_views.backtesting_detail_api, name="backtesting-detail-api"),
     path("backtesting/api/export/<int:run_id>.csv", backtesting_views.backtesting_export_csv_api, name="backtesting-export-csv"),
+    # Dedicated Option Strategy Backtesting & Auto-Optimizer (completely separate from Technical/Futures!)
+    path("option-backtesting/", option_backtesting_views.option_backtesting_dashboard, name="option-backtesting-dashboard"),
+    path("option-backtesting/api/run/", option_backtesting_views.option_backtesting_run_api, name="option-backtesting-run-api"),
+    path("option-backtesting/api/compare/", option_backtesting_views.option_backtesting_compare_api, name="option-backtesting-compare-api"),
+    path("option-backtesting/api/optimize/", option_backtesting_views.option_backtesting_optimize_api, name="option-backtesting-optimize-api"),
+    path("option-backtesting/api/sr-levels/", option_backtesting_views.option_backtesting_sr_levels_api, name="option-backtesting-sr-levels-api"),
+    path("option-backtesting/api/history/", option_backtesting_views.option_backtesting_history_api, name="option-backtesting-history-api"),
     # Unified Data Centre (all PostgreSQL & SQLite DBs integrated)
     path("data-centre/", data_centre_views.data_centre_dashboard, name="data-centre-dashboard"),
     path("data-centre/api/health/", data_centre_views.data_centre_health_api, name="data-centre-health-api"),
@@ -72,6 +81,7 @@ urlpatterns = [
     path("advanced-strategy/api/oi-charts/", advanced_strategy_views.adv_oi_charts_api, name="adv-strategy-oi-charts"),
     path("advanced-strategy/api/multistrike-oi/", advanced_strategy_views.adv_multistrike_oi_api, name="adv-strategy-multistrike-oi"),
     path("advanced-strategy/api/straddle-strangle/", advanced_strategy_views.adv_straddle_strangle_api, name="adv-strategy-straddle-strangle"),
+    path("advanced-strategy/api/iv-charts/", advanced_strategy_views.adv_iv_charts_api, name="adv-strategy-iv-charts"),
     path("advanced-strategy/api/stocks-overview/", advanced_strategy_views.adv_stocks_overview_api, name="adv-strategy-stocks-overview"),
     path("advanced-strategy/api/screener/", advanced_strategy_views.adv_screener_api, name="adv-strategy-screener"),
     path("advanced-strategy/api/technical-signals/", advanced_strategy_views.adv_technical_signals_api, name="adv-strategy-technical-signals"),
@@ -81,6 +91,19 @@ urlpatterns = [
     path("advanced-strategy/api/paper-portfolio/close/", advanced_strategy_views.adv_paper_close_api, name="adv-strategy-paper-close"),
     path("advanced-strategy/api/paper-portfolio/sl-target/", advanced_strategy_views.adv_paper_sl_target_api, name="adv-strategy-paper-sl-target"),
     path("advanced-strategy/api/paper-portfolio/settings/", advanced_strategy_views.adv_paper_settings_api, name="adv-strategy-paper-settings"),
+    path("advanced-strategy/api/paper-portfolio/auto-sd1/", advanced_strategy_views.adv_paper_auto_sd1_api, name="adv-strategy-paper-auto-sd1"),
+    path("advanced-strategy/api/paper-portfolio/auto-sd1/config/", advanced_strategy_views.adv_paper_auto_sd1_config_api, name="adv-strategy-paper-auto-sd1-config"),
+    path("advanced-strategy/api/paper-portfolio/playbook/", advanced_strategy_views.adv_paper_playbook_list_api, name="adv-strategy-paper-playbook-list"),
+    path("advanced-strategy/api/paper-portfolio/playbook/save/", advanced_strategy_views.adv_paper_playbook_save_api, name="adv-strategy-paper-playbook-save"),
+    path("advanced-strategy/api/paper-portfolio/playbook/activate/", advanced_strategy_views.adv_paper_playbook_activate_api, name="adv-strategy-paper-playbook-activate"),
+    path("advanced-strategy/api/paper-portfolio/playbook/delete/", advanced_strategy_views.adv_paper_playbook_delete_api, name="adv-strategy-paper-playbook-delete"),
+    path("advanced-strategy/api/paper-portfolio/cashflows/", advanced_strategy_views.adv_paper_cashflows_api, name="adv-strategy-paper-cashflows"),
+    path("advanced-strategy/api/paper-portfolio/cashflows/add/", advanced_strategy_views.adv_paper_cashflow_add_api, name="adv-strategy-paper-cashflow-add"),
+    path("advanced-strategy/api/paper-portfolio/cashflows/delete/", advanced_strategy_views.adv_paper_cashflow_delete_api, name="adv-strategy-paper-cashflow-delete"),
+    path("advanced-strategy/api/paper-portfolio/cashflows/export.csv", advanced_strategy_views.adv_paper_cashflows_csv_api, name="adv-strategy-paper-cashflows-csv"),
+    path("advanced-strategy/api/paper-portfolio/telegram/", advanced_strategy_views.adv_paper_telegram_api, name="adv-strategy-paper-telegram"),
+    path("advanced-strategy/api/paper-portfolio/telegram/save/", advanced_strategy_views.adv_paper_telegram_save_api, name="adv-strategy-paper-telegram-save"),
+    path("advanced-strategy/api/paper-portfolio/telegram/test/", advanced_strategy_views.adv_paper_telegram_test_api, name="adv-strategy-paper-telegram-test"),
     path("advanced-strategy/api/paper-portfolio/delete/", advanced_strategy_views.adv_paper_delete_api, name="adv-strategy-paper-delete"),
     path("advanced-strategy/api/paper-portfolio/export-positions.csv", advanced_strategy_views.adv_paper_export_positions_csv_api, name="adv-strategy-paper-export-pos"),
     path("advanced-strategy/api/paper-portfolio/export-pnl.csv", advanced_strategy_views.adv_paper_export_pnl_csv_api, name="adv-strategy-paper-export-pnl"),

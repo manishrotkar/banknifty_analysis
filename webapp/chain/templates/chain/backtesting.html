@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Isoquant | Multi-Scenario Backtesting Engine</title>
+    <title>Isoquant | Multi-Scenario Backtesting &amp; Auto-Optimizer</title>
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; padding: 22px; background: #0e1520; color: #e5eaf2; font-family: Arial, sans-serif; }
@@ -27,13 +27,19 @@
         button, a.btn { padding: 9px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; }
         button:hover, a.btn:hover { background: #1d4ed8; }
         button.sec, a.btn.sec { background: #1e293b; border-color: #475569; color: #e2e8f0; }
-        button.xs { padding: 5px 9px; font-size: 11.5px; }
-        button.active-cost { background: #0f766e; border-color: #14b8a6; }
+        button.teal { background: #0f766e; border-color: #14b8a6; color: #fff; }
+        button.teal:hover { background: #115e59; }
+        button.xs { padding: 4px 8px; font-size: 11px; }
+        button.active-cost, button.active-tf { background: #0f766e; border-color: #14b8a6; color: #fff; }
         button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-        .cost-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .cost-presets, .tf-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
         .opt-row { margin-top: 12px; padding: 12px; background: #101928; border: 1px solid #2b3a4f; border-radius: 8px; display: none; flex-wrap: wrap; gap: 12px; align-items: end; }
         .opt-row.show { display: flex; }
+
+        .combo-checks { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+        .chk-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; border: 1px solid #334155; background: #162233; font-size: 12px; cursor: pointer; user-select: none; }
+        .chk-pill input { width: auto; margin: 0; padding: 0; }
 
         .scrip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; width: 100%; }
         .scrip-cell { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #162233; padding: 6px 8px; border-radius: 6px; border: 1px solid #2c3d55; font-size: 12px; }
@@ -49,6 +55,10 @@
         .kpi-val { font-size: 20px; font-weight: 700; margin-top: 5px; }
         .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 3px; }
 
+        .range-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; width: 100%; }
+        .range-box { display: flex; align-items: end; gap: 6px; padding: 8px 10px; border-radius: 7px; border: 1px solid #2c3d55; background: #162233; }
+        .range-box input { width: 68px; padding: 6px 7px; font-size: 12px; }
+
         .two-col { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 16px; }
         .chart-box { height: 290px; background: #0c1420; border: 1px solid #253449; border-radius: 8px; padding: 8px; position: relative; }
         canvas { width: 100%; height: 100%; display: block; }
@@ -56,7 +66,7 @@
         .tab-btn { padding: 6px 12px; background: #0f1826; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; }
         .tab-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
 
-        .table-wrap { overflow-x: auto; max-height: 420px; }
+        .table-wrap { overflow-x: auto; max-height: 440px; }
         table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
         th, td { padding: 8px 9px; border-bottom: 1px solid #253449; text-align: left; }
         th { background: #101928; color: #9fb3cc; font-size: 11px; text-transform: uppercase; position: sticky; top: 0; }
@@ -64,8 +74,12 @@
         .neg { color: #f87171; font-weight: 700; }
         .muted { color: #94a3b8; font-size: 11px; }
         tr.sel-cost td { background: rgba(15, 118, 110, 0.25); font-weight: 700; }
+        .rank-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 800; font-size: 11px; background: #2563eb; color: #fff; }
+        .rank-badge.r1 { background: #15803d; }
         @media (max-width: 1080px) { .two-col { grid-template-columns: 1fr; } }
     </style>
+    <link rel="stylesheet" href="/static/chain/isoquant_theme.css?v=20261221b">
+    <script src="/static/chain/isoquant_theme.js?v=20261221"></script>
 </head>
 <body>
 <div class="container">
@@ -77,6 +91,7 @@
         <a href="/indicators/">Indicators</a>
         <a href="/advanced-strategy/">Strategy Builder</a>
         <a href="/backtesting/" class="active">Backtesting</a>
+        <a href="/option-backtesting/">Option Backtesting</a>
         <a href="/rl-prediction/paper-trading/">Paper Trading</a>
         <a href="/data-centre/">Data Centre</a>
         <a href="/rl-agent/">RL Agent</a>
@@ -85,33 +100,45 @@
 
     <div class="header-row">
         <div>
-            <h1>ISOQUANT Multi-Scenario Backtesting Engine</h1>
-            <div class="sub">Option Data (PCR/OI/Max Pain) · Futures Buildup · Individual Per-Scrip Technicals · Option Strategies + Iron Fly/Butterfly Adjustments · Flexible Broker Cost % · 1D/1W/1M Cumulative &amp; Net P&amp;L</div>
+            <h1>ISOQUANT Multi-Scenario Backtesting Engine &amp; Auto-Optimizer</h1>
+            <div class="sub">Any Custom Timeframe (1m/3m/9m/15m/1h/1d/1w) · Multi-Indicator Combos · KAMA &amp; MFI Exits · Realistic Contract Rollovers · Top-5 Grid Search Optimizer · Flexible Cost %</div>
         </div>
-        <div id="db-pill" class="db-pill {% if not storage_info.pg_ready %}warn{% endif %}">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <a href="/option-backtesting/" class="btn teal" style="padding:8px 13px; font-size:12.5px;">Dedicated Option Strategy Backtesting →</a>
+            <div id="db-pill" class="db-pill {% if not storage_info.pg_ready %}warn{% endif %}">
             {% if storage_info.pg_ready %}
                 PostgreSQL: isoquant_backtest ({{ storage_info.runs_count }} runs)
             {% else %}
                 Backtest Store: Local SQLite Fallback ({{ storage_info.runs_count }} runs) — Run `sudo -u postgres createdb -O banknifty_app isoquant_backtest` to switch to PostgreSQL
             {% endif %}
+            </div>
         </div>
     </div>
 
+    <!-- MAIN BACKTEST CONFIGURATION PANEL -->
     <section class="panel">
+        <!-- 1-Click Quick Multi-Indicator & KAMA/MFI Presets -->
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--iq-border, #2b3a4f);">
+            <strong style="font-size:12px;">1-Click Recipes:</strong>
+            <button type="button" class="teal xs preset-btn" data-preset="st_rsi_kama">⚡ Supertrend + RSI (Entry) + KAMA (SL/Exit)</button>
+            <button type="button" class="sec xs preset-btn" data-preset="ma_kama">📈 MA Crossover (Fast/Slow) + KAMA (SL/Exit)</button>
+            <button type="button" class="sec xs preset-btn" data-preset="st_mfi">📊 Supertrend + MFI (Exhaustion Exit)</button>
+            <button type="button" class="sec xs preset-btn" data-preset="custom_combo">🧩 Custom Multi-Indicator Builder (2+ Indicators)</button>
+        </div>
         <div class="controls">
             <div class="field">
                 <label>Backtest Scenario Category</label>
-                <select id="bt-category" style="min-width:260px;">
-                    <option value="option_strategy">Option Strategy-Wise (Straddle / Strangle / Condor / Butterfly + Adjustments)</option>
+                <select id="bt-category" style="min-width:255px;">
+                    <option value="technical" selected>Technical Indicator-Wise (Single / KAMA / MFI / Multi-Combo)</option>
+                    <option value="option_strategy">Option Strategy-Wise (Straddle / Strangle / Condor / Butterfly + Adj)</option>
                     <option value="option_data">Option Data-Wise (PCR / OI Buildup / Volume / Max Pain)</option>
                     <option value="futures">Futures Positioning-Wise (Long/Short Buildup / Covering)</option>
-                    <option value="technical" selected>Technical Indicator-Wise (Per-Scrip Strategy Supported)</option>
                     <option value="combined">Combined Multi-Factor (Options + Futures + Technicals)</option>
                 </select>
             </div>
             <div class="field">
                 <label>Strategy Rule</label>
-                <select id="bt-strategy" style="min-width:250px;"></select>
+                <select id="bt-strategy" style="min-width:265px;"></select>
             </div>
             <div class="field">
                 <label>Scrip (BANKNIFTY + 11 Banks)</label>
@@ -124,34 +151,51 @@
                 </select>
             </div>
             <div class="field">
-                <label>Timeframe</label>
-                <select id="bt-timeframe">
-                    <option value="5m">5 min</option>
-                    <option value="15m">15 min</option>
-                    <option value="1h" selected>1 hour</option>
-                    <option value="1d">1 day</option>
-                </select>
+                <label>Candle Timeframe (Type Any: e.g. 3m, 9m, 15m, 1h, 1d, 1w)</label>
+                <input type="text" id="bt-timeframe" value="1h" placeholder="e.g. 3m, 9m, 1h, 1d" style="width:185px;">
+                <div class="tf-presets">
+                    <button type="button" class="sec xs tf-btn" data-tf="1m">1m</button>
+                    <button type="button" class="sec xs tf-btn" data-tf="3m">3m</button>
+                    <button type="button" class="sec xs tf-btn" data-tf="5m">5m</button>
+                    <button type="button" class="sec xs tf-btn" data-tf="9m">9m</button>
+                    <button type="button" class="sec xs tf-btn" data-tf="15m">15m</button>
+                    <button type="button" class="sec xs tf-btn" data-tf="30m">30m</button>
+                    <button type="button" class="sec xs tf-btn active-tf" data-tf="1h">1h</button>
+                    <button type="button" class="sec xs tf-btn" data-tf="1d">1d</button>
+                    <button type="button" class="sec xs tf-btn" data-tf="1w">1w</button>
+                </div>
             </div>
             <div class="field">
-                <label>Report Horizon</label>
+                <label>Backtest Date Window (Horizon)</label>
                 <select id="bt-horizon">
                     <option value="1d">1 Day (Latest Session)</option>
                     <option value="1w">1 Week (Last 7 Days)</option>
-                    <option value="1m" selected>1 Month (Last 31 Days)</option>
-                    <option value="3m">3 Months (Full Active Contract)</option>
+                    <option value="1m">1 Month (Last 31 Days)</option>
+                    <option value="3m" selected>3 Months (Last 95 Days)</option>
+                    <option value="6m">6 Months (Full 1m History)</option>
                     <option value="custom">Custom Date Range</option>
                 </select>
             </div>
             <div class="field">
-                <label>Capital (₹)</label>
-                <input type="number" id="bt-capital" value="200000" step="25000" min="10000" style="width:115px;">
+                <label>Exit / Stop-Loss Rule (KAMA / MFI / Signal)</label>
+                <select id="bt-exit-rule" style="min-width:255px;">
+                    <option value="signal_flip" selected>Strategy Signal Flip / Flat (Default)</option>
+                    <option value="kama_exit">KAMA Trailing Stop-Loss / Exit</option>
+                    <option value="mfi_exit">MFI Exhaustion Exit (OB / OS)</option>
+                    <option value="kama_or_mfi_exit">KAMA SL OR MFI Exit (First Trigger)</option>
+                    <option value="kama_and_mfi_exit">KAMA SL + MFI Confirmed Exit (Both)</option>
+                </select>
             </div>
             <div class="field">
-                <label>Flexible Trading Cost % (Round-Trip)</label>
-                <input type="number" id="bt-cost" value="0.14" step="0.01" min="0" max="2" style="width:95px;">
+                <label>Capital (₹)</label>
+                <input type="number" id="bt-capital" value="200000" step="25000" min="10000" style="width:110px;">
+            </div>
+            <div class="field">
+                <label>Flexible Trading Cost % (RT)</label>
+                <input type="number" id="bt-cost" value="0.11" step="0.01" min="0" max="2" style="width:90px;">
                 <div class="cost-presets">
-                    <button type="button" class="sec xs cost-btn active-cost" data-cost="0.14">0.14%</button>
-                    <button type="button" class="sec xs cost-btn" data-cost="0.10">0.10%</button>
+                    <button type="button" class="sec xs cost-btn" data-cost="0.14">0.14%</button>
+                    <button type="button" class="sec xs cost-btn active-cost" data-cost="0.11">0.11%</button>
                     <button type="button" class="sec xs cost-btn" data-cost="0.08">0.08%</button>
                     <button type="button" class="sec xs cost-btn" data-cost="0.06">0.06%</button>
                 </div>
@@ -168,6 +212,37 @@
         <div id="custom-date-row" class="opt-row">
             <div class="field"><label>Start Date</label><input type="date" id="bt-start-date"></div>
             <div class="field"><label>End Date</label><input type="date" id="bt-end-date"></div>
+        </div>
+
+        <!-- Custom Indicator Parameters Row (dynamically tailored to active strategy) -->
+        <div id="ind-params-row" class="opt-row show">
+            <div id="ind-params-fields" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end; width:100%;"></div>
+        </div>
+
+        <!-- KAMA / MFI Exit Parameters Row (visible when KAMA or MFI exit selected) -->
+        <div id="exit-params-row" class="opt-row">
+            <strong style="width:100%; font-size:12.5px;">KAMA &amp; MFI Position Exit Parameters:</strong>
+            <div class="field"><label>KAMA ER Period</label><input type="number" id="ex-kama-er" value="10" min="2" max="100" style="width:85px;"></div>
+            <div class="field"><label>KAMA Fast</label><input type="number" id="ex-kama-fast" value="2" min="1" max="30" style="width:75px;"></div>
+            <div class="field"><label>KAMA Slow</label><input type="number" id="ex-kama-slow" value="30" min="5" max="150" style="width:75px;"></div>
+            <div class="field"><label>MFI Period</label><input type="number" id="ex-mfi-period" value="14" min="2" max="60" style="width:80px;"></div>
+            <div class="field"><label>MFI Exit OB (Long Exit ≥)</label><input type="number" id="ex-mfi-ob" value="80" min="50" max="98" style="width:95px;"></div>
+            <div class="field"><label>MFI Exit OS (Short Exit ≤)</label><input type="number" id="ex-mfi-os" value="20" min="2" max="50" style="width:95px;"></div>
+        </div>
+
+        <!-- Multi-Indicator Combination Builder Row -->
+        <div id="combo-row" class="opt-row">
+            <div style="width:100%; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <strong style="font-size:13px;">Multi-Indicator Combination Builder (Select 2 or More Indicators Together)</strong>
+                <div class="field" style="flex-direction:row; align-items:center; gap:8px;">
+                    <label style="margin:0;">Combine Rule:</label>
+                    <select id="bt-combo-mode">
+                        <option value="all" selected>ALL Selected Indicators Must Agree (Strict AND)</option>
+                        <option value="majority">Majority Vote (≥ 50% Agree)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="combo-checks" id="combo-checks"></div>
         </div>
 
         <!-- Option Strategy Adjustment Controls -->
@@ -189,14 +264,79 @@
         <!-- Per-Scrip Custom Strategy Matrix (when ALL + technical) -->
         <div id="per-scrip-row" class="opt-row">
             <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
-                <strong style="font-size:13px; color:#bae6fd;">Individual Strategy Per Scrip (Customize each BANKNIFTY &amp; banking stock separately!)</strong>
+                <strong style="font-size:13px;">Individual Strategy Per Scrip (Customize each BANKNIFTY &amp; banking stock separately!)</strong>
                 <button type="button" class="sec xs" id="btn-reset-perscrip">Apply Main Strategy to All 12</button>
             </div>
             <div class="scrip-grid" id="per-scrip-grid"></div>
         </div>
 
-        <div id="bt-status" class="status-bar">Select a scenario, flexible trading cost %, and click <strong>Run &amp; Save Backtest</strong>.</div>
+        <div id="bt-status" class="status-bar">Select any timeframe, indicator(s), KAMA/MFI exit rule, and click <strong>Run &amp; Save Backtest</strong> — or use the <strong>Auto-Optimizer</strong> below to discover the Top 5 best setups automatically!</div>
         <div class="kpi-grid" id="bt-kpis"></div>
+    </section>
+
+    <!-- AUTO-OPTIMIZER: MULTI-TIMEFRAME & PARAMETER RANGE TOP-5 FINDER -->
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2>Auto-Optimizer — Complex Parameter Range &amp; Multi-Timeframe Grid Search (Top 5 Best Results)</h2>
+                <div class="muted">Tests your selected category &amp; strategy (e.g. Fast MA 5–100 × Slow MA 10–250, Supertrend, KAMA, MFI, Multi-Indicator Combo, Futures, Option Data, or Option Strategies) across multiple timeframes with 70/30 In-Sample / Out-of-Sample scoring.</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <button type="button" class="teal" id="btn-run-optimize">Run Auto-Optimizer (Find Top 5)</button>
+                <button type="button" class="sec xs" id="btn-opt-csv" style="display:none;">Download Top-5 CSV</button>
+            </div>
+        </div>
+
+        <div class="controls" style="margin-bottom:10px;">
+            <div class="field">
+                <label>Timeframes to Test (comma-separated — any custom TF!)</label>
+                <input type="text" id="opt-timeframes" value="5m, 9m, 15m, 30m, 1h, 1d" style="width:270px;">
+            </div>
+            <div class="field">
+                <label>Min Trades Filter</label>
+                <input type="number" id="opt-min-trades" value="3" min="1" max="50" style="width:85px;">
+            </div>
+            <div class="field">
+                <label>Top Results</label>
+                <input type="number" id="opt-top-k" value="5" min="3" max="15" style="width:75px;">
+            </div>
+            <div class="field" id="opt-exits-wrap">
+                <label>Exit Rules to Compare</label>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    <label class="chk-pill"><input type="checkbox" class="opt-exit-chk" value="signal_flip" checked> Signal Flip</label>
+                    <label class="chk-pill"><input type="checkbox" class="opt-exit-chk" value="kama_exit" checked> KAMA Exit</label>
+                    <label class="chk-pill"><input type="checkbox" class="opt-exit-chk" value="mfi_exit"> MFI Exit</label>
+                    <label class="chk-pill"><input type="checkbox" class="opt-exit-chk" value="kama_or_mfi_exit"> KAMA or MFI</label>
+                </div>
+            </div>
+        </div>
+
+        <div id="opt-ranges-grid" class="range-grid" style="margin-bottom:10px;"></div>
+        <div id="opt-status" class="status-bar" style="margin-top:6px;">Configure your parameter ranges above (updates automatically when you change Category/Strategy) and click <strong>Run Auto-Optimizer (Find Top 5)</strong>.</div>
+
+        <div class="table-wrap" style="margin-top:10px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Timeframe</th>
+                        <th>Best Parameters &amp; Exit Rule</th>
+                        <th>Full Net %</th>
+                        <th>Out-of-Sample (30%) %</th>
+                        <th>Net ₹</th>
+                        <th>Trades</th>
+                        <th>Win Rate</th>
+                        <th>Profit Factor</th>
+                        <th>Max DD</th>
+                        <th>Score</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="opt-tbody">
+                    <tr><td colspan="12" class="muted">Click "Run Auto-Optimizer (Find Top 5)" to rank the best parameter + timeframe combinations.</td></tr>
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <div class="two-col">
@@ -222,7 +362,10 @@
 
     <section class="panel">
         <div class="panel-head">
-            <h2>1-Day / 1-Week / 1-Month Cumulative &amp; Net P&amp;L Breakdown</h2>
+            <div>
+                <h2>1-Day / 1-Week / 1-Month Cumulative &amp; Net P&amp;L Breakdown</h2>
+                <div class="muted">Closed trades grouped by exit date (Carry Overnight trades show their full multi-day holding return on exit day; futures contract rollovers close &amp; re-open cleanly with cost).</div>
+            </div>
             <div class="tabs">
                 <button type="button" class="tab-btn active" data-period="daily">Daily Breakdown</button>
                 <button type="button" class="tab-btn" data-period="weekly">Weekly Breakdown</button>
@@ -240,13 +383,13 @@
 
     <section class="panel">
         <div class="panel-head">
-            <h2>Trade-by-Trade Log (With Adjustments &amp; Cumulative Net %)</h2>
+            <h2>Trade-by-Trade Log (With Hold Duration, Contract Rollovers &amp; Cumulative Net %)</h2>
             <span class="muted" id="trades-count">0 trades</span>
         </div>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>#</th><th>Scrip</th><th>Strategy</th><th>Direction / Legs</th><th>Entry (IST)</th><th>Exit (IST)</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Cum Net %</th><th>Net ₹</th><th>Adjustments / Notes</th></tr></thead>
-                <tbody id="trades-tbody"><tr><td colspan="12" class="muted">No trades yet.</td></tr></tbody>
+                <thead><tr><th>#</th><th>Scrip</th><th>Strategy</th><th>Direction / Legs</th><th>Entry (IST)</th><th>Exit (IST)</th><th>Entry → Exit ₹</th><th>Gross %</th><th>Cost %</th><th>Net %</th><th>Cum Net %</th><th>Net ₹</th><th>Hold / Contract / Notes</th></tr></thead>
+                <tbody id="trades-tbody"><tr><td colspan="13" class="muted">No trades yet.</td></tr></tbody>
             </table>
         </div>
     </section>
@@ -258,8 +401,8 @@
         </div>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>ID</th><th>Created</th><th>Run Name</th><th>Horizon</th><th>Cost %</th><th>Trades</th><th>WR %</th><th>Gross %</th><th>Net %</th><th>Net ₹</th><th>Max DD</th><th>CSV</th></tr></thead>
-                <tbody id="history-tbody"><tr><td colspan="12" class="muted">Loading saved runs...</td></tr></tbody>
+                <thead><tr><th>ID</th><th>Created</th><th>Run Name</th><th>Timeframe</th><th>Date Horizon</th><th>Cost %</th><th>Trades</th><th>WR %</th><th>Gross %</th><th>Net %</th><th>Net ₹</th><th>Max DD</th><th>CSV</th></tr></thead>
+                <tbody id="history-tbody"><tr><td colspan="13" class="muted">Loading saved runs...</td></tr></tbody>
             </table>
         </div>
     </section>
@@ -268,49 +411,323 @@
 <script>
 const CATALOG = {{ catalog_json|safe }};
 const SYMBOLS = {{ supported_symbols|safe }};
+const HORIZON_LABELS = CATALOG.horizon_labels || {"1d":"1 Day","1w":"1 Week","1m":"1 Month","3m":"3 Months","6m":"6 Months","custom":"Custom Range"};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
 const fmtPct = (v, d=2) => v == null ? "—" : `<span class="${Number(v)>=0?'pos':'neg'}">${Number(v)>=0?'+':''}${Number(v).toFixed(d)}%</span>`;
 const fmtInr = v => v == null ? "—" : `<span class="${Number(v)>=0?'pos':'neg'}">${Number(v)>=0?'+':''}₹${Number(v).toLocaleString("en-IN",{maximumFractionDigits:0})}</span>`;
 
 let CURRENT_RESULT = null;
 let CURRENT_PERIOD = "daily";
+let LAST_OPT_RESULT = null;
+
+// Build Multi-Indicator Combo Checkboxes
+function buildComboCheckboxes() {
+    const box = document.getElementById("combo-checks");
+    const inds = CATALOG.combo_indicators || {};
+    const defaults = new Set(["supertrend", "rsi_trend"]);
+    box.innerHTML = Object.entries(inds).map(([k, lbl]) => `
+        <label class="chk-pill">
+            <input type="checkbox" class="combo-ind-chk" value="${esc(k)}" ${defaults.has(k) ? "checked" : ""}>
+            <span>${esc(lbl)}</span>
+        </label>
+    `).join("");
+    box.querySelectorAll(".combo-ind-chk").forEach(el => el.addEventListener("change", () => {
+        renderIndicatorParamFields();
+        renderOptimizerRanges();
+    }));
+}
+
+function getSelectedComboIndicators() {
+    return Array.from(document.querySelectorAll(".combo-ind-chk:checked")).map(x => x.value);
+}
+
+// Dynamic Single-Run Parameter Fields
+function renderIndicatorParamFields(overrideParams = null) {
+    const cat = document.getElementById("bt-category").value;
+    const strat = document.getElementById("bt-strategy").value;
+    const row = document.getElementById("ind-params-row");
+    const box = document.getElementById("ind-params-fields");
+    const p = overrideParams || {};
+
+    if (cat === "option_strategy") {
+        row.classList.remove("show");
+        box.innerHTML = "";
+        return;
+    }
+    row.classList.add("show");
+    const parts = [];
+    const numF = (id, lbl, def, step="1", min="1", max="500") =>
+        `<div class="field"><label>${lbl}</label><input type="number" data-param="${id}" value="${p[id] ?? def}" step="${step}" min="${min}" max="${max}" style="width:88px;"></div>`;
+
+    const need = new Set();
+    if (cat === "technical") {
+        if (strat === "multi_indicator") {
+            getSelectedComboIndicators().forEach(k => need.add(k));
+        } else {
+            need.add(strat);
+        }
+    } else if (cat === "futures") {
+        need.add("fut_oi");
+    } else if (cat === "option_data") {
+        need.add("opt_" + strat);
+    } else if (cat === "combined") {
+        need.add("supertrend"); need.add("opt_pcr");
+    }
+
+    if (need.has("ma_crossover")) {
+        const mt = p.ma_type || "ema";
+        parts.push(`<div class="field"><label>MA Type</label><select data-param="ma_type"><option value="ema" ${mt==='ema'?'selected':''}>EMA</option><option value="sma" ${mt==='sma'?'selected':''}>SMA</option></select></div>`);
+        parts.push(numF("ma_fast", "Fast MA", 9, "1", "2", "200"));
+        parts.push(numF("ma_slow", "Slow MA", 21, "1", "3", "400"));
+    }
+    if (need.has("ema_crossover")) {
+        parts.push(numF("ma_fast", "Fast EMA", 9, "1", "2", "100"));
+        parts.push(numF("ma_slow", "Mid EMA", 21, "1", "3", "200"));
+        parts.push(numF("ma_trend", "Trend EMA", 50, "1", "10", "300"));
+    }
+    if (need.has("supertrend") || need.has("adx_trend_filter")) {
+        parts.push(numF("st_period", "Supertrend Period", 10, "1", "3", "50"));
+        parts.push(numF("st_mult", "Supertrend Mult", 3.0, "0.2", "0.5", "8"));
+    }
+    if (need.has("kama_trend") || need.has("kama")) {
+        parts.push(numF("kama_er", "KAMA ER Period", 10, "1", "2", "100"));
+        parts.push(numF("kama_fast", "KAMA Fast", 2, "1", "1", "30"));
+        parts.push(numF("kama_slow", "KAMA Slow", 30, "1", "5", "150"));
+    }
+    if (need.has("mfi_reversion") || need.has("mfi")) {
+        parts.push(numF("mfi_period", "MFI Period", 14, "1", "2", "60"));
+        parts.push(numF("mfi_ob", "MFI Overbought", 80, "1", "55", "98"));
+        parts.push(numF("mfi_os", "MFI Oversold", 20, "1", "2", "45"));
+    }
+    if (need.has("rsi_mean_reversion") || need.has("rsi") || need.has("rsi_trend")) {
+        parts.push(numF("rsi_period", "RSI Period", 14, "1", "2", "60"));
+        parts.push(numF("rsi_ob", "RSI Overbought", need.has("rsi_trend") ? 75 : 68, "1", "55", "95"));
+        parts.push(numF("rsi_os", "RSI Oversold", need.has("rsi_trend") ? 25 : 32, "1", "5", "45"));
+    }
+    if (need.has("macd_crossover") || need.has("macd")) {
+        parts.push(numF("macd_fast", "MACD Fast", 12, "1", "2", "50"));
+        parts.push(numF("macd_slow", "MACD Slow", 26, "1", "5", "100"));
+        parts.push(numF("macd_signal", "MACD Signal", 9, "1", "2", "40"));
+    }
+    if (need.has("vwap_bollinger") || need.has("bollinger")) {
+        parts.push(numF("bb_period", "BB Period", 20, "1", "5", "100"));
+        parts.push(numF("bb_std", "BB StdDev", 2.0, "0.2", "0.5", "5"));
+    }
+    if (need.has("adx_trend_filter") || need.has("adx")) {
+        parts.push(numF("adx_period", "ADX Period", 14, "1", "5", "50"));
+        parts.push(numF("adx_thresh", "ADX Min Trend", 22, "1", "10", "50"));
+    }
+    if (need.has("fut_oi")) {
+        parts.push(numF("oi_thresh_pct", "Min OI Δ %", strat === "oi_breakout" ? 0.25 : 0.0, "0.05", "0", "5"));
+        parts.push(numF("px_thresh_pct", "Min Price Δ %", 0.0, "0.05", "0", "3"));
+    }
+    if (need.has("opt_pcr_extremes") || need.has("opt_pcr")) {
+        parts.push(numF("pcr_high", "PCR Bullish ≥", 1.15, "0.05", "0.8", "2.5"));
+        parts.push(numF("pcr_low", "PCR Bearish ≤", 0.72, "0.05", "0.3", "1.2"));
+    }
+    if (need.has("opt_max_pain_magnet")) {
+        parts.push(numF("mp_dist_pct", "Max Pain Dist %", 0.65, "0.1", "0.1", "5"));
+    }
+    if (need.has("opt_option_volume_spike")) {
+        parts.push(numF("vol_share_thresh", "CE/PE Vol Share", 0.58, "0.02", "0.51", "0.9"));
+    }
+    if (!parts.length) {
+        parts.push(`<span class="muted">Using default parameters for this rule.</span>`);
+    }
+    box.innerHTML = parts.join("");
+}
+
+function collectIndicatorParams() {
+    const out = {};
+    document.querySelectorAll("#ind-params-fields [data-param]").forEach(el => {
+        const k = el.dataset.param;
+        out[k] = el.tagName === "SELECT" ? el.value : Number(el.value);
+    });
+    const exRule = document.getElementById("bt-exit-rule").value;
+    if (exRule !== "signal_flip") {
+        out.exit_kama_er = Number(document.getElementById("ex-kama-er").value || 10);
+        out.exit_kama_fast = Number(document.getElementById("ex-kama-fast").value || 2);
+        out.exit_kama_slow = Number(document.getElementById("ex-kama-slow").value || 30);
+        out.exit_mfi_period = Number(document.getElementById("ex-mfi-period").value || 14);
+        out.exit_mfi_ob = Number(document.getElementById("ex-mfi-ob").value || 80);
+        out.exit_mfi_os = Number(document.getElementById("ex-mfi-os").value || 20);
+    }
+    return out;
+}
+
+// Dynamic Optimizer Range Inputs for ALL 4 Sections
+function renderOptimizerRanges() {
+    const cat = document.getElementById("bt-category").value;
+    const strat = document.getElementById("bt-strategy").value;
+    const grid = document.getElementById("opt-ranges-grid");
+    document.getElementById("opt-exits-wrap").style.display = (cat === "option_strategy") ? "none" : "flex";
+
+    const rBox = (key, title, mn, mx, st) => `
+        <div class="range-box" data-rkey="${key}">
+            <div class="field"><label><strong>${title}</strong> Min</label><input type="number" class="r-min" value="${mn}" step="${st}"></div>
+            <div class="field"><label>Max</label><input type="number" class="r-max" value="${mx}" step="${st}"></div>
+            <div class="field"><label>Step</label><input type="number" class="r-step" value="${st}" step="${st}"></div>
+        </div>
+    `;
+
+    const boxes = [];
+    if (cat === "technical") {
+        if (strat === "ma_crossover") {
+            boxes.push(`<div class="range-box"><div class="field"><label><strong>MA Type</strong></label><select id="opt-ma-types"><option value="ema,sma" selected>Test Both EMA &amp; SMA</option><option value="ema">EMA Only</option><option value="sma">SMA Only</option></select></div></div>`);
+            boxes.push(rBox("ma_fast", "Fast MA", 5, 100, 5));
+            boxes.push(rBox("ma_slow", "Slow MA", 10, 250, 10));
+        } else if (strat === "ema_crossover") {
+            boxes.push(rBox("ma_fast", "Fast EMA", 5, 25, 5));
+            boxes.push(rBox("ma_slow", "Mid EMA", 15, 60, 10));
+            boxes.push(rBox("ma_trend", "Trend EMA", 40, 150, 20));
+        } else if (strat === "supertrend") {
+            boxes.push(rBox("st_period", "ST Period", 7, 21, 2));
+            boxes.push(rBox("st_mult", "ST Mult", 1.5, 4.5, 0.5));
+        } else if (strat === "kama_trend") {
+            boxes.push(rBox("kama_er", "KAMA ER", 6, 20, 2));
+            boxes.push(rBox("kama_fast", "KAMA Fast", 2, 6, 2));
+            boxes.push(rBox("kama_slow", "KAMA Slow", 20, 50, 10));
+        } else if (strat === "mfi_reversion") {
+            boxes.push(rBox("mfi_period", "MFI Period", 8, 22, 2));
+            boxes.push(rBox("mfi_ob", "MFI OB", 70, 90, 5));
+            boxes.push(rBox("mfi_os", "MFI OS", 10, 35, 5));
+        } else if (strat === "rsi_mean_reversion") {
+            boxes.push(rBox("rsi_period", "RSI Period", 7, 21, 2));
+            boxes.push(rBox("rsi_ob", "RSI OB", 65, 85, 5));
+            boxes.push(rBox("rsi_os", "RSI OS", 15, 35, 5));
+        } else if (strat === "macd_crossover") {
+            boxes.push(rBox("macd_fast", "MACD Fast", 6, 16, 2));
+            boxes.push(rBox("macd_slow", "MACD Slow", 18, 36, 4));
+            boxes.push(rBox("macd_signal", "MACD Signal", 5, 13, 2));
+        } else if (strat === "vwap_bollinger") {
+            boxes.push(rBox("bb_period", "BB Period", 12, 30, 3));
+            boxes.push(rBox("bb_std", "BB Std", 1.5, 3.0, 0.5));
+        } else if (strat === "adx_trend_filter") {
+            boxes.push(rBox("adx_thresh", "ADX Min", 16, 32, 4));
+            boxes.push(rBox("st_period", "ST Period", 7, 17, 2));
+            boxes.push(rBox("st_mult", "ST Mult", 2.0, 4.0, 0.5));
+        } else if (strat === "multi_indicator") {
+            const sel = new Set(getSelectedComboIndicators());
+            if (sel.has("ma_crossover")) {
+                boxes.push(rBox("ma_fast", "Fast MA", 5, 50, 10));
+                boxes.push(rBox("ma_slow", "Slow MA", 20, 150, 25));
+            }
+            if (sel.has("supertrend")) {
+                boxes.push(rBox("st_period", "ST Period", 7, 17, 3));
+                boxes.push(rBox("st_mult", "ST Mult", 2.0, 4.0, 0.5));
+            }
+            if (sel.has("kama")) {
+                boxes.push(rBox("kama_er", "KAMA ER", 8, 18, 5));
+                boxes.push(rBox("kama_slow", "KAMA Slow", 20, 40, 10));
+            }
+            if (sel.has("mfi")) {
+                boxes.push(rBox("mfi_period", "MFI Period", 10, 18, 4));
+                boxes.push(rBox("mfi_ob", "MFI OB", 75, 85, 5));
+                boxes.push(rBox("mfi_os", "MFI OS", 15, 25, 5));
+            }
+            if (sel.has("rsi") || sel.has("rsi_trend")) {
+                boxes.push(rBox("rsi_period", "RSI Period", 10, 18, 4));
+                boxes.push(rBox("rsi_ob", "RSI OB", 65, 80, 5));
+                boxes.push(rBox("rsi_os", "RSI OS", 20, 35, 5));
+            }
+        }
+    } else if (cat === "futures") {
+        boxes.push(rBox("oi_thresh_pct", "Min OI Δ %", 0.0, 1.0, 0.2));
+        boxes.push(rBox("px_thresh_pct", "Min Px Δ %", 0.0, 0.5, 0.1));
+    } else if (cat === "option_data") {
+        if (strat === "max_pain_magnet") {
+            boxes.push(rBox("mp_dist_pct", "Max Pain Dist %", 0.3, 1.5, 0.2));
+        } else if (strat === "option_volume_spike") {
+            boxes.push(rBox("vol_share_thresh", "Vol Share", 0.52, 0.68, 0.04));
+        } else {
+            boxes.push(rBox("pcr_high", "PCR High", 1.0, 1.35, 0.05));
+            boxes.push(rBox("pcr_low", "PCR Low", 0.60, 0.90, 0.05));
+        }
+    } else if (cat === "option_strategy") {
+        boxes.push(rBox("sl_pct", "Stop-Loss %", 25, 55, 15));
+        boxes.push(rBox("target_pct", "Target %", 35, 75, 20));
+        boxes.push(rBox("breach_pct", "Breach %", 0.6, 1.4, 0.4));
+    } else if (cat === "combined") {
+        boxes.push(rBox("st_period", "ST Period", 7, 17, 3));
+        boxes.push(rBox("st_mult", "ST Mult", 2.0, 4.0, 0.5));
+        boxes.push(rBox("pcr_high", "PCR High", 1.0, 1.25, 0.1));
+    }
+    grid.innerHTML = boxes.join("") || `<span class="muted">Sweeps selected timeframes &amp; exit rules automatically.</span>`;
+}
+
+function collectOptimizerRanges() {
+    const out = {};
+    document.querySelectorAll("#opt-ranges-grid .range-box[data-rkey]").forEach(box => {
+        const k = box.dataset.rkey;
+        out[k] = {
+            min: Number(box.querySelector(".r-min").value),
+            max: Number(box.querySelector(".r-max").value),
+            step: Number(box.querySelector(".r-step").value),
+        };
+    });
+    const maSel = document.getElementById("opt-ma-types");
+    if (maSel) out.ma_types = maSel.value.split(",");
+    return out;
+}
 
 function populateStrategies() {
     const cat = document.getElementById("bt-category").value;
     const strats = (CATALOG[cat] && CATALOG[cat].strategies) || {};
     const sel = document.getElementById("bt-strategy");
+    const prev = sel.value;
     sel.innerHTML = Object.entries(strats).map(([k, lbl]) => `<option value="${esc(k)}">${esc(lbl)}</option>`).join("");
+    if (strats[prev]) sel.value = prev;
     document.getElementById("adjustment-row").classList.toggle("show", cat === "option_strategy");
-    updatePerScripVisibility();
+    updateSubPanels();
 }
 
-function updatePerScripVisibility() {
+function updateSubPanels() {
     const cat = document.getElementById("bt-category").value;
+    const strat = document.getElementById("bt-strategy").value;
     const sym = document.getElementById("bt-symbol").value;
-    const show = (sym === "ALL" && cat === "technical");
-    document.getElementById("per-scrip-row").classList.toggle("show", show);
-    if (show && !document.getElementById("per-scrip-grid").children.length) {
+    const exRule = document.getElementById("bt-exit-rule").value;
+    document.getElementById("combo-row").classList.toggle("show", cat === "technical" && strat === "multi_indicator");
+    document.getElementById("exit-params-row").classList.toggle("show", cat !== "option_strategy" && exRule !== "signal_flip");
+
+    const showPerScrip = (sym === "ALL" && cat === "technical" && strat !== "multi_indicator");
+    document.getElementById("per-scrip-row").classList.toggle("show", showPerScrip);
+    if (showPerScrip && !document.getElementById("per-scrip-grid").children.length) {
         const strats = CATALOG.technical.strategies;
-        const mainS = document.getElementById("bt-strategy").value;
         document.getElementById("per-scrip-grid").innerHTML = SYMBOLS.map(s => `
             <div class="scrip-cell">
                 <strong>${esc(s)}</strong>
                 <select data-scrip="${esc(s)}">
-                    ${Object.entries(strats).map(([k, lbl]) => `<option value="${esc(k)}" ${k===mainS?'selected':''}>${esc(k)}</option>`).join("")}
+                    ${Object.entries(strats).filter(([k]) => k !== "multi_indicator").map(([k]) => `<option value="${esc(k)}" ${k===strat?'selected':''}>${esc(k)}</option>`).join("")}
                 </select>
             </div>
         `).join("");
     }
+    renderIndicatorParamFields();
+    renderOptimizerRanges();
 }
 
 document.getElementById("bt-category").addEventListener("change", populateStrategies);
-document.getElementById("bt-symbol").addEventListener("change", updatePerScripVisibility);
+document.getElementById("bt-strategy").addEventListener("change", updateSubPanels);
+document.getElementById("bt-symbol").addEventListener("change", updateSubPanels);
+document.getElementById("bt-exit-rule").addEventListener("change", updateSubPanels);
 document.getElementById("bt-horizon").addEventListener("change", () => {
     document.getElementById("custom-date-row").classList.toggle("show", document.getElementById("bt-horizon").value === "custom");
 });
 document.getElementById("btn-reset-perscrip").addEventListener("click", () => {
     const mainS = document.getElementById("bt-strategy").value;
     document.querySelectorAll("#per-scrip-grid select").forEach(s => { s.value = mainS; });
+});
+
+document.querySelectorAll(".tf-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.getElementById("bt-timeframe").value = btn.dataset.tf;
+        document.querySelectorAll(".tf-btn").forEach(b => b.classList.remove("active-tf"));
+        btn.classList.add("active-tf");
+    });
+});
+document.getElementById("bt-timeframe").addEventListener("input", () => {
+    const v = document.getElementById("bt-timeframe").value.trim().toLowerCase();
+    document.querySelectorAll(".tf-btn").forEach(b => b.classList.toggle("active-tf", b.dataset.tf === v));
 });
 
 document.querySelectorAll(".cost-btn").forEach(btn => {
@@ -322,7 +739,11 @@ document.querySelectorAll(".cost-btn").forEach(btn => {
 });
 
 function drawEquityCurve(curve) {
+    const pal = (window.ISOQUANT_THEME && window.ISOQUANT_THEME.getChartPalette)
+        ? window.ISOQUANT_THEME.getChartPalette()
+        : { bg: "#0c1420", axisText: "#94a3b8", zeroLine: "#334155", t0Curve: "#38bdf8", profit: "#22c55e", loss: "#f87171" };
     const canvas = document.getElementById("bt-equity-canvas");
+    canvas._iqLastCurve = curve;
     const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
@@ -330,9 +751,10 @@ function drawEquityCurve(curve) {
     canvas.height = Math.max(200, rect.height * dpr);
     ctx.scale(dpr, dpr);
     const W = rect.width, H = rect.height;
-    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, W, H);
     if (!curve || curve.length < 2) {
-        ctx.fillStyle = "#94a3b8";
+        ctx.fillStyle = pal.axisText;
         ctx.font = "13px Arial";
         ctx.fillText("Not enough trades to plot cumulative curve.", 20, H / 2);
         return;
@@ -344,33 +766,33 @@ function drawEquityCurve(curve) {
     const xAt = i => padL + (i / (curve.length - 1)) * (W - padL - padR);
     const yAt = v => padT + ((maxV - v) / span) * (H - padT - padB);
 
-    // Zero line
-    ctx.strokeStyle = "#334155";
+    ctx.strokeStyle = pal.zeroLine;
     ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(padL, yAt(0)); ctx.lineTo(W - padR, yAt(0)); ctx.stroke();
     ctx.setLineDash([]);
 
-    // Gross curve (blue dashed)
-    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.6; ctx.setLineDash([5, 3]);
+    ctx.strokeStyle = pal.t0Curve; ctx.lineWidth = 1.7; ctx.setLineDash([5, 3]);
     ctx.beginPath();
     curve.forEach((p, i) => i === 0 ? ctx.moveTo(xAt(i), yAt(p.cum_gross_pct)) : ctx.lineTo(xAt(i), yAt(p.cum_gross_pct)));
     ctx.stroke(); ctx.setLineDash([]);
 
-    // Net curve (green/red solid)
     const lastNet = curve[curve.length - 1].cum_net_pct;
-    ctx.strokeStyle = lastNet >= 0 ? "#22c55e" : "#f87171"; ctx.lineWidth = 2.4;
+    ctx.strokeStyle = lastNet >= 0 ? pal.profit : pal.loss; ctx.lineWidth = 2.4;
     ctx.beginPath();
     curve.forEach((p, i) => i === 0 ? ctx.moveTo(xAt(i), yAt(p.cum_net_pct)) : ctx.lineTo(xAt(i), yAt(p.cum_net_pct)));
     ctx.stroke();
 
-    // Axis labels
-    ctx.fillStyle = "#94a3b8"; ctx.font = "11px Arial";
+    ctx.fillStyle = pal.axisText; ctx.font = "11px Arial";
     [maxV, (maxV + minV) / 2, minV].forEach(v => ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(2)}%`, 4, yAt(v) + 4));
     ctx.fillText(curve[0].time.slice(0, 10), padL, H - 8);
     ctx.fillText(curve[curve.length - 1].time.slice(0, 10), W - padR - 72, H - 8);
-    ctx.fillStyle = "#38bdf8"; ctx.fillText("--- Gross Cum %", padL + 8, 14);
-    ctx.fillStyle = lastNet >= 0 ? "#4ade80" : "#f87171"; ctx.fillText("━━ Net Cum % (after cost)", padL + 120, 14);
+    ctx.fillStyle = pal.t0Curve; ctx.fillText("--- Gross Cum %", padL + 8, 14);
+    ctx.fillStyle = lastNet >= 0 ? pal.profit : pal.loss; ctx.fillText("━━ Net Cum % (after cost)", padL + 120, 14);
 }
+window.addEventListener("isoquant:themechange", () => {
+    const cv = document.getElementById("bt-equity-canvas");
+    if (cv && cv._iqLastCurve) drawEquityCurve(cv._iqLastCurve);
+});
 
 function renderPeriodTable() {
     if (!CURRENT_RESULT) return;
@@ -399,7 +821,7 @@ function renderResult(d) {
         <div class="kpi"><div class="kpi-lbl">Gross P&amp;L (Before Cost)</div><div class="kpi-val">${fmtPct(m.gross_pnl_pct)}</div><div class="kpi-sub">Total Trading Cost: <span class="neg">-${Number(m.cost_pnl_pct).toFixed(3)}%</span></div></div>
         <div class="kpi"><div class="kpi-lbl">Win Rate &amp; Trades</div><div class="kpi-val">${m.win_rate_pct!=null?m.win_rate_pct+'%':'—'}</div><div class="kpi-sub">${m.wins}W / ${m.losses}L (${m.total_trades} total)</div></div>
         <div class="kpi"><div class="kpi-lbl">Profit Factor</div><div class="kpi-val">${m.profit_factor ?? 0}</div><div class="kpi-sub">Max Drawdown: <span class="neg">-${Number(m.max_drawdown_pct||0).toFixed(2)}%</span></div></div>
-        <div class="kpi"><div class="kpi-lbl">Saved Run ID</div><div class="kpi-val">#${d.run_id ?? "—"}</div><div class="kpi-sub">${esc(d.storage_backend || "saved")}</div></div>
+        <div class="kpi"><div class="kpi-lbl">Timeframe / Horizon</div><div class="kpi-val">${esc(d.params.timeframe)} · ${esc(d.params.horizon_label || d.params.horizon)}</div><div class="kpi-sub">Run #${d.run_id ?? "—"} (${esc(d.storage_backend || "saved")})</div></div>
     `;
     const csvBtn = document.getElementById("btn-export-csv");
     if (d.run_id) {
@@ -430,17 +852,18 @@ function renderResult(d) {
             <td>${esc(t.direction)}</td>
             <td class="muted">${esc(t.entry_time)}</td>
             <td class="muted">${esc(t.exit_time)}</td>
+            <td class="muted">₹${Number(t.entry_price||0).toLocaleString("en-IN")} → ₹${Number(t.exit_price||0).toLocaleString("en-IN")}</td>
             <td>${fmtPct(t.gross_pct, 3)}</td>
             <td class="muted">${Number(t.cost_pct).toFixed(3)}%</td>
             <td>${fmtPct(t.net_pct, 3)}</td>
             <td>${fmtPct(t.cum_net_pct, 3)}</td>
             <td>${fmtInr(t.net_inr)}</td>
-            <td class="muted">${esc(t.adjustments ? `[ADJ: ${t.adjustments}] ` : "")}${esc(t.notes)}</td>
+            <td class="muted">${esc(t.adjustments ? `[${t.adjustments}] ` : "")}${esc(t.notes)}</td>
         </tr>
-    `).join("") || `<tr><td colspan="12" class="muted">Zero trades generated for these parameters.</td></tr>`;
+    `).join("") || `<tr><td colspan="13" class="muted">Zero trades generated for these parameters.</td></tr>`;
 }
 
-async function runBacktest() {
+async function runBacktest(customPayload = null) {
     const btn = document.getElementById("btn-run-bt");
     const st = document.getElementById("bt-status");
     btn.disabled = true;
@@ -452,19 +875,23 @@ async function runBacktest() {
         if (document.getElementById("per-scrip-row").classList.contains("show")) {
             document.querySelectorAll("#per-scrip-grid select").forEach(s => { perScrip[s.dataset.scrip] = s.value; });
         }
-        const payload = {
+        const payload = customPayload || {
             category: document.getElementById("bt-category").value,
             strategy: document.getElementById("bt-strategy").value,
             symbol: document.getElementById("bt-symbol").value,
-            timeframe: document.getElementById("bt-timeframe").value,
+            timeframe: document.getElementById("bt-timeframe").value.trim() || "1h",
             horizon: document.getElementById("bt-horizon").value,
-            round_trip_cost_pct: Number(document.getElementById("bt-cost").value || 0.14),
+            round_trip_cost_pct: Number(document.getElementById("bt-cost").value || 0.11),
             capital_inr: Number(document.getElementById("bt-capital").value || 200000),
             adjustment: document.getElementById("bt-adjustment").value,
             breach_pct: Number(document.getElementById("bt-breach").value || 0.85),
             sl_pct: Number(document.getElementById("bt-sl").value || 35),
             target_pct: Number(document.getElementById("bt-target").value || 55),
             intraday_eod_exit: document.getElementById("bt-eod").value === "1",
+            exit_rule: document.getElementById("bt-exit-rule").value,
+            indicator_params: collectIndicatorParams(),
+            combo_indicators: getSelectedComboIndicators(),
+            combo_mode: document.getElementById("bt-combo-mode").value,
             start_date: document.getElementById("bt-start-date").value,
             end_date: document.getElementById("bt-end-date").value,
             per_scrip_strategies: perScrip,
@@ -488,6 +915,115 @@ async function runBacktest() {
     }
 }
 
+async function runAutoOptimizer() {
+    const btn = document.getElementById("btn-run-optimize");
+    const st = document.getElementById("opt-status");
+    const tbody = document.getElementById("opt-tbody");
+    btn.disabled = true;
+    st.className = "status-bar";
+    st.textContent = "Running complex parameter-range & multi-timeframe optimization (70/30 In-Sample / Out-of-Sample)...";
+    try {
+        const csrf = document.querySelector("#bt-csrf input[name=csrfmiddlewaretoken]").value;
+        const exitRules = Array.from(document.querySelectorAll(".opt-exit-chk:checked")).map(x => x.value);
+        const tfList = document.getElementById("opt-timeframes").value
+            .split(",")
+            .map(s => s.trim())
+            .filter(Boolean);
+        const payload = {
+            category: document.getElementById("bt-category").value,
+            strategy: document.getElementById("bt-strategy").value,
+            symbol: document.getElementById("bt-symbol").value,
+            timeframes: tfList.length ? tfList : ["15m", "1h"],
+            horizon: document.getElementById("bt-horizon").value,
+            round_trip_cost_pct: Number(document.getElementById("bt-cost").value || 0.11),
+            capital_inr: Number(document.getElementById("bt-capital").value || 200000),
+            intraday_eod_exit: document.getElementById("bt-eod").value === "1",
+            exit_rules: exitRules.length ? exitRules : ["signal_flip"],
+            combo_indicators: getSelectedComboIndicators(),
+            combo_mode: document.getElementById("bt-combo-mode").value,
+            param_ranges: collectOptimizerRanges(),
+            base_params: collectIndicatorParams(),
+            start_date: document.getElementById("bt-start-date").value,
+            end_date: document.getElementById("bt-end-date").value,
+            top_k: Number(document.getElementById("opt-top-k").value || 5),
+            min_trades: Number(document.getElementById("opt-min-trades").value || 3),
+        };
+        const resp = await fetch("/backtesting/api/optimize/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.status !== "ok") throw new Error(data.error || "Optimization failed.");
+        LAST_OPT_RESULT = data;
+        const rows = data.top_results || [];
+        document.getElementById("btn-opt-csv").style.display = rows.length ? "inline-block" : "none";
+        tbody.innerHTML = rows.map((r, idx) => `
+            <tr>
+                <td><span class="rank-badge ${r.rank===1?'r1':''}">#${r.rank}</span></td>
+                <td><strong>${esc(r.timeframe)}</strong></td>
+                <td><strong>${esc(r.params_label)}</strong></td>
+                <td>${fmtPct(r.net_pnl_pct)}</td>
+                <td>${fmtPct(r.oos_net_pnl_pct)}</td>
+                <td>${fmtInr(r.net_pnl_inr)}</td>
+                <td>${r.total_trades}</td>
+                <td>${r.win_rate_pct}%</td>
+                <td>${r.profit_factor}</td>
+                <td class="neg">-${Number(r.max_drawdown_pct).toFixed(2)}%</td>
+                <td><strong>${r.score}</strong></td>
+                <td><button type="button" class="xs apply-opt-btn" data-idx="${idx}">Run Full Report</button></td>
+            </tr>
+        `).join("") || `<tr><td colspan="12" class="muted">No valid trades found across this grid. Try widening the date horizon or lowering Min Trades.</td></tr>`;
+
+        tbody.querySelectorAll(".apply-opt-btn").forEach(b => {
+            b.addEventListener("click", () => {
+                const chosen = rows[Number(b.dataset.idx)];
+                if (!chosen || !chosen.apply_payload) return;
+                const ap = chosen.apply_payload;
+                document.getElementById("bt-timeframe").value = ap.timeframe;
+                if (ap.exit_rule && document.getElementById("bt-exit-rule")) {
+                    document.getElementById("bt-exit-rule").value = ap.exit_rule;
+                }
+                if (ap.adjustment) document.getElementById("bt-adjustment").value = ap.adjustment;
+                if (ap.sl_pct != null) document.getElementById("bt-sl").value = ap.sl_pct;
+                if (ap.target_pct != null) document.getElementById("bt-target").value = ap.target_pct;
+                if (ap.breach_pct != null) document.getElementById("bt-breach").value = ap.breach_pct;
+                renderIndicatorParamFields(ap.indicator_params || {});
+                document.getElementById("exit-params-row").classList.toggle("show", ap.category !== "option_strategy" && ap.exit_rule && ap.exit_rule !== "signal_flip");
+                runBacktest(ap);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            });
+        });
+
+        st.className = "status-bar ok";
+        st.textContent = `Evaluated ${data.evaluated_combinations} of ${data.total_combinations_space} combinations across [${data.timeframes_tested.join(", ")}] on ${data.symbol} (${data.horizon_label}) — showing Top ${rows.length} ranked by Out-of-Sample + Net P&L.`;
+    } catch (e) {
+        st.className = "status-bar err";
+        st.textContent = `Optimizer Error: ${e.message}`;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+document.getElementById("btn-opt-csv").addEventListener("click", () => {
+    if (!LAST_OPT_RESULT || !LAST_OPT_RESULT.top_results) return;
+    const hdr = ["Rank","Symbol","Category","Strategy","Timeframe","Parameters_And_Exit","Net_PnL_Pct","OOS_30_Pct","Net_INR","Trades","Win_Rate_Pct","Profit_Factor","Max_DD_Pct","Score"];
+    const lines = [hdr.join(",")];
+    LAST_OPT_RESULT.top_results.forEach(r => {
+        lines.push([
+            r.rank, LAST_OPT_RESULT.symbol, LAST_OPT_RESULT.category, LAST_OPT_RESULT.strategy,
+            r.timeframe, `"${String(r.params_label).replace(/"/g, '""')}"`,
+            r.net_pnl_pct, r.oos_net_pnl_pct, r.net_pnl_inr, r.total_trades,
+            r.win_rate_pct, r.profit_factor, r.max_drawdown_pct, r.score
+        ].join(","));
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `isoquant_top5_optimizer_${LAST_OPT_RESULT.symbol}_${LAST_OPT_RESULT.strategy}.csv`;
+    a.click();
+});
+
 async function loadHistory() {
     try {
         const resp = await fetch("/backtesting/api/history/");
@@ -498,7 +1034,8 @@ async function loadHistory() {
                 <td>#${r.id}</td>
                 <td class="muted">${esc(r.created_at)}</td>
                 <td><strong>${esc(r.run_name)}</strong></td>
-                <td>${esc(r.horizon)}</td>
+                <td><strong>${esc(r.timeframe || "—")}</strong></td>
+                <td>${esc(HORIZON_LABELS[r.horizon] || r.horizon)}</td>
                 <td>${Number(r.round_trip_cost_pct).toFixed(2)}%</td>
                 <td>${r.total_trades}</td>
                 <td>${r.win_rate_pct!=null?r.win_rate_pct+'%':'—'}</td>
@@ -508,7 +1045,7 @@ async function loadHistory() {
                 <td class="neg">-${Number(r.max_drawdown_pct).toFixed(2)}%</td>
                 <td><a class="btn sec" style="padding:4px 8px;font-size:11px;" href="/backtesting/api/export/${r.id}.csv">CSV</a></td>
             </tr>
-        `).join("") || `<tr><td colspan="12" class="muted">No saved backtests yet.</td></tr>`;
+        `).join("") || `<tr><td colspan="13" class="muted">No saved backtests yet.</td></tr>`;
     } catch { /* ignore */ }
 }
 
@@ -520,9 +1057,43 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
         renderPeriodTable();
     });
 });
-document.getElementById("btn-run-bt").addEventListener("click", runBacktest);
+document.getElementById("btn-run-bt").addEventListener("click", () => runBacktest());
+document.getElementById("btn-run-optimize").addEventListener("click", runAutoOptimizer);
 document.getElementById("btn-reload-history").addEventListener("click", loadHistory);
 
+// 1-Click Quick Multi-Indicator & KAMA/MFI Recipe Buttons
+document.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const mode = btn.dataset.preset;
+        document.getElementById("bt-category").value = "technical";
+        populateStrategies();
+        const setChecks = (keys) => {
+            const want = new Set(keys);
+            document.querySelectorAll(".combo-ind-chk").forEach(ch => { ch.checked = want.has(ch.value); });
+        };
+        if (mode === "st_rsi_kama") {
+            document.getElementById("bt-strategy").value = "multi_indicator";
+            document.getElementById("bt-combo-mode").value = "all";
+            setChecks(["supertrend", "rsi_trend"]);
+            document.getElementById("bt-exit-rule").value = "kama_exit";
+        } else if (mode === "ma_kama") {
+            document.getElementById("bt-strategy").value = "ma_crossover";
+            document.getElementById("bt-exit-rule").value = "kama_exit";
+        } else if (mode === "st_mfi") {
+            document.getElementById("bt-strategy").value = "supertrend";
+            document.getElementById("bt-exit-rule").value = "mfi_exit";
+        } else if (mode === "custom_combo") {
+            document.getElementById("bt-strategy").value = "multi_indicator";
+            document.getElementById("bt-combo-mode").value = "all";
+        }
+        updateSubPanels();
+        const st = document.getElementById("bt-status");
+        st.className = "status-bar ok";
+        st.textContent = "Recipe loaded! Adjust any numbers or checkboxes if desired, then click 'Run & Save Backtest' or 'Run Auto-Optimizer (Find Top 5)'.";
+    });
+});
+
+buildComboCheckboxes();
 populateStrategies();
 loadHistory();
 </script>
