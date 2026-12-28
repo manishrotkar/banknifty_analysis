@@ -5,6 +5,11 @@ services:
       dockerfile: webapp/aws_bot/Dockerfile.aws-lite
     container_name: isoquant-aws-paper-bot
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     env_file:
       - ./aws_bot.env
     environment:
@@ -26,6 +31,11 @@ services:
       dockerfile: webapp/aws_bot/Dockerfile.aws-lite
     container_name: isoquant-aws-paper-web
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     env_file:
       - ./aws_bot.env
     environment:
