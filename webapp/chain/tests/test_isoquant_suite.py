@@ -727,6 +727,62 @@ class IsoquantSuiteTests(SimpleTestCase):
                 self.assertEqual(r_sp_ok["event"]["best_ask"], 422.4)
                 self.assertLessEqual(r_sp_ok["event"]["spread_pct"], 0.5)
 
+            # 17. RL Adaptive Brain Actionable + Hourly Digest + Best-Timeframe (5m/15m/1h/1d) Telegram Alerts
+            from chain.rl_telegram_alerts import dispatch_rl_brain_telegram_alerts, extract_best_timeframe_setups
+            fake_rl_board = {
+                "status": "ok",
+                "timeframe": "1h",
+                "data_freshness": {"futures_completed_candle": "2026-12-28 13:15 IST"},
+                "next_close": {"next_close_ist": "2026-12-28 14:15 IST"},
+                "rows": [
+                    {
+                        "status": "ok", "symbol": "HDFCBANK", "target_signal": "LONG",
+                        "reference_price": 857.15, "live_price": 858.0, "suggested_stop_loss": 853.13,
+                        "confidence_pct": 64.5, "mtm_pnl_pct": 0.45,
+                        "next_action": {"urgency": "action", "code": "ENTER_LONG", "label": "ENTER LONG"},
+                        "adaptive": {"expected_ev_pct": 0.145, "top_drivers": ["Close vs EMA50 % (+0.19)", "Futures Long Unwinding (+0.14)"]},
+                        "indicators": {"fut_buildup": "Long Buildup"},
+                    },
+                    {
+                        "status": "ok", "symbol": "BANKNIFTY", "target_signal": "FLAT",
+                        "reference_price": 63035.8, "live_price": 63040.0, "suggested_stop_loss": None,
+                        "confidence_pct": 51.0, "mtm_pnl_pct": 0.0,
+                        "next_action": {"urgency": "hold", "code": "STAY_FLAT", "label": "STAY FLAT"},
+                        "adaptive": {"expected_ev_pct": 0.0, "top_drivers": []},
+                        "indicators": {"fut_buildup": "Neutral"},
+                    },
+                ],
+                "accuracy": {"daily": [{"date": "2026-12-28", "hits": 5, "active_trades": 7, "hit_rate_pct": 71.4, "net_pct": 1.81, "portfolio_net_pct": 0.45}]},
+                "brain": {
+                    "group_weights_pct": {"Technicals (Learned)": 62.9, "Futures Positioning": 26.5, "Options Flow": 6.3, "PPO Specialists": 3.8},
+                    "timeframe_matrix": {
+                        "symbols": [
+                            {
+                                "symbol": "HDFCBANK", "best_timeframe": "1h",
+                                "timeframes": {"1h": {"latest_dir": "LONG", "hit_rate_pct": 58.2, "profit_factor": 1.38, "net_pct": 3.4, "move_to_cost_ratio": 3.2, "latest_prob_up_pct": 76.0, "score": 4.1}},
+                            },
+                            {
+                                "symbol": "WEAKBANK", "best_timeframe": "5m",
+                                "timeframes": {"5m": {"latest_dir": "LONG", "hit_rate_pct": 38.0, "profit_factor": 0.85, "net_pct": -2.1, "move_to_cost_ratio": 0.9, "latest_prob_up_pct": 60.0, "score": -2.0}},
+                            },
+                        ]
+                    },
+                },
+            }
+            picks = extract_best_timeframe_setups(fake_rl_board)
+            self.assertEqual(len(picks), 1)
+            self.assertEqual(picks[0]["symbol"], "HDFCBANK")
+            rl_state_file = Path(td_bot) / "rl_tg_state.json"
+            with patch("urllib.request.urlopen", return_value=_FakeResp()):
+                d1 = dispatch_rl_brain_telegram_alerts(fake_rl_board, state_path=rl_state_file, db_path=bot_db)
+                self.assertTrue(d1["action_sent"])
+                self.assertTrue(d1["summary_sent"])
+                self.assertEqual(d1["best_tf_count"], 1)
+                # Second run on same candle must be deduplicated (zero spam!)
+                d2 = dispatch_rl_brain_telegram_alerts(fake_rl_board, state_path=rl_state_file, db_path=bot_db)
+                self.assertFalse(d2["action_sent"])
+                self.assertFalse(d2["summary_sent"])
+
         # 11. Dedicated page HTTP 200 check (including SD controls & tooltips!)
         client = Client()
         with patch("chain.option_backtesting_views.get_backtest_storage_info", return_value={"pg_ready": False, "runs_count": 0, "trades_count": 0}):

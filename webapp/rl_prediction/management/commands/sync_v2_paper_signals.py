@@ -10,6 +10,7 @@ from rl_prediction.options_aware.v2_paper_trader import (
     DEFAULT_TIMEFRAME,
     REGIME_POLICIES,
     SESSION_MODES,
+    build_paper_trading_board,
     sync_paper_trading_signals,
 )
 
@@ -56,6 +57,16 @@ class Command(BaseCommand):
             action="store_true",
             help="Persist signals and evaluate outcomes in the rl database.",
         )
+        parser.add_argument(
+            "--no-telegram",
+            action="store_true",
+            help="Skip Telegram Actionable + Hourly Brain & Best-TF alerts.",
+        )
+        parser.add_argument(
+            "--force-telegram",
+            action="store_true",
+            help="Force-send Telegram summary/alerts even if already sent for this candle.",
+        )
 
     def handle(self, *args, **options):
         lock_path = "/tmp/isoquant_v2_paper_sync.lock"
@@ -91,3 +102,29 @@ class Command(BaseCommand):
                     f"evaluated={result['outcomes_evaluated']}"
                 )
             )
+
+            # Paper-only Telegram Alerts (Actionable changes + Hourly Adaptive Brain & Best-TF 5m/15m/1h/1d Digest)
+            if (options["apply"] or options["force_telegram"]) and (not options["no_telegram"]):
+                try:
+                    from chain.rl_telegram_alerts import dispatch_rl_brain_telegram_alerts
+
+                    board = build_paper_trading_board(
+                        timeframe=options["timeframe"],
+                        regime_policy=options["regime_policy"],
+                        choppy_engine=options["choppy_engine"],
+                        session_mode=options["session_mode"],
+                        symbols=symbols,
+                    )
+                    tg_res = dispatch_rl_brain_telegram_alerts(
+                        board,
+                        force=bool(options["force_telegram"]),
+                    )
+                    self.stdout.write(
+                        self.style.SUCCESS(
+                            f"[TELEGRAM] candle={tg_res.get('candle_key')} "
+                            f"actionable={tg_res.get('actionable_count')} (sent={tg_res.get('action_sent')}) "
+                            f"best_tf={tg_res.get('best_tf_count')} summary_sent={tg_res.get('summary_sent')}"
+                        )
+                    )
+                except Exception as exc:
+                    self.stdout.write(self.style.WARNING(f"[TELEGRAM] skipped due to error: {exc}"))
