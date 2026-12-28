@@ -57,8 +57,8 @@ def extract_best_timeframe_setups(
 ) -> list[dict[str, Any]]:
     """Filter multi-timeframe (5m/15m/1h/1d) matrix for high-conviction active setups only."""
     brain = (board or {}).get("brain") or {}
-    tf_matrix = brain.get("timeframe_matrix") or {}
-    raw_syms = tf_matrix.get("symbols") or tf_matrix.get("rows") or []
+    tf_matrix = brain.get("mtf_accuracy") or brain.get("timeframe_matrix") or {}
+    raw_syms = tf_matrix.get("rows") or tf_matrix.get("symbols") or []
     if isinstance(raw_syms, dict):
         raw_syms = list(raw_syms.values())
 
