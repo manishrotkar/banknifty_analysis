@@ -1,6 +1,6 @@
 
 (() => {
-    const { useEffect, useMemo, useState } = React;
+    const { useEffect, useMemo, useRef, useState } = React;
 
     const number = value =>
         value == null || !Number.isFinite(Number(value))
@@ -105,6 +105,9 @@
         const [refreshing, setRefreshing] = useState(false);
         const [refreshResult, setRefreshResult] = useState(null);
         const [refreshMessage, setRefreshMessage] = useState("");
+        const [autoRefresh, setAutoRefresh] = useState(true);
+        const [countdownSec, setCountdownSec] = useState(180);
+        const refreshFnRef = useRef(null);
 
         const loadChain = async (selectedSymbol = symbol, selectedExpiry = "") => {
             setLoading(true);
@@ -143,6 +146,7 @@
 
         const refreshAllOptions = async () => {
             if (refreshing || loading) return;
+            setCountdownSec(180);
 
             setRefreshing(true);
             setRefreshMessage("");
@@ -187,6 +191,30 @@
             }
         };
 
+        refreshFnRef.current = refreshAllOptions;
+
+        useEffect(() => {
+            if (!autoRefresh) return;
+            const timer = setInterval(() => {
+                setCountdownSec(prev => {
+                    if (prev <= 1) {
+                        if (!document.hidden && refreshFnRef.current) {
+                            refreshFnRef.current();
+                        }
+                        return 180;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
+            return () => clearInterval(timer);
+        }, [autoRefresh]);
+
+        const fmtCountdown = sec => {
+            const m = Math.floor(sec / 60);
+            const s = String(sec % 60).padStart(2, "0");
+            return `${m}:${s}`;
+        };
+
         const summary = chain?.summary || {};
         const rows = useMemo(() => chain?.rows || [], [chain]);
         const sourceLabel = chain?.data_source === "STORED_FYERS"
@@ -228,6 +256,25 @@
                         "span",
                         { className: `source-badge ${sourceClass}` },
                         sourceLabel
+                    ),
+                    React.createElement(
+                        "button",
+                        {
+                            type: "button",
+                            className: "refresh-button",
+                            onClick: () => {
+                                setAutoRefresh(v => !v);
+                                setCountdownSec(180);
+                            },
+                            title: "Toggle automatic 3-minute Fyers option-chain refresh",
+                            style: {
+                                marginRight: "8px",
+                                opacity: autoRefresh ? 1 : 0.72,
+                            },
+                        },
+                        autoRefresh
+                            ? `⏱ Auto 3m: ON (${fmtCountdown(countdownSec)})`
+                            : "⏱ Auto 3m: OFF"
                     ),
                     React.createElement(
                         "button",

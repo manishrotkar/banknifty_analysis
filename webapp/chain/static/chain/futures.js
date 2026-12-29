@@ -84,10 +84,13 @@
         const [refreshResult, setRefreshResult] = useState(null);
         const [refreshMessage, setRefreshMessage] = useState("");
         const [historyReloadKey, setHistoryReloadKey] = useState(0);
+        const [autoRefresh, setAutoRefresh] = useState(true);
+        const [countdownSec, setCountdownSec] = useState(180);
 
         const chartRef = useRef(null);
         const chartInstance = useRef(null);
         const requestVersion = useRef(0);
+        const refreshFnRef = useRef(null);
 
         const loadInstruments = async ({ keepSelection = true } = {}) => {
             setBusy(true);
@@ -286,6 +289,7 @@
 
         const refresh = async () => {
             if (refreshing) return;
+            setCountdownSec(180);
 
             setRefreshing(true);
             setRefreshMessage("");
@@ -326,6 +330,30 @@
             } finally {
                 setRefreshing(false);
             }
+        };
+
+        refreshFnRef.current = refresh;
+
+        useEffect(() => {
+            if (!autoRefresh) return;
+            const timer = setInterval(() => {
+                setCountdownSec(prev => {
+                    if (prev <= 1) {
+                        if (!document.hidden && refreshFnRef.current) {
+                            refreshFnRef.current();
+                        }
+                        return 180;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
+            return () => clearInterval(timer);
+        }, [autoRefresh]);
+
+        const fmtCountdown = sec => {
+            const m = Math.floor(sec / 60);
+            const s = String(sec % 60).padStart(2, "0");
+            return `${m}:${s}`;
         };
 
         const stat = (label, value, sub) =>
@@ -375,6 +403,24 @@
                         { className: "status" },
                         React.createElement("i", { className: "dot" }),
                         "Stored market data"
+                    ),
+                    React.createElement(
+                        "button",
+                        {
+                            type: "button",
+                            onClick: () => {
+                                setAutoRefresh(v => !v);
+                                setCountdownSec(180);
+                            },
+                            title: "Toggle automatic 3-minute Fyers futures refresh",
+                            style: {
+                                marginRight: "8px",
+                                opacity: autoRefresh ? 1 : 0.72
+                            }
+                        },
+                        autoRefresh
+                            ? `⏱ Auto 3m: ON (${fmtCountdown(countdownSec)})`
+                            : "⏱ Auto 3m: OFF"
                     ),
                     React.createElement(
                         "button",

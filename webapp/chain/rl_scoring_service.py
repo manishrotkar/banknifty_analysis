@@ -12,6 +12,8 @@ is recent. Historical scores are retained for context.
 """
 
 from datetime import date, timedelta
+import threading
+import time
 from zoneinfo import ZoneInfo
 
 from django.db.models import Q
@@ -40,10 +42,21 @@ CONTRACT_WEIGHTS = {
     "far": 0.00,
 }
 
-CANDLE_LIMIT = 30000
+CANDLE_LIMIT = 20000
+TIMEFRAME_CANDLE_LIMITS = {
+    "1m": 1500,
+    "5m": 2500,
+    "15m": 4500,
+    "1h": 12000,
+    "1d": 20000,
+}
 POSITIONING_WINDOW = 30
 OPTION_TYPES = ("CE", "PE")
 FRESH_MINUTES = 10
+OPTIONS_FRESH_MINUTES = 20  # Matches 15-min refresh_options_data cron + 5-min buffer
+_RL_DASHBOARD_CACHE: dict = {}
+_RL_DASHBOARD_CACHE_LOCK = threading.Lock()
+_RL_DASHBOARD_CACHE_TTL_SEC = 60.0
 
 
 def _number(value):
@@ -160,8 +173,8 @@ def _freshness(timestamp, timeframe=None, data_kind="market", mode="intraday", c
             "1d": 375,
         }
         limit = (
-            10 if data_kind == "options"
-            else timeframe_minutes.get(timeframe, 1) + 5
+            OPTIONS_FRESH_MINUTES if data_kind == "options"
+            else timeframe_minutes.get(timeframe, 1) + 10
         )
 
         # Positional mode is deliberately different: a completed candle from
@@ -316,29 +329,84 @@ def _contract_candidates(symbol):
 
 
 def _load_candles(instrument, timeframe):
-    """Aggregate stored 1m candles for one contract only."""
+    """Aggregate stored 1m candles for one contract only (prefers fresher isoquant_prediction if default lags)."""
+    row_limit = TIMEFRAME_CANDLE_LIMITS.get(timeframe, CANDLE_LIMIT)
     rows = list(
         HistoricalCandle.objects.using("default")
         .filter(
             instrument_id=instrument.pk,
             timeframe="1m",
         )
-        .order_by("-timestamp")[:CANDLE_LIMIT]
+        .values(
+            "timestamp",
+            "open_price",
+            "high_price",
+            "low_price",
+            "close_price",
+            "volume",
+            "open_interest",
+        )
+        .order_by("-timestamp")[:row_limit]
     )
-    rows.reverse()
+    default_latest = rows[0]["timestamp"] if rows else None
 
-    raw = [
-        {
-            "timestamp": row.timestamp,
-            "open": float(row.open_price),
-            "high": float(row.high_price),
-            "low": float(row.low_price),
-            "close": float(row.close_price),
-            "volume": row.volume,
-            "open_interest": row.open_interest,
-        }
-        for row in rows
-    ]
+    # If `default` DB lags behind the 5-min `isoquant_prediction` timer, seamlessly use fresher prediction 1m candles
+    pred_rows = None
+    try:
+        need_fresh = (
+            default_latest is None
+            or (timezone.now() - (
+                timezone.make_aware(default_latest, timezone.get_current_timezone())
+                if timezone.is_naive(default_latest) else default_latest
+            )).total_seconds() > 480
+        )
+        if need_fresh and getattr(instrument, "expiry_date", None):
+            from prediction_store.models import PredictionFutureCandle1m
+
+            und = (getattr(instrument, "underlying_symbol", None) or instrument.symbol or "").upper()
+            p_qs = (
+                PredictionFutureCandle1m.objects.using("prediction")
+                .filter(
+                    contract__underlying__symbol__iexact=und,
+                    contract__expiry_date=instrument.expiry_date,
+                )
+                .values("timestamp", "open", "high", "low", "close", "volume", "open_interest")
+                .order_by("-timestamp")[:row_limit]
+            )
+            p_list = list(p_qs)
+            if p_list and (default_latest is None or p_list[0]["timestamp"] > default_latest):
+                pred_rows = p_list
+    except Exception:
+        pred_rows = None
+
+    if pred_rows is not None:
+        pred_rows.reverse()
+        raw = [
+            {
+                "timestamp": row["timestamp"],
+                "open": float(row["open"]),
+                "high": float(row["high"]),
+                "low": float(row["low"]),
+                "close": float(row["close"]),
+                "volume": row["volume"],
+                "open_interest": row["open_interest"],
+            }
+            for row in pred_rows
+        ]
+    else:
+        rows.reverse()
+        raw = [
+            {
+                "timestamp": row["timestamp"],
+                "open": float(row["open_price"]),
+                "high": float(row["high_price"]),
+                "low": float(row["low_price"]),
+                "close": float(row["close_price"]),
+                "volume": row["volume"],
+                "open_interest": row["open_interest"],
+            }
+            for row in rows
+        ]
 
     if not raw:
         return []
@@ -1168,10 +1236,21 @@ def get_rl_dashboard_data(
 
     mode, timeframe = _allowed_timeframe(mode, timeframe)
 
-    analyses = {
-        symbol: get_symbol_analysis(symbol, mode, timeframe)
-        for symbol in TARGET_UNDERLYINGS
-    }
+    cache_key = (mode, timeframe)
+    now_t = time.monotonic()
+    analyses = None
+    with _RL_DASHBOARD_CACHE_LOCK:
+        cached = _RL_DASHBOARD_CACHE.get(cache_key)
+        if cached and (now_t - cached[0]) <= _RL_DASHBOARD_CACHE_TTL_SEC:
+            analyses = cached[1]
+
+    if analyses is None:
+        analyses = {
+            symbol: get_symbol_analysis(symbol, mode, timeframe)
+            for symbol in TARGET_UNDERLYINGS
+        }
+        with _RL_DASHBOARD_CACHE_LOCK:
+            _RL_DASHBOARD_CACHE[cache_key] = (time.monotonic(), analyses)
 
     scores = [analyses[symbol]["score"] for symbol in TARGET_UNDERLYINGS]
     overall_score = _average_available(scores)

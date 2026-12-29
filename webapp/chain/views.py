@@ -52,6 +52,7 @@ def options_dashboard(request: HttpRequest) -> HttpResponse:
     return render(request, "chain/options_dashboard.html")
 
 
+@ensure_csrf_cookie
 def indicators_dashboard(request: HttpRequest) -> HttpResponse:
     """Technical indicators dashboard served by Django."""
     return render(request, "chain/indicators_dashboard.html")

@@ -2,6 +2,8 @@
 
 from datetime import date, datetime
 import logging
+import threading
+import time
 from zoneinfo import ZoneInfo
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -13,6 +15,9 @@ from .analysis_service import get_analysis_snapshot
 
 logger = logging.getLogger(__name__)
 IST = ZoneInfo("Asia/Kolkata")
+_OVERVIEW_CACHE_LOCK = threading.Lock()
+_OVERVIEW_CACHE: dict = {"ts": 0.0, "payload": None}
+_OVERVIEW_CACHE_TTL_SEC = 60.0
 
 
 def overview_dashboard(request: HttpRequest) -> HttpResponse:
@@ -56,6 +61,13 @@ def overview_dashboard(request: HttpRequest) -> HttpResponse:
 @never_cache
 def overview_summary_api(request: HttpRequest) -> JsonResponse:
     """Return a single unified 5-second market picture across BANKNIFTY + 11 banking stocks."""
+    force_refresh = str(request.GET.get("force") or "").strip().lower() in ("1", "true", "yes")
+    now_t = time.monotonic()
+    if not force_refresh:
+        with _OVERVIEW_CACHE_LOCK:
+            if _OVERVIEW_CACHE["payload"] is not None and (now_t - _OVERVIEW_CACHE["ts"]) <= _OVERVIEW_CACHE_TTL_SEC:
+                return JsonResponse(_OVERVIEW_CACHE["payload"])
+
     from chain.advanced_strategy_engine import (
         get_nse_fii_dii_payload,
         get_stocks_overview_payload,
@@ -165,39 +177,41 @@ def overview_summary_api(request: HttpRequest) -> JsonResponse:
     except Exception:
         logger.exception("Overview correlation matrix failed")
 
-    return JsonResponse(
-        {
-            "status": "ok",
-            "generated_at_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
-            "market_verdict": {
-                "mood": mood,
-                "tone": mood_tone,
-                "advances": adv,
-                "declines": dec,
-                "unchanged": unch,
-                "avg_change_pct": avg_chg,
-                "banknifty": bn_row,
-                "market_regime": paper_board.get("market_regime", "CHOPPY"),
-            },
-            "intraday_sd": intraday_sd,
-            "correlation": correlation_matrix,
-            "expiry_rollover": paper_board.get("expiry_rollover") or {},
-            "institutional": {
-                "fii_cash": fii_cash,
-                "dii_cash": dii_cash,
-                "top_delivery": top_delivery,
-                "participant_oi": (fii_data.get("participant_oi") or [])[:4],
-            },
-            "banknifty_straddle": {
-                "atm_strike": straddle_data.get("atm_strike"),
-                "summary": (straddle_data.get("summary_rows") or [])[:3],
-            },
-            "adaptive_signals": {
-                "counts": paper_board.get("counts") or {},
-                "actionable_and_open": actionable,
-                "group_weights_pct": brain_diag.get("group_weights_pct") or {},
-                "overall_best_tf": ((brain_diag.get("mtf_accuracy") or {}).get("overall_best_timeframe")) or "1d",
-            },
-            "heatmap_rows": rows,
-        }
-    )
+    payload = {
+        "status": "ok",
+        "generated_at_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+        "market_verdict": {
+            "mood": mood,
+            "tone": mood_tone,
+            "advances": adv,
+            "declines": dec,
+            "unchanged": unch,
+            "avg_change_pct": avg_chg,
+            "banknifty": bn_row,
+            "market_regime": paper_board.get("market_regime", "CHOPPY"),
+        },
+        "intraday_sd": intraday_sd,
+        "correlation": correlation_matrix,
+        "expiry_rollover": paper_board.get("expiry_rollover") or {},
+        "institutional": {
+            "fii_cash": fii_cash,
+            "dii_cash": dii_cash,
+            "top_delivery": top_delivery,
+            "participant_oi": (fii_data.get("participant_oi") or [])[:4],
+        },
+        "banknifty_straddle": {
+            "atm_strike": straddle_data.get("atm_strike"),
+            "summary": (straddle_data.get("summary_rows") or [])[:3],
+        },
+        "adaptive_signals": {
+            "counts": paper_board.get("counts") or {},
+            "actionable_and_open": actionable,
+            "group_weights_pct": brain_diag.get("group_weights_pct") or {},
+            "overall_best_tf": ((brain_diag.get("mtf_accuracy") or {}).get("overall_best_timeframe")) or "1d",
+        },
+        "heatmap_rows": rows,
+    }
+    with _OVERVIEW_CACHE_LOCK:
+        _OVERVIEW_CACHE["ts"] = time.monotonic()
+        _OVERVIEW_CACHE["payload"] = payload
+    return JsonResponse(payload)
