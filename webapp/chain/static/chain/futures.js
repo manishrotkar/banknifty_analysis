@@ -339,7 +339,7 @@
             const timer = setInterval(() => {
                 setCountdownSec(prev => {
                     if (prev <= 1) {
-                        if (!document.hidden && refreshFnRef.current) {
+                        if (refreshFnRef.current) {
                             refreshFnRef.current();
                         }
                         return 180;
