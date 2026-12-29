@@ -351,7 +351,7 @@ def apply_nse_math_and_session_guards(
     }
 
 
-def determine_next_action(prev_position, target_signal, eod_squared_off=False, overnight_tag=None):
+def determine_next_action(prev_position, target_signal, eod_squared_off=False, overnight_tag=None, sl_triggered=False):
     """Return explicit manual execution guidance from previous position to target signal."""
     prev_pos = _normalize_direction(prev_position)
     target = _normalize_direction(target_signal)
@@ -421,7 +421,10 @@ def determine_next_action(prev_position, target_signal, eod_squared_off=False, o
         },
     }
     act = dict(mapping[(prev_pos, target)])
-    if eod_squared_off and prev_pos in ("LONG", "SHORT"):
+    if sl_triggered and prev_pos in ("LONG", "SHORT"):
+        act["label"] = f"SL EXIT {prev_pos} → FLAT"
+        act["summary"] = f"Hard Stop-Loss breached — close {prev_pos} and move to FLAT."
+    elif eod_squared_off and prev_pos in ("LONG", "SHORT"):
         act["label"] = f"EOD EXIT {prev_pos} → FLAT"
     elif overnight_tag and target in ("LONG", "SHORT"):
         act["overnight_tag"] = overnight_tag
@@ -1012,11 +1015,39 @@ def _evaluate_bar_decision(
         active_expiry_date=bar_ctx.get("active_expiry_date"),
     )
     final_dir = guarded["direction"]
+    decision_reason = guarded["decision_reason"]
+    guarded_flag = bool(guarded["guarded"])
+    sl_triggered = False
+    triggered_sl_price = None
+
+    # Hard 1.5xATR Stop-Loss enforcement: NEVER allow mean-reversion HOLD to keep a breached loser open!
+    prev_pos = _normalize_direction(prev_state.get("position"))
+    prev_entry = float(prev_state["entry_price"]) if prev_state.get("entry_price") else None
+    if prev_pos in ("LONG", "SHORT") and prev_entry and final_dir == prev_pos:
+        hard_sl = _compute_suggested_stop_loss(prev_pos, prev_entry, bar_ctx["atr_14"])
+        ref_px = float(bar_ctx["reference_price"] or 0.0)
+        if hard_sl is not None and ref_px > 0:
+            breached = (prev_pos == "LONG" and ref_px <= hard_sl) or (
+                prev_pos == "SHORT" and ref_px >= hard_sl
+            )
+            if breached:
+                final_dir = "FLAT"
+                sl_triggered = True
+                guarded_flag = True
+                triggered_sl_price = hard_sl
+                cmp_op = "≤" if prev_pos == "LONG" else "≥"
+                decision_reason = (
+                    f"HARD SL HIT: Bar Close ₹{ref_px:.2f} {cmp_op} SL ₹{hard_sl:.2f} "
+                    f"(Entry ₹{prev_entry:.2f}) → Forced EXIT {prev_pos} to FLAT. "
+                    f"[Overrode: {decision_reason}]"
+                )
+
     next_action = determine_next_action(
         prev_state["position"],
         final_dir,
         eod_squared_off=guarded["eod_squared_off"],
         overnight_tag=guarded["overnight_tag"],
+        sl_triggered=sl_triggered,
     )
     active_entry_price, active_entry_time = _compute_active_entry(
         prev_state, final_dir, bar_ctx["reference_price"], bar_ctx["candle_time"]
@@ -1045,7 +1076,9 @@ def _evaluate_bar_decision(
         "prev_position": prev_state["position"],
         "raw_signal": guarded["raw_direction"],
         "target_signal": final_dir,
-        "guarded": guarded["guarded"],
+        "guarded": guarded_flag,
+        "sl_triggered": sl_triggered,
+        "triggered_sl_price": triggered_sl_price,
         "eod_squared_off": guarded["eod_squared_off"],
         "overnight_tag": guarded["overnight_tag"],
         "next_action": next_action,
@@ -1059,7 +1092,7 @@ def _evaluate_bar_decision(
         "probabilities": routed["probabilities"],
         "confidence_pct": routed["confidence_pct"],
         "adaptive": adaptive_meta,
-        "decision_reason": guarded["decision_reason"],
+        "decision_reason": decision_reason,
         "specialists": {
             "long_only": long_res["direction"] if long_res else None,
             "long_prob": long_res["probabilities"]["long"] if long_res else None,

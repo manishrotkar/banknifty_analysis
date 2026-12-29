@@ -169,11 +169,14 @@ def dispatch_rl_brain_telegram_alerts(
                 if bt
                 else ""
             )
-            sl_str = f"₹{sl_p}" if sl_p is not None else "—"
+            sl_str = f"₹{sl_p}" if sl_p is not None else (
+                f"₹{r.get('triggered_sl_price')} (HIT)" if r.get("sl_triggered") and r.get("triggered_sl_price") else "—"
+            )
+            reason_line = f"  Reason: {r.get('decision_reason')}" if r.get("sl_triggered") else f"  Drivers: {drivers or '—'}"
             lines.append(
                 f"• {sym}: {na.get('label')} @ ₹{ref_p} | SL: {sl_str}\n"
                 f"  Conf: {conf}% | EV: {ev_pct:+.3f}% | {buildup}{bt_note}\n"
-                f"  Drivers: {drivers or '—'}"
+                f"{reason_line}"
             )
         action_res = send_telegram_alert(
             f"⚡ RL BRAIN ACTIONABLE ALERT ({len(new_actions)} Signal{'s' if len(new_actions) > 1 else ''})",
@@ -216,9 +219,17 @@ def dispatch_rl_brain_telegram_alerts(
             for r in holds[:6]:
                 mtm = float(r.get("mtm_pnl_pct") or 0.0)
                 sl_v = r.get("suggested_stop_loss")
+                entry_p = r.get("active_entry_price") or r.get("reference_price")
+                ltp_p = r.get("live_price") or r.get("reference_price")
+                sl_warn = ""
+                if sl_v is not None and ltp_p is not None:
+                    if (r.get("target_signal") == "LONG" and float(ltp_p) <= float(sl_v)) or (
+                        r.get("target_signal") == "SHORT" and float(ltp_p) >= float(sl_v)
+                    ):
+                        sl_warn = " ⚠️SL BREACHED LIVE"
                 s_lines.append(
-                    f"• {r['symbol']} {r['target_signal']} @ ₹{r.get('live_price') or r.get('reference_price')} "
-                    f"(MTM {mtm:+.2f}%, SL ₹{sl_v if sl_v is not None else '—'})"
+                    f"• {r['symbol']} {r['target_signal']} | Entry ₹{entry_p} → LTP ₹{ltp_p} "
+                    f"(MTM {mtm:+.2f}%, SL ₹{sl_v if sl_v is not None else '—'}){sl_warn}"
                 )
         else:
             s_lines.append("Open Positions: 0 (All 12 FLAT — avoiding choppy noise)")

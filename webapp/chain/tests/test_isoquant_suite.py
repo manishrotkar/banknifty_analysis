@@ -783,6 +783,41 @@ class IsoquantSuiteTests(SimpleTestCase):
                 self.assertFalse(d2["action_sent"])
                 self.assertFalse(d2["summary_sent"])
 
+            # 18. Hard 1.5xATR Stop-Loss enforcement in v2_paper_trader (prevents holding breached losers!)
+            from rl_prediction.options_aware.v2_paper_trader import _evaluate_bar_decision, determine_next_action
+            sl_act = determine_next_action("LONG", "FLAT", sl_triggered=True)
+            self.assertEqual(sl_act["code"], "EXIT_LONG")
+            self.assertEqual(sl_act["urgency"], "action")
+            self.assertIn("SL EXIT LONG", sl_act["label"])
+
+            class _DummyRun:
+                run_id = "test_sl_run"
+            fake_bar_ctx = {
+                "symbol": "HDFCBANK", "contract_symbol": "NSE:HDFCBANK26DECFUT",
+                "active_expiry_date": "2026-12-29", "rollover_info": {}, "timeframe": "1h",
+                "candle_time": datetime(2026, 12, 29, 11, 15, tzinfo=IST),
+                "reference_price": 849.0, "live_price": 847.75,
+                "live_price_time": datetime(2026, 12, 29, 12, 20, tzinfo=IST),
+                "detected_regime": "CHOPPY", "atr_14": 5.2, "atr_pct": 0.61,
+                "indicators": {"rsi_14": 35.0, "supertrend_dir": -1, "ema9_dist_pct": -0.5, "ema_trend_dist_pct": -0.6, "ema_50_dist_pct": -1.2, "atr_pct": 0.61, "fut_buildup": "Short Buildup"},
+            }
+            fake_long_res = {"direction": "LONG", "run": _DummyRun(), "run_id": "test_sl_run", "probabilities": {"flat": 10.0, "long": 90.0, "short": 0.0}}
+            fake_short_res = {"direction": "FLAT", "run": _DummyRun(), "run_id": "test_sl_run", "probabilities": {"flat": 90.0, "long": 0.0, "short": 10.0}}
+            with patch("rl_prediction.options_aware.v2_paper_trader._infer_single_mode", side_effect=[fake_long_res, fake_short_res]):
+                ev_sl = _evaluate_bar_decision(
+                    fake_bar_ctx,
+                    market_regime="UPTREND",
+                    regime_policy="uptrend",
+                    choppy_engine="specialists",
+                    session_mode="nse_hybrid",
+                    prev_state={"position": "LONG", "entry_price": 861.4, "entry_time": "2026-12-23T03:45:00+00:00"},
+                )
+            self.assertEqual(ev_sl["target_signal"], "FLAT")
+            self.assertTrue(ev_sl["sl_triggered"])
+            self.assertEqual(ev_sl["triggered_sl_price"], 853.6)
+            self.assertIn("SL EXIT LONG", ev_sl["next_action"]["label"])
+            self.assertIn("HARD SL HIT", ev_sl["decision_reason"])
+
         # 11. Dedicated page HTTP 200 check (including SD controls & tooltips!)
         client = Client()
         with patch("chain.option_backtesting_views.get_backtest_storage_info", return_value={"pg_ready": False, "runs_count": 0, "trades_count": 0}):
