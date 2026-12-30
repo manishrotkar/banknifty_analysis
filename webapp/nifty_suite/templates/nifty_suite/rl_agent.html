@@ -1,0 +1,105 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY 50 Multi-Factor RL Agent{% endblock %}
+{% block content %}
+<div class="nf-controls">
+    <select id="ra-tf" class="nf-select">
+        <option value="5m">5 Minutes</option>
+        <option value="15m" selected>15 Minutes</option>
+        <option value="1h">1 Hour</option>
+        <option value="1d">1 Day</option>
+    </select>
+    <span class="nf-kpi-sub" id="ra-meta">Loading NIFTY Multi-Factor RL Agent from isolated <code>nifty</code> DB...</span>
+</div>
+
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><div class="nf-kpi-label">Composite RL Signal</div><div style="margin:6px 0;" id="ra-action">—</div><div class="nf-kpi-sub" id="ra-conf">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">NIFTY Futures &amp; Basis</div><div class="nf-kpi-val" style="font-size:20px;" id="ra-fut">—</div><div class="nf-kpi-sub" id="ra-basis">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">India VIX Regime</div><div class="nf-kpi-val" style="font-size:20px;" id="ra-vix">—</div><div class="nf-kpi-sub" id="ra-vix-sub">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Trained NIFTY PPO Vote</div><div style="margin:6px 0;" id="ra-ppo">—</div><div class="nf-kpi-sub" id="ra-ppo-sub">—</div></div>
+</div>
+
+<div class="nf-card" style="margin-bottom:14px;">
+    <h3>Autonomous Dynamic Weighting (Technicals • Futures • Options • India VIX)</h3>
+    <div id="ra-weight-bar" style="display:flex; height:28px; border-radius:8px; overflow:hidden; margin:10px 0 8px; font-size:11.5px; font-weight:800; color:#fff;"></div>
+    <div id="ra-weight-legend" class="nf-kpi-sub"></div>
+</div>
+
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><h3>1. Technicals Pillar</h3><div id="ra-p-tech" class="nf-kpi-sub">—</div></div>
+    <div class="nf-card"><h3>2. Futures OI &amp; Basis</h3><div id="ra-p-fut" class="nf-kpi-sub">—</div></div>
+    <div class="nf-card"><h3>3. Option Chain Pillar</h3><div id="ra-p-opt" class="nf-kpi-sub">—</div></div>
+    <div class="nf-card"><h3>4. India VIX Pillar</h3><div id="ra-p-vix" class="nf-kpi-sub">—</div></div>
+</div>
+
+<div class="nf-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0;">⭐ Verified Playbook — NIFTY No.1 Steady Afternoon Low-VIX ATM Buy</h3>
+        <a class="nf-btn primary" href="/nifty/paper-trading/">Open Live Paper Monitor →</a>
+    </div>
+    <div id="ra-no1-box" style="margin-top:10px;" class="nf-kpi-sub">Loading...</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function loadRlAgent() {
+    const tf = document.getElementById("ra-tf").value;
+    const resp = await fetch(`/nifty/api/rl-agent/?tf=${tf}`);
+    const d = await resp.json();
+    if (d.status !== "ok") return;
+
+    document.getElementById("ra-meta").innerHTML = `${d.symbol} • Latest ${tf.toUpperCase()} Bar: <b>${d.time_ist}</b>`;
+    document.getElementById("ra-action").innerHTML = `<span class="nf-pill ${d.tone}">${d.action}</span>`;
+    document.getElementById("ra-conf").textContent = `Score: ${d.composite_score} • Confidence: ${d.confidence_pct}%`;
+    document.getElementById("ra-fut").textContent = `₹${NF_UTILS.fmtNum(d.futures)}`;
+    document.getElementById("ra-basis").textContent = `Spot: ₹${NF_UTILS.fmtNum(d.spot)} • Basis: ${d.basis >= 0 ? "+" : ""}${d.basis} (${d.basis_pct}%)`;
+
+    const pv = d.pillars.india_vix;
+    document.getElementById("ra-vix").innerHTML = `${NF_UTILS.fmtNum(pv.value)} <span class="nf-pill ${pv.regime.tone}">${pv.regime.label}</span>`;
+    document.getElementById("ra-vix-sub").textContent = `5-bar VIX Δ: ${pv.change_5bar_pct >= 0 ? "+" : ""}${pv.change_5bar_pct}% • ${pv.regime.note}`;
+
+    const ppo = d.ppo_signal || {};
+    const ppoTone = ppo.signal === "LONG" ? "good" : (ppo.signal === "SHORT" ? "bad" : "muted");
+    document.getElementById("ra-ppo").innerHTML = `<span class="nf-pill ${ppoTone}">${ppo.signal || "UNTRAINED"}</span>`;
+    document.getElementById("ra-ppo-sub").textContent = ppo.available
+        ? `Run #${ppo.run_id} (${ppo.timeframe}) • L ${ppo.probabilities?.LONG || 0}% / S ${ppo.probabilities?.SHORT || 0}% / F ${ppo.probabilities?.FLAT || 0}%`
+        : "Go to RL Prediction to train NIFTY PPO";
+
+    const w = d.weights;
+    const segs = [
+        { k: "Technicals", v: w.technicals, c: "#2563eb" },
+        { k: "Futures", v: w.futures, c: "#0ea5e9" },
+        { k: "Options", v: w.options, c: "#22c55e" },
+        { k: "India VIX", v: w.india_vix, c: "#f59e0b" },
+    ];
+    document.getElementById("ra-weight-bar").innerHTML = segs.map(s =>
+        `<div style="width:${s.v}%; background:${s.c}; display:flex; align-items:center; justify-content:center; white-space:nowrap; overflow:hidden;">${s.v >= 12 ? `${s.k} ${s.v}%` : `${s.v}%`}</div>`
+    ).join("");
+    document.getElementById("ra-weight-legend").innerHTML = segs.map(s =>
+        `<span style="margin-right:14px;"><b style="color:${s.c};">●</b> ${s.k}: <b>${s.v}%</b></span>`
+    ).join("");
+
+    const pt = d.pillars.technicals, pf = d.pillars.futures, po = d.pillars.options;
+    document.getElementById("ra-p-tech").innerHTML =
+        `Score: <b>${pt.score}</b><br>Supertrend: <b>${pt.supertrend_dir}</b><br>RSI(14): <b>${NF_UTILS.fmtNum(pt.rsi14,1)}</b> • ADX(14): <b>${NF_UTILS.fmtNum(pt.adx14,1)}</b><br>EMA9/21: ${NF_UTILS.fmtNum(pt.ema9,0)} / ${NF_UTILS.fmtNum(pt.ema21,0)}`;
+    document.getElementById("ra-p-fut").innerHTML =
+        `Score: <b>${pf.score}</b><br>Buildup: <b>${pf.buildup}</b><br>OI: <b>${NF_UTILS.fmtInt(pf.oi)}</b><br>5-bar OI Δ: ${NF_UTILS.fmtSigned(pf.oi_change_5bar, 0)}`;
+    document.getElementById("ra-p-opt").innerHTML = po.available
+        ? `Score: <b>${po.score}</b> (${po.expiry_date} ${po.expiry_type})<br>PCR (OI): <b>${po.pcr_oi}</b> • ATM IV: <b>${po.avg_atm_iv}%</b><br>Max Pain: <b>${NF_UTILS.fmtInt(po.max_pain)}</b><br>Walls: PE ${NF_UTILS.fmtInt(po.pe_wall)} / CE ${NF_UTILS.fmtInt(po.ce_wall)}`
+        : "No option snapshot yet";
+    document.getElementById("ra-p-vix").innerHTML =
+        `Score: <b>${pv.score}</b><br>India VIX: <b>${pv.value}</b> (${pv.regime.label})<br>5-bar Change: <b>${pv.change_5bar_pct}%</b>`;
+
+    const s1 = d.strategy_no1 || {};
+    document.getElementById("ra-no1-box").innerHTML = s1.available
+        ? `<div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+             <span class="nf-pill ${s1.signal_tone}">${s1.signal}</span>
+             <span><b>${s1.spec.name}</b> • Verified 60d Weekly: PF <b>1.94</b>, Win Rate <b>54.8%</b>, Max DD <b>-5.50%</b>, OOS 30% <b>+₹6,848</b></span>
+           </div>`
+        : "Waiting for 15m data.";
+}
+document.getElementById("ra-tf").addEventListener("change", loadRlAgent);
+window.__NF_ON_REFRESH__ = loadRlAgent;
+loadRlAgent();
+</script>
+{% endblock %}

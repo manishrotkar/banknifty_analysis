@@ -2,7 +2,13 @@
 {% block title %}Isoquant | NIFTY Option Strategy Backtester &amp; Optimizer{% endblock %}
 {% block content %}
 <div class="nf-card" style="margin-bottom:14px;">
-    <h3>NIFTY 50 Option Strategy Backtester &amp; Auto-Optimizer (Weekly / Monthly + Real India VIX)</h3>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h3 style="margin:0;">NIFTY 50 Option Strategy Backtester &amp; Auto-Optimizer (Weekly / Monthly + Real India VIX)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="nf-btn" style="border-color:var(--nf-good); color:var(--nf-good);" onclick="loadNiftyNo1Preset('WEEKLY', 40)">⭐ NIFTY No.1 — Steady Afternoon Low-VIX ATM Buy (Weekly 15m · PF 1.94 · DD 5.5%)</button>
+            <button type="button" class="nf-btn" style="border-color:var(--nf-accent); color:var(--nf-accent);" onclick="loadNiftyNo1Preset('MONTHLY', 50)">⭐ NIFTY No.1B — Monthly 15m Variant (PF 2.14 · DD 9.2%)</button>
+        </div>
+    </div>
     <div class="nf-controls" style="margin-top:10px; margin-bottom:0;">
         <label style="font-size:12px;">Strategy
             <select id="ob-strategy" class="nf-select">
@@ -187,6 +193,23 @@ window.applyOpt = (sl, tgt, vmax) => {
     document.getElementById("ob-sl").value = sl;
     document.getElementById("ob-tgt").value = tgt;
     document.getElementById("ob-vmax").value = vmax;
+    runOptionBacktest();
+};
+
+window.loadNiftyNo1Preset = (cycle, tgt) => {
+    document.getElementById("ob-strategy").value = "strategy_no1_atm_buyer";
+    document.getElementById("ob-cycle").value = cycle;
+    document.getElementById("ob-tf").value = "15m";
+    document.getElementById("ob-cap").value = 100000;
+    document.getElementById("ob-lots").value = 1;
+    document.getElementById("ob-sl").value = 25;
+    document.getElementById("ob-tgt").value = tgt;
+    document.getElementById("ob-adx").value = 20;
+    document.getElementById("ob-vmin").value = 0;
+    document.getElementById("ob-vmax").value = 18;
+    document.getElementById("ob-entry").value = "11:00";
+    document.getElementById("ob-exit").value = "15:25";
+    document.getElementById("ob-pe").checked = true;
     runOptionBacktest();
 };
 

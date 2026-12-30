@@ -206,3 +206,25 @@ class NiftyIsolationAndSuiteTests(unittest.TestCase):
         ).json()
         self.assertEqual(opt_res["status"], "ok")
         self.assertGreater(len(opt_res["top_configs"]), 0)
+
+    def test_phase3_rl_agent_prediction_paper_board_and_nifty_no1(self):
+        ag = self.client.get("/nifty/api/rl-agent/?tf=15m").json()
+        self.assertEqual(ag["status"], "ok")
+        self.assertIn("weights", ag)
+        self.assertAlmostEqual(
+            sum(ag["weights"].values()),
+            100.0,
+            delta=0.3,
+        )
+        self.assertTrue(ag["strategy_no1"]["available"])
+        self.assertIn("NIFTY No.1", ag["strategy_no1"]["spec"]["name"])
+
+        rp = self.client.get("/nifty/api/rl-prediction/status/?tf=1h").json()
+        self.assertEqual(rp["status"], "ok")
+        self.assertIn("prediction", rp)
+
+        pb = self.client.get("/nifty/api/paper-trading/board/?tf=1h").json()
+        self.assertEqual(pb["status"], "ok")
+        self.assertTrue(pb["paper_only"])
+        self.assertFalse(pb["stale_blocked"])
+        self.assertGreater(len(pb["mtf_matrix"]), 0)

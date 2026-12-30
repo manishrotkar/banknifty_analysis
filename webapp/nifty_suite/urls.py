@@ -37,4 +37,9 @@ urlpatterns = [
     path("api/backtest/option/optimize/", views.api_nifty_backtest_option_optimize, name="nifty-api-bt-opt-opt"),
     path("api/backtest/history/", views.api_nifty_backtest_history, name="nifty-api-bt-history"),
     path("api/backtest/export/<int:run_id>.csv", views.api_nifty_backtest_export_csv, name="nifty-api-bt-export-csv"),
+    # Phase 3 APIs — VIX-Aware RL Agent, PPO Prediction & Adaptive Paper Trading
+    path("api/rl-agent/", views.api_nifty_rl_agent, name="nifty-api-rl-agent"),
+    path("api/rl-prediction/status/", views.api_nifty_rl_prediction_status, name="nifty-api-rl-pred-status"),
+    path("api/rl-prediction/train/", views.api_nifty_rl_prediction_train, name="nifty-api-rl-pred-train"),
+    path("api/paper-trading/board/", views.api_nifty_paper_trading_board, name="nifty-api-paper-board"),
 ]

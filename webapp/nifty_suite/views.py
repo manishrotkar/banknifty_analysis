@@ -33,6 +33,13 @@ from nifty_suite.services.backtest_engine import (
 )
 from nifty_suite.services.collector import run_nifty_refresh
 from nifty_suite.services.indicators import classify_vix_regime, compute_indicator_pack
+from nifty_suite.services.rl_engine import (
+    build_nifty_paper_board,
+    compute_nifty_rl_agent_dashboard,
+    get_nifty_training_status,
+    predict_nifty_ppo,
+    start_nifty_ppo_training_async,
+)
 from nifty_suite.services.strategy_engine import (
     close_nifty_paper_position,
     compute_payoff_analysis,
@@ -225,48 +232,17 @@ def nifty_option_backtesting_page(request):
 
 @ensure_csrf_cookie
 def nifty_paper_trading_page(request):
-    return _render_phase_preview(
-        request,
-        tab="paper_trading",
-        title="NIFTY 50 RL Adaptive Brain Paper Trading",
-        phase="Phase 3 — Ready to Build",
-        description="Live 1h/15m/5m/1d NIFTY paper trading board powered by Spot, Futures, Options PCR/IV, and India VIX with hard stale-candle & 1.5×ATR SL guards.",
-        features=[
-            "Adaptive Bayesian Brain combining Technicals, Futures OI, Options PCR & India VIX",
-            "Hard Stale-Candle Safety Guard + 1.5×ATR Stop-Loss enforcement",
-            "Optional Telegram alerts (@mrquant_bn_alert_bot) — Paper Only",
-        ],
-    )
+    return render(request, "nifty_suite/paper_trading.html", {"active_tab": "paper_trading"})
 
 
 @ensure_csrf_cookie
 def nifty_rl_agent_page(request):
-    return _render_phase_preview(
-        request,
-        tab="rl_agent",
-        title="NIFTY 50 RL Agent Dashboard",
-        phase="Phase 3 — Ready to Build",
-        description="Multi-factor RL signal monitor for NIFTY 50 incorporating Spot, Futures Basis, Option Chain OI walls, and India VIX.",
-        features=[
-            "Real-time NIFTY Futures + Spot + Options + India VIX feature scoring",
-            "Completely independent from BankNifty RL models",
-        ],
-    )
+    return render(request, "nifty_suite/rl_agent.html", {"active_tab": "rl_agent"})
 
 
 @ensure_csrf_cookie
 def nifty_rl_prediction_page(request):
-    return _render_phase_preview(
-        request,
-        tab="rl_prediction",
-        title="NIFTY 50 VIX + Options-Aware PPO RL Prediction",
-        phase="Phase 3 — Ready to Build",
-        description="Train and evaluate independent NIFTY PPO agents using Spot, Futures, Weekly/Monthly Options, and India VIX features saved inside `nifty_rl_run`.",
-        features=[
-            "Dedicated NIFTY PPO v2 environment with India VIX & Basis features",
-            "Zero overlap with BankNifty `isoquant_rl` or `isoquant_prediction` DBs",
-        ],
-    )
+    return render(request, "nifty_suite/rl_prediction.html", {"active_tab": "rl_prediction"})
 
 
 # ---------------------------------------------------------------------------
@@ -803,3 +779,48 @@ def api_nifty_backtest_export_csv(request, run_id: int):
     resp = HttpResponse(buf.getvalue(), content_type="text/csv")
     resp["Content-Disposition"] = f'attachment; filename="nifty_backtest_run_{run_id}.csv"'
     return resp
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 JSON APIs — VIX-Aware RL Agent, PPO Trainer & Adaptive Paper Board
+# ---------------------------------------------------------------------------
+@require_GET
+def api_nifty_rl_agent(request):
+    tf = str(request.GET.get("tf") or "15m").lower()
+    return JsonResponse(compute_nifty_rl_agent_dashboard(tf=tf))
+
+
+@require_GET
+def api_nifty_rl_prediction_status(request):
+    tf = str(request.GET.get("tf") or "1h").lower()
+    status_data = get_nifty_training_status()
+    pred = predict_nifty_ppo(tf=tf)
+    agent = compute_nifty_rl_agent_dashboard(tf=tf)
+    return JsonResponse(
+        {
+            "status": "ok",
+            "training": status_data["training"],
+            "runs": status_data["runs"],
+            "prediction": pred,
+            "features": agent if agent.get("status") == "ok" else {},
+        }
+    )
+
+
+@require_POST
+def api_nifty_rl_prediction_train(request):
+    body = _read_json_body(request)
+    tf = str(body.get("timeframe") or "1h").lower()
+    mode = str(body.get("mode") or "long_short").lower()
+    try:
+        timesteps = int(body.get("timesteps") or 12000)
+    except ValueError:
+        timesteps = 12000
+    res = start_nifty_ppo_training_async(timeframe=tf, mode=mode, timesteps=timesteps)
+    return JsonResponse(res, status=200 if res.get("status") in ("started", "busy") else 400)
+
+
+@require_GET
+def api_nifty_paper_trading_board(request):
+    tf = str(request.GET.get("tf") or "1h").lower()
+    return JsonResponse(build_nifty_paper_board(tf=tf))

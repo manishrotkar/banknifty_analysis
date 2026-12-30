@@ -1,0 +1,121 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY 50 VIX + Options-Aware PPO Prediction{% endblock %}
+{% block content %}
+<div class="nf-card" style="margin-bottom:14px;">
+    <h3>Independent NIFTY 50 PPO RL Trainer (Spot + Futures + India VIX Features — Saved Only in <code>nifty</code> DB)</h3>
+    <div class="nf-controls" style="margin-top:10px; margin-bottom:0;">
+        <label style="font-size:12px;">Timeframe
+            <select id="rp-tf" class="nf-select">
+                <option value="5m">5 Minutes</option>
+                <option value="15m">15 Minutes</option>
+                <option value="1h" selected>1 Hour</option>
+            </select>
+        </label>
+        <label style="font-size:12px;">Action Mode
+            <select id="rp-mode" class="nf-select">
+                <option value="long_short" selected>Long + Short + Flat</option>
+                <option value="long_only">Long Only + Flat</option>
+            </select>
+        </label>
+        <label style="font-size:12px;">Timesteps
+            <select id="rp-steps" class="nf-select">
+                <option value="8000">8,000 (Fast)</option>
+                <option value="15000" selected>15,000 (Balanced)</option>
+                <option value="30000">30,000 (Deep)</option>
+                <option value="50000">50,000 (Full)</option>
+            </select>
+        </label>
+        <button type="button" class="nf-btn primary" id="rp-train-btn">▶ Start NIFTY PPO Training</button>
+        <span class="nf-kpi-sub" id="rp-train-status">Status: Idle</span>
+    </div>
+</div>
+
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><div class="nf-kpi-label">Latest PPO Live Signal</div><div style="margin:6px 0;" id="rp-sig">—</div><div class="nf-kpi-sub" id="rp-sig-sub">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Action Probabilities</div><div class="nf-kpi-val" style="font-size:17px;" id="rp-probs">—</div><div class="nf-kpi-sub" id="rp-bar">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Out-of-Sample (25%) Return</div><div class="nf-kpi-val" id="rp-oos">—</div><div class="nf-kpi-sub" id="rp-sharpe">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">OOS Max DD &amp; Win Rate</div><div class="nf-kpi-val" id="rp-dd">—</div><div class="nf-kpi-sub" id="rp-wr">—</div></div>
+</div>
+
+<div class="nf-card">
+    <h3>NIFTY PPO Training Run History (`nifty_rl_run` Table)</h3>
+    <div class="nf-table-wrap">
+        <table class="nf-table">
+            <thead><tr><th>Run ID</th><th class="left">Trained At</th><th>TF</th><th class="left">Mode</th><th>Steps</th><th class="left">Status</th><th>OOS Ret %</th><th>Sharpe</th><th>Max DD %</th><th>Win Rate</th></tr></thead>
+            <tbody id="rp-runs-body"><tr><td colspan="10" class="center">Loading NIFTY RL runs...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let pollTimer = null;
+
+async function loadRlPred() {
+    const tf = document.getElementById("rp-tf").value;
+    const resp = await fetch(`/nifty/api/rl-prediction/status/?tf=${tf}`);
+    const d = await resp.json();
+
+    const tr = d.training || {};
+    document.getElementById("rp-train-status").innerHTML = tr.running
+        ? `<span class="nf-pill warn">TRAINING...</span> ${tr.message}`
+        : `Status: <b>${tr.message || "Idle"}</b>`;
+    document.getElementById("rp-train-btn").disabled = !!tr.running;
+
+    if (tr.running && !pollTimer) {
+        pollTimer = setInterval(loadRlPred, 2500);
+    } else if (!tr.running && pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+    }
+
+    const p = d.prediction || {};
+    const tone = p.signal === "LONG" ? "good" : (p.signal === "SHORT" ? "bad" : "muted");
+    document.getElementById("rp-sig").innerHTML = `<span class="nf-pill ${tone}">${p.signal || "UNTRAINED"}</span>`;
+    document.getElementById("rp-sig-sub").textContent = p.available
+        ? `Model Run #${p.run_id} (${p.timeframe} ${p.mode}) • India VIX ${p.india_vix}`
+        : (p.message || "No trained NIFTY PPO model yet.");
+
+    if (p.available && p.probabilities) {
+        document.getElementById("rp-probs").textContent = `L ${p.probabilities.LONG}% | S ${p.probabilities.SHORT}% | F ${p.probabilities.FLAT}%`;
+        document.getElementById("rp-bar").textContent = `${p.symbol} ₹${NF_UTILS.fmtNum(p.close)} • ${p.bar_time_ist}`;
+        const m = p.oos_metrics || {};
+        document.getElementById("rp-oos").innerHTML = NF_UTILS.fmtSigned(m.oos_return_pct || 0, 2, "%");
+        document.getElementById("rp-sharpe").textContent = `OOS Sharpe: ${m.oos_sharpe ?? "—"} (${m.oos_bars || 0} bars)`;
+        document.getElementById("rp-dd").textContent = `-${m.oos_max_dd_pct ?? 0}%`;
+        document.getElementById("rp-wr").textContent = `OOS Win Rate: ${m.oos_win_rate_pct ?? 0}%`;
+    }
+
+    document.getElementById("rp-runs-body").innerHTML = (d.runs || []).length ? d.runs.map(r => {
+        const m = r.metrics || {};
+        const stTone = r.status === "COMPLETED" ? "good" : (r.status === "RUNNING" ? "warn" : "bad");
+        return `<tr>
+            <td>#${r.id}</td><td class="left">${r.created_at_ist}</td><td>${r.timeframe}</td><td class="left">${r.mode}</td>
+            <td>${NF_UTILS.fmtInt(r.timesteps)}</td><td class="left"><span class="nf-pill ${stTone}">${r.status}</span></td>
+            <td>${m.oos_return_pct !== undefined ? NF_UTILS.fmtSigned(m.oos_return_pct, 2, "%") : "—"}</td>
+            <td>${m.oos_sharpe ?? "—"}</td><td>${m.oos_max_dd_pct !== undefined ? m.oos_max_dd_pct + "%" : "—"}</td>
+            <td>${m.oos_win_rate_pct !== undefined ? m.oos_win_rate_pct + "%" : "—"}</td>
+        </tr>`;
+    }).join("") : `<tr><td colspan="10" class="center">No NIFTY PPO runs yet. Click "Start NIFTY PPO Training".</td></tr>`;
+}
+
+document.getElementById("rp-train-btn").addEventListener("click", async () => {
+    const resp = await fetch("/nifty/api/rl-prediction/train/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+        body: JSON.stringify({
+            timeframe: document.getElementById("rp-tf").value,
+            mode: document.getElementById("rp-mode").value,
+            timesteps: Number(document.getElementById("rp-steps").value),
+        }),
+    });
+    const r = await resp.json();
+    NF_UTILS.showToast(`🤖 ${r.message}`, r.status === "error");
+    loadRlPred();
+});
+document.getElementById("rp-tf").addEventListener("change", loadRlPred);
+window.__NF_ON_REFRESH__ = loadRlPred;
+loadRlPred();
+</script>
+{% endblock %}

@@ -1,0 +1,154 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY 50 Live Paper Trading &amp; Strategy No.1{% endblock %}
+{% block content %}
+<div class="nf-controls">
+    <select id="pt-tf" class="nf-select">
+        <option value="15m">15 Minutes</option>
+        <option value="1h" selected>1 Hour (Recommended)</option>
+        <option value="5m">5 Minutes</option>
+    </select>
+    <button type="button" class="nf-btn primary" onclick="loadPaperBoard()">⟳ Refresh Live Board</button>
+    <a class="nf-btn" href="/nifty/strategy/">Open Paper Portfolio (<span id="pt-open-cnt">0</span> Open) →</a>
+    <span class="nf-pill good">Hard Stale Guard (&gt;5d Blocked)</span>
+    <span class="nf-pill warn">Hard 1.5×ATR SL Guard</span>
+</div>
+
+<!-- VERIFIED NIFTY STRATEGY NO.1 PLAYBOOK CARD -->
+<div class="nf-card" style="margin-bottom:14px; border-color:rgba(34,197,94,0.45);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div>
+            <span class="nf-pill good">⭐ VERIFIED NIFTY PLAYBOOK — MATCHES BANKNIFTY NO.1</span>
+            <h3 style="margin:6px 0 2px; font-size:16px;" id="no1-name">NIFTY No.1 — Steady Afternoon Low-VIX ATM Buy (15m · 11:00 · VIX≤18 · SL25/TG40)</h3>
+            <div class="nf-kpi-sub">60-Day NIFTY Weekly Backtest (1 Lot = 65 qty, ₹1L Capital): <b>+26.81% (+₹26,810)</b> • Win Rate <b>54.8%</b> (31 trades) • Profit Factor <b>1.94</b> • Max DD <b>-5.50%</b> • OOS 30% <b>+₹6,848</b></div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="no1-signal-badge"></span>
+            <button type="button" class="nf-btn primary" id="no1-log-btn" style="display:none;">📋 Log NIFTY No.1 Paper Trade</button>
+            <a class="nf-btn" href="/nifty/option-backtesting/">Verify Backtest →</a>
+        </div>
+    </div>
+    <div class="nf-grid nf-grid-4" id="no1-checks" style="gap:8px; margin-bottom:8px;"></div>
+    <div class="nf-kpi-sub" id="no1-atm-strip">—</div>
+</div>
+
+<!-- ADAPTIVE BRAIN LIVE BOARD -->
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><div class="nf-kpi-label">Adaptive Brain Action</div><div style="margin:6px 0;" id="pt-action">—</div><div class="nf-kpi-sub" id="pt-score">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Active Futures &amp; Live LTP</div><div class="nf-kpi-val" style="font-size:20px;" id="pt-ltp">—</div><div class="nf-kpi-sub" id="pt-bar">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Hard 1.5×ATR Stop-Loss</div><div class="nf-kpi-val" style="font-size:20px;" id="pt-sl">—</div><div class="nf-kpi-sub" id="pt-atr">—</div></div>
+    <div class="nf-card">
+        <div class="nf-kpi-label">Quick Paper Action (Paper Only)</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" class="nf-btn" style="border-color:var(--nf-good); color:var(--nf-good);" onclick="logFutPaper('BUY')">+ Paper LONG (1L)</button>
+            <button type="button" class="nf-btn" style="border-color:var(--nf-bad); color:var(--nf-bad);" onclick="logFutPaper('SELL')">+ Paper SHORT (1L)</button>
+        </div>
+    </div>
+</div>
+
+<div class="nf-card">
+    <h3>NIFTY Multi-Timeframe Out-of-Sample Accuracy Matrix (5m / 15m / 1h / 1d)</h3>
+    <div class="nf-table-wrap">
+        <table class="nf-table">
+            <thead><tr><th class="left">Timeframe</th><th>Signals Tested</th><th>Hit Rate %</th><th>Profit Factor</th><th>Net Return %</th><th class="left">Current Signal</th><th class="left">Status</th></tr></thead>
+            <tbody id="pt-mtf-body"><tr><td colspan="7" class="center">Evaluating timeframes...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let lastBoard = null;
+
+async function loadPaperBoard() {
+    const tf = document.getElementById("pt-tf").value;
+    const resp = await fetch(`/nifty/api/paper-trading/board/?tf=${tf}`);
+    const d = await resp.json();
+    if (d.status !== "ok") return;
+    lastBoard = d;
+
+    document.getElementById("pt-open-cnt").textContent = d.open_paper_count || 0;
+    document.getElementById("pt-action").innerHTML = `<span class="nf-pill ${d.action_tone}">${d.action_label}</span>`;
+    document.getElementById("pt-score").textContent = `Blended Score: ${d.blended_score} • Confidence: ${d.confidence_pct}% • PPO: ${d.ppo_signal?.signal || "UNTRAINED"}`;
+    document.getElementById("pt-ltp").textContent = `₹${NF_UTILS.fmtNum(d.live_ltp)}`;
+    document.getElementById("pt-bar").textContent = `${d.symbol} (Exp ${d.expiry_date || "—"}) • Bar: ${d.bar_time_ist}`;
+    document.getElementById("pt-sl").textContent = d.suggested_sl_1_5x_atr ? `₹${NF_UTILS.fmtNum(d.suggested_sl_1_5x_atr)}` : "Flat / No SL";
+    document.getElementById("pt-atr").textContent = `ATR(14): ₹${NF_UTILS.fmtNum(d.atr_14)} • Stale Guard: ${d.stale_blocked ? "BLOCKED" : "FRESH ✅"}`;
+
+    // Render Strategy No.1 Card
+    const s1 = d.strategy_no1 || {};
+    if (s1.available) {
+        document.getElementById("no1-name").textContent = s1.spec.name;
+        document.getElementById("no1-signal-badge").innerHTML = `<span class="nf-pill ${s1.signal_tone}">${s1.signal}</span>`;
+        document.getElementById("no1-checks").innerHTML = (s1.checks || []).map(c => `
+            <div style="padding:8px 10px; border-radius:8px; background:var(--nf-card-2); border:1px solid ${c.ok ? "rgba(34,197,94,0.35)" : "var(--nf-border)"}; font-size:12px;">
+                <div style="color:var(--nf-muted); font-size:11px;">${c.rule}</div>
+                <div style="font-weight:700; margin-top:2px;">${c.ok ? "✅" : "⏳"} ${c.value}</div>
+            </div>
+        `).join("");
+        const atm = s1.atm_info || {};
+        document.getElementById("no1-atm-strip").innerHTML = atm.atm_strike
+            ? `Nearest Weekly (${atm.expiry_date}) ATM <b>${NF_UTILS.fmtInt(atm.atm_strike)}</b> • CE (${atm.ce_symbol}): <b>₹${NF_UTILS.fmtNum(atm.ce_ltp)}</b> (SL ₹${NF_UTILS.fmtNum((atm.ce_ltp||0)*0.75)} / Tgt ₹${NF_UTILS.fmtNum((atm.ce_ltp||0)*1.40)}) • PE (${atm.pe_symbol}): <b>₹${NF_UTILS.fmtNum(atm.pe_ltp)}</b> (SL ₹${NF_UTILS.fmtNum((atm.pe_ltp||0)*0.75)} / Tgt ₹${NF_UTILS.fmtNum((atm.pe_ltp||0)*1.40)})`
+            : "Refresh NIFTY Options to view live ATM CE/PE SL & Target prices.";
+        const logBtn = document.getElementById("no1-log-btn");
+        if (s1.recommended_leg) {
+            logBtn.style.display = "inline-flex";
+            logBtn.onclick = () => logNo1Paper(s1.recommended_leg, s1.spec.name);
+        } else {
+            logBtn.style.display = "none";
+        }
+    }
+
+    // MTF Matrix
+    document.getElementById("pt-mtf-body").innerHTML = (d.mtf_matrix || []).map(r => `
+        <tr>
+            <td class="left"><b>${r.timeframe}</b></td>
+            <td>${r.trades}</td>
+            <td>${r.hit_rate_pct}%</td>
+            <td>${r.profit_factor}</td>
+            <td>${NF_UTILS.fmtSigned(r.net_return_pct, 2, "%")}</td>
+            <td class="left"><span class="nf-pill ${r.current_signal === "LONG" ? "good" : (r.current_signal === "SHORT" ? "bad" : "muted")}">${r.current_signal}</span></td>
+            <td class="left"><span class="nf-pill ${r.qualified ? "good" : "muted"}">${r.qualified ? "QUALIFIED ★" : "Monitor"}</span></td>
+        </tr>
+    `).join("");
+}
+
+async function logNo1Paper(leg, stratName) {
+    const resp = await fetch("/nifty/api/paper/open/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+        body: JSON.stringify({ strategy_name: stratName, legs: [leg] }),
+    });
+    const r = await resp.json();
+    NF_UTILS.showToast(r.status === "ok" ? `📋 Logged NIFTY No.1 paper entry (${leg.symbol} @ ₹${leg.entry_price}).` : `❌ ${r.message}`, r.status !== "ok");
+    loadPaperBoard();
+}
+
+window.logFutPaper = async (side) => {
+    if (!lastBoard) return;
+    const resp = await fetch("/nifty/api/paper/open/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+        body: JSON.stringify({
+            strategy_name: `NIFTY Adaptive Brain (${lastBoard.timeframe})`,
+            legs: [{
+                symbol: lastBoard.symbol,
+                side,
+                lots: 1,
+                lot_size: lastBoard.lot_size,
+                entry_price: lastBoard.live_ltp,
+                stop_loss: lastBoard.suggested_sl_1_5x_atr,
+            }],
+        }),
+    });
+    const r = await resp.json();
+    NF_UTILS.showToast(r.status === "ok" ? `📋 Opened NIFTY Futures paper ${side} (${lastBoard.symbol} @ ₹${lastBoard.live_ltp}).` : `❌ ${r.message}`, r.status !== "ok");
+    loadPaperBoard();
+};
+
+document.getElementById("pt-tf").addEventListener("change", loadPaperBoard);
+setInterval(loadPaperBoard, 60000);
+window.__NF_ON_REFRESH__ = loadPaperBoard;
+loadPaperBoard();
+</script>
+{% endblock %}
