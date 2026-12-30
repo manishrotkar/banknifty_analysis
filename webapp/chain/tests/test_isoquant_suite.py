@@ -818,6 +818,24 @@ class IsoquantSuiteTests(SimpleTestCase):
             self.assertIn("SL EXIT LONG", ev_sl["next_action"]["label"])
             self.assertIn("HARD SL HIT", ev_sl["decision_reason"])
 
+            # 19. Hard Stale-Candle Safety Guard (blocks fake ENTER alarm on 26-day-old rollover bars!)
+            stale_bar_ctx = dict(fake_bar_ctx)
+            stale_bar_ctx["candle_time"] = datetime(2026, 12, 4, 15, 15, tzinfo=IST)
+            stale_bar_ctx["contract_symbol"] = "NSE:BANKNIFTY27JANFUT"
+            with patch("rl_prediction.options_aware.v2_paper_trader._infer_single_mode", side_effect=[fake_long_res, fake_short_res]):
+                ev_stale = _evaluate_bar_decision(
+                    stale_bar_ctx,
+                    market_regime="UPTREND",
+                    regime_policy="uptrend",
+                    choppy_engine="specialists",
+                    session_mode="nse_hybrid",
+                    prev_state={"position": "FLAT", "entry_price": None, "entry_time": None},
+                    check_stale_age=True,
+                )
+            self.assertEqual(ev_stale["target_signal"], "FLAT")
+            self.assertTrue(ev_stale["stale_blocked"])
+            self.assertIn("STALE CANDLE BLOCKED", ev_stale["decision_reason"])
+
         # 11. Dedicated page HTTP 200 check (including SD controls & tooltips!)
         client = Client()
         with patch("chain.option_backtesting_views.get_backtest_storage_info", return_value={"pg_ready": False, "runs_count": 0, "trades_count": 0}):

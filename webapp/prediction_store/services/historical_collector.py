@@ -348,6 +348,7 @@ def collect_historical_stream(
     cont_flag: str | None = None,
     checkpoint_key: str | None = None,
     allow_empty_leading_chunks: bool = False,
+    strict_session_coverage: bool = True,
 ) -> HistoricalCollectionReport:
     """Collect one index or one specific futures contract.
 
@@ -568,28 +569,29 @@ def collect_historical_stream(
                 )
 
             # Validate every returned completed session before any persistence
-            # or checkpoint advancement.
-            accounted_invalid = {
-                datetime.fromisoformat(item["timestamp"])
-                for item in rejected_candles
-            }
-            if accounted_invalid:
-                validate_completed_session_coverage(
-                    [record["timestamp"] for record in valid_records],
-                    stream_type,
-                    timeframe,
-                    now,
-                    provider_symbol,
-                    accounted_invalid_timestamps=accounted_invalid,
-                )
-            else:
-                validate_completed_session_coverage(
-                    [record["timestamp"] for record in valid_records],
-                    stream_type,
-                    timeframe,
-                    now,
-                    provider_symbol,
-                )
+            # or checkpoint advancement (skipped only when sparse far-month sessions are explicitly allowed).
+            if strict_session_coverage:
+                accounted_invalid = {
+                    datetime.fromisoformat(item["timestamp"])
+                    for item in rejected_candles
+                }
+                if accounted_invalid:
+                    validate_completed_session_coverage(
+                        [record["timestamp"] for record in valid_records],
+                        stream_type,
+                        timeframe,
+                        now,
+                        provider_symbol,
+                        accounted_invalid_timestamps=accounted_invalid,
+                    )
+                else:
+                    validate_completed_session_coverage(
+                        [record["timestamp"] for record in valid_records],
+                        stream_type,
+                        timeframe,
+                        now,
+                        provider_symbol,
+                    )
 
             # Persist complete and provisional candles separately.
             groups = defaultdict(list)

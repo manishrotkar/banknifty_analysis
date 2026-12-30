@@ -83,6 +83,11 @@ class Command(BaseCommand):
             help="Skip empty chunks prior to a contract's first trading candles.",
         )
         parser.add_argument(
+            "--allow-sparse-sessions",
+            action="store_true",
+            help="Allow sparse historical far-month sessions (<385 traded minutes) without aborting.",
+        )
+        parser.add_argument(
             "--continue-on-error",
             action="store_true",
             help="Log per-contract errors and continue remaining contracts.",
@@ -276,6 +281,7 @@ class Command(BaseCommand):
                     timeframe=timeframe,
                     checkpoint_key=stream_key,
                     allow_empty_leading_chunks=options["allow_empty_leading_chunks"],
+                    strict_session_coverage=not options["allow_sparse_sessions"],
                 )
             except Exception as exc:
                 if not options["continue_on_error"]:

@@ -1,6 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -50,15 +51,10 @@ def build_selection(source_records, today):
         expired = [item for item in records if item.expiry_date < today]
         upcoming = [item for item in records if item.expiry_date >= today]
 
-        if len(upcoming) < 2:
+        if len(upcoming) < 1:
             raise CommandError(
-                f"{underlying}: expected at least two unexpired futures; "
-                f"found {len(upcoming)}."
-            )
-
-        if len(upcoming) > 2 and upcoming[0].expiry_date == upcoming[1].expiry_date:
-            raise CommandError(
-                f"{underlying}: duplicate records found for an upcoming expiry."
+                f"{underlying}: expected at least one unexpired future; "
+                f"found 0."
             )
 
         if len(upcoming) >= 2 and upcoming[0].expiry_date == upcoming[1].expiry_date:
@@ -66,13 +62,15 @@ def build_selection(source_records, today):
                 f"{underlying}: duplicate expiry records need manual review."
             )
 
-        current, next_contract = upcoming[:2]
+        current = upcoming[0]
+        next_contract = upcoming[1] if len(upcoming) >= 2 else None
 
         for item in expired:
             selected.append((item, False, False, False))
 
         selected.append((current, True, True, False))
-        selected.append((next_contract, True, False, True))
+        if next_contract is not None:
+            selected.append((next_contract, True, False, True))
 
         summary[underlying] = {
             "expired": len(expired),
@@ -100,15 +98,41 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         today = india_today()
 
-        source_records = list(
-            MarketInstrument.objects.using("default").filter(
-                provider="FYERS",
-                exchange="NSE",
-                instrument_type="FUTURE",
-                underlying_symbol__in=TARGETS.keys(),
-                expiry_date__isnull=False,
-            ).order_by("underlying_symbol", "expiry_date", "pk")
-        )
+        def _load_source_records():
+            return list(
+                MarketInstrument.objects.using("default").filter(
+                    provider="FYERS",
+                    exchange="NSE",
+                    instrument_type="FUTURE",
+                    underlying_symbol__in=TARGETS.keys(),
+                    expiry_date__isnull=False,
+                ).order_by("underlying_symbol", "expiry_date", "pk")
+            )
+
+        source_records = _load_source_records()
+
+        # Auto-heal after monthly expiry: if any target script has <2 unexpired futures,
+        # pull the newly listed next-month futures from FYERS symbol master automatically!
+        missing_next = [
+            u for u in TARGETS
+            if sum(1 for r in source_records if r.underlying_symbol == u and r.expiry_date >= today) < 2
+        ]
+        if missing_next and options["apply"]:
+            self.stdout.write(
+                self.style.WARNING(
+                    f"Post-expiry rollover detected ({len(missing_next)} underlyings have <2 unexpired futures); "
+                    "auto-running refresh_fyers_instrument_master --apply..."
+                )
+            )
+            try:
+                call_command("refresh_fyers_instrument_master", apply=True, stdout=self.stdout)
+                source_records = _load_source_records()
+            except Exception as exc:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"Auto refresh_fyers_instrument_master warning: {exc}; continuing with available unexpired contracts."
+                    )
+                )
 
         selected, summary = build_selection(source_records, today)
 
@@ -129,10 +153,15 @@ class Command(BaseCommand):
         for underlying, details in summary.items():
             current = details["current"]
             next_contract = details["next"]
+            next_str = (
+                f"{next_contract.expiry_date} ({next_contract.provider_symbol})"
+                if next_contract is not None
+                else "NONE"
+            )
             self.stdout.write(
                 f"{underlying}: expired retained={details['expired']}, "
                 f"current={current.expiry_date} ({current.provider_symbol}), "
-                f"next={next_contract.expiry_date} ({next_contract.provider_symbol}), "
+                f"next={next_str}, "
                 f"far excluded={details['excluded_far']}"
             )
 

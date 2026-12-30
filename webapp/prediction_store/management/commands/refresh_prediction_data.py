@@ -77,6 +77,8 @@ class Command(BaseCommand):
                 timeframe="1m",
                 start=start_date,
                 end=end_date,
+                allow_empty_leading_chunks=True,
+                allow_sparse_sessions=True,
                 continue_on_error=True,
                 **({"apply": True} if apply else {}),
             )
@@ -103,6 +105,7 @@ class Command(BaseCommand):
                     start=start_date,
                     end=end_date,
                     allow_empty_leading_chunks=True,
+                    allow_sparse_sessions=True,
                     continue_on_error=True,
                     **({"apply": True} if apply else {}),
                 )

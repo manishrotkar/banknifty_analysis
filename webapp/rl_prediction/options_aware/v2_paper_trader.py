@@ -923,6 +923,7 @@ def _evaluate_bar_decision(
     prev_state,
     adaptive_brain=None,
     macro_bias_map=None,
+    check_stale_age=False,
 ):
     """Compute adaptive or regime-routed, portfolio-aware, NSE-guarded decision for one completed bar."""
     effective_regime = _resolve_effective_regime(regime_policy, bar_ctx["detected_regime"], market_regime)
@@ -1042,6 +1043,23 @@ def _evaluate_bar_decision(
                     f"[Overrode: {decision_reason}]"
                 )
 
+    # Hard Stale-Candle Safety Guard (live board only): NEVER trigger a fake ENTER/REVERSE alarm
+    # when a freshly rolled contract still has stale candles (>5 calendar days old, e.g. Dec 4 on Dec 30)!
+    stale_blocked = False
+    if check_stale_age and bar_ctx.get("candle_time") is not None:
+        candle_ist = bar_ctx["candle_time"].astimezone(IST)
+        now_ist = timezone.now().astimezone(IST)
+        age_days = (now_ist.date() - candle_ist.date()).days
+        if age_days > 5 and final_dir != prev_pos and final_dir in ("LONG", "SHORT"):
+            final_dir = prev_pos if prev_pos in ("LONG", "SHORT") else "FLAT"
+            guarded_flag = True
+            stale_blocked = True
+            decision_reason = (
+                f"STALE CANDLE BLOCKED: Latest {bar_ctx.get('contract_symbol')} bar "
+                f"({candle_ist.strftime('%Y-%m-%d %H:%M IST')}) is {age_days} days old — "
+                "blocking new signal until fresh post-rollover candles are synced."
+            )
+
     next_action = determine_next_action(
         prev_state["position"],
         final_dir,
@@ -1077,6 +1095,7 @@ def _evaluate_bar_decision(
         "raw_signal": guarded["raw_direction"],
         "target_signal": final_dir,
         "guarded": guarded_flag,
+        "stale_blocked": stale_blocked,
         "sl_triggered": sl_triggered,
         "triggered_sl_price": triggered_sl_price,
         "eod_squared_off": guarded["eod_squared_off"],
@@ -1237,6 +1256,7 @@ def build_paper_trading_board(
             prev_state=prev_state,
             adaptive_brain=adaptive_brain,
             macro_bias_map=macro_bias_map,
+            check_stale_age=True,
         )
         if decision is None:
             rows.append({"symbol": sym, "status": "unavailable", "message": "Trained v2 model missing."})
