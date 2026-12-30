@@ -1,0 +1,107 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY 50 Technical Indicators{% endblock %}
+{% block content %}
+<div class="nf-controls">
+    <select id="i-role" class="nf-select">
+        <option value="FUT_CURRENT">NIFTY Current Futures</option>
+        <option value="SPOT">NIFTY 50 Spot Index</option>
+    </select>
+    <select id="i-tf" class="nf-select">
+        <option value="5m">5 Minutes</option>
+        <option value="15m" selected>15 Minutes</option>
+        <option value="1h">1 Hour</option>
+        <option value="1d">1 Day</option>
+    </select>
+</div>
+
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><div class="nf-kpi-label">Signal Readiness</div><div style="margin:6px 0;" id="ik-bias">—</div><div class="nf-kpi-sub" id="ik-time">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Supertrend(10,3) &amp; ADX(14)</div><div class="nf-kpi-val" style="font-size:20px;" id="ik-st">—</div><div class="nf-kpi-sub" id="ik-adx">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">RSI(14) &amp; MACD</div><div class="nf-kpi-val" style="font-size:20px;" id="ik-rsi">—</div><div class="nf-kpi-sub" id="ik-macd">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">India VIX &amp; ATR(14)</div><div class="nf-kpi-val" style="font-size:20px;" id="ik-vix">—</div><div class="nf-kpi-sub" id="ik-atr">—</div></div>
+</div>
+
+<div class="nf-card" style="margin-bottom:14px;">
+    <h3 id="i-title">Price + EMA 9/21/50 + Supertrend(10,3) + VWAP</h3>
+    <div class="chart-box"><canvas id="i-price-chart"></canvas></div>
+</div>
+
+<div class="nf-grid nf-grid-2">
+    <div class="nf-card"><h3>RSI(14) &amp; ADX(14)</h3><div class="chart-box-sm"><canvas id="i-osc-chart"></canvas></div></div>
+    <div class="nf-card"><h3>MACD(12,26,9)</h3><div class="chart-box-sm"><canvas id="i-macd-chart"></canvas></div></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let iPriceChart = null, iOscChart = null, iMacdChart = null;
+async function loadIndicators() {
+    const role = document.getElementById("i-role").value;
+    const tf = document.getElementById("i-tf").value;
+    const resp = await fetch(`/nifty/api/indicators/?role=${role}&tf=${tf}&limit=160`);
+    const data = await resp.json();
+    const l = data.latest || {};
+    const vx = data.india_vix || {};
+    const series = data.series || [];
+
+    document.getElementById("ik-bias").innerHTML = `<span class="nf-pill ${l.trend_tone || "muted"}">${l.trend_bias || "—"}</span>`;
+    document.getElementById("ik-time").textContent = `${data.symbol} • Close ₹${NF_UTILS.fmtNum(l.close)} • ${l.time_ist || ""}`;
+    document.getElementById("ik-st").innerHTML = `${l.supertrend_dir === 1 ? '<span class="pos">BULLISH</span>' : '<span class="neg">BEARISH</span>'} (₹${NF_UTILS.fmtNum(l.supertrend)})`;
+    document.getElementById("ik-adx").innerHTML = `ADX(14): <b>${NF_UTILS.fmtNum(l.adx14, 1)}</b> ${(l.adx14 || 0) >= 20 ? '<span class="pos">(≥20 Trending)</span>' : '(Rangebound)'}`;
+    document.getElementById("ik-rsi").textContent = NF_UTILS.fmtNum(l.rsi14, 1);
+    document.getElementById("ik-macd").textContent = `MACD: ${NF_UTILS.fmtNum(l.macd)} • Signal: ${NF_UTILS.fmtNum(l.macd_signal)}`;
+    document.getElementById("ik-vix").innerHTML = vx.available ? `${NF_UTILS.fmtNum(vx.ltp)} <span class="nf-pill ${(vx.regime||{}).tone||'muted'}">${(vx.regime||{}).label||''}</span>` : "—";
+    document.getElementById("ik-atr").textContent = `ATR(14): ₹${NF_UTILS.fmtNum(l.atr14)} • EMA9/21/50: ${NF_UTILS.fmtNum(l.ema9,0)} / ${NF_UTILS.fmtNum(l.ema21,0)} / ${NF_UTILS.fmtNum(l.ema50,0)}`;
+    document.getElementById("i-title").textContent = `${data.symbol} (${tf.toUpperCase()}) — Price + EMA 9/21/50 + Supertrend(10,3) + VWAP`;
+
+    const labels = series.map(s => s.time_ist.slice(5, 16));
+    const pal = window.ISOQUANT_THEME ? window.ISOQUANT_THEME.getChartPalette() : { series: ["#38bdf8", "#22c55e", "#f59e0b", "#a855f7", "#ef4444"], axisText: "#cbd5e1", grid: "rgba(148,163,184,0.14)" };
+
+    if (iPriceChart) iPriceChart.destroy();
+    iPriceChart = new Chart(document.getElementById("i-price-chart"), {
+        type: "line",
+        data: {
+            labels,
+            datasets: [
+                { label: "Close", data: series.map(s => s.close), borderColor: pal.series[0], borderWidth: 2, pointRadius: 0 },
+                { label: "EMA 9", data: series.map(s => s.ema9), borderColor: pal.series[1], borderWidth: 1.3, pointRadius: 0 },
+                { label: "EMA 21", data: series.map(s => s.ema21), borderColor: pal.series[2], borderWidth: 1.3, pointRadius: 0 },
+                { label: "EMA 50", data: series.map(s => s.ema50), borderColor: pal.series[3], borderWidth: 1.3, pointRadius: 0 },
+                { label: "Supertrend(10,3)", data: series.map(s => s.supertrend), borderColor: pal.series[4], borderWidth: 1.6, borderDash: [4, 3], pointRadius: 0 },
+                { label: "VWAP", data: series.map(s => s.vwap), borderColor: "#14b8a6", borderWidth: 1.2, borderDash: [2, 2], pointRadius: 0 },
+            ],
+        },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, scales: { x: { ticks: { maxTicksLimit: 10, color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+
+    if (iOscChart) iOscChart.destroy();
+    iOscChart = new Chart(document.getElementById("i-osc-chart"), {
+        type: "line",
+        data: {
+            labels,
+            datasets: [
+                { label: "RSI(14)", data: series.map(s => s.rsi14), borderColor: pal.series[0], borderWidth: 1.8, pointRadius: 0 },
+                { label: "ADX(14)", data: series.map(s => s.adx14), borderColor: pal.series[2], borderWidth: 1.8, pointRadius: 0 },
+            ],
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 6, color: pal.axisText }, grid: { color: pal.grid } }, y: { min: 0, max: 100, ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+
+    if (iMacdChart) iMacdChart.destroy();
+    iMacdChart = new Chart(document.getElementById("i-macd-chart"), {
+        type: "line",
+        data: {
+            labels,
+            datasets: [
+                { label: "MACD", data: series.map(s => s.macd), borderColor: pal.series[0], borderWidth: 1.8, pointRadius: 0 },
+                { label: "Signal", data: series.map(s => s.macd_signal), borderColor: pal.series[4], borderWidth: 1.5, pointRadius: 0 },
+            ],
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 6, color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+}
+["i-role", "i-tf"].forEach(id => document.getElementById(id).addEventListener("change", loadIndicators));
+window.__NF_ON_REFRESH__ = loadIndicators;
+loadIndicators();
+</script>
+{% endblock %}

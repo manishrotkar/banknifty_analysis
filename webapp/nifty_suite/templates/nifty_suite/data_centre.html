@@ -1,0 +1,86 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY Data Centre{% endblock %}
+{% block content %}
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><div class="nf-kpi-label">PostgreSQL Database</div><div class="nf-kpi-val" id="dc-db">nifty</div><div class="nf-kpi-sub" id="dc-size">Size: —</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">1-Minute Candles</div><div class="nf-kpi-val" id="dc-1m">—</div><div class="nf-kpi-sub" id="dc-agg">Aggregates: —</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Option Chain Snapshots</div><div class="nf-kpi-val" id="dc-opt">—</div><div class="nf-kpi-sub" id="dc-opt-last">—</div></div>
+    <div class="nf-card">
+        <div class="nf-kpi-label">Quick CSV Export</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            <a class="nf-btn" href="/nifty/api/export.csv?role=SPOT&tf=15m&limit=1000">Spot 15m</a>
+            <a class="nf-btn" href="/nifty/api/export.csv?role=FUT_CURRENT&tf=15m&limit=1000">Fut 15m</a>
+            <a class="nf-btn" href="/nifty/api/export.csv?role=VIX&tf=15m&limit=1000">VIX 15m</a>
+        </div>
+    </div>
+</div>
+
+<div class="nf-card" style="margin-bottom:14px;">
+    <h3>Instruments &amp; Automatic Post-Expiry Rollover Status (`nifty` DB)</h3>
+    <div class="nf-table-wrap">
+        <table class="nf-table">
+            <thead>
+                <tr><th class="left">Role</th><th class="left">Fyers Symbol</th><th>Expiry</th><th>Lot</th><th>Active</th><th>1m Bars</th><th>Agg Bars</th><th class="left">First Bar (IST)</th><th class="left">Latest Bar (IST)</th></tr>
+            </thead>
+            <tbody id="dc-inst-body"><tr><td colspan="9" class="center">Loading...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="nf-card">
+    <h3>Recent NIFTY Sync &amp; Rollover History</h3>
+    <div class="nf-table-wrap">
+        <table class="nf-table">
+            <thead>
+                <tr><th>ID</th><th class="left">Trigger</th><th class="left">Status</th><th class="left">Finished (IST)</th><th>1m Saved</th><th>Aggs</th><th>Options</th><th class="left">Current / Next Futures</th><th class="left">Message</th></tr>
+            </thead>
+            <tbody id="dc-runs-body"><tr><td colspan="9" class="center">Loading...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function loadDataCentre() {
+    const resp = await fetch("/nifty/api/data-centre/");
+    const d = await resp.json();
+    document.getElementById("dc-db").textContent = d.database_name || "nifty";
+    document.getElementById("dc-size").textContent = `PostgreSQL Size: ${d.database_size} (100% isolated from BankNifty)`;
+    document.getElementById("dc-1m").textContent = NF_UTILS.fmtInt(d.total_1m_candles);
+    document.getElementById("dc-agg").textContent = `5m / 15m / 1h / 1d Aggregates: ${NF_UTILS.fmtInt(d.total_aggregates)}`;
+    document.getElementById("dc-opt").textContent = NF_UTILS.fmtInt(d.total_option_rows);
+    document.getElementById("dc-opt-last").textContent = `${NF_UTILS.fmtInt(d.total_option_captures)} expiry captures • Latest: ${d.latest_option_ist || "—"}`;
+
+    document.getElementById("dc-inst-body").innerHTML = (d.instruments || []).map(i => `
+        <tr>
+            <td class="left"><span class="nf-pill ${i.is_active ? "good" : "muted"}">${i.role}</span></td>
+            <td class="left"><b>${i.symbol}</b></td>
+            <td>${i.expiry_date}</td>
+            <td>${i.lot_size}</td>
+            <td>${i.is_active ? "✅" : "Archived"}</td>
+            <td>${NF_UTILS.fmtInt(i.candles_1m)}</td>
+            <td>${NF_UTILS.fmtInt(i.aggregates)}</td>
+            <td class="left">${i.first_ist || "—"}</td>
+            <td class="left">${i.latest_ist || "—"}</td>
+        </tr>
+    `).join("");
+
+    document.getElementById("dc-runs-body").innerHTML = (d.recent_runs || []).map(r => `
+        <tr>
+            <td>#${r.id}</td>
+            <td class="left">${r.trigger}</td>
+            <td class="left"><span class="nf-pill ${r.status === "OK" ? "good" : (r.status === "ERROR" ? "bad" : "warn")}">${r.status}</span></td>
+            <td class="left">${r.finished_at_ist || r.started_at_ist}</td>
+            <td>${NF_UTILS.fmtInt(r.candles_1m_saved)}</td>
+            <td>${NF_UTILS.fmtInt(r.aggregates_saved)}</td>
+            <td>${NF_UTILS.fmtInt(r.options_saved)}</td>
+            <td class="left">${r.current_fut || "—"} / ${r.next_fut || "—"}</td>
+            <td class="left" style="white-space:normal; max-width:340px;">${r.message}</td>
+        </tr>
+    `).join("");
+}
+window.__NF_ON_REFRESH__ = loadDataCentre;
+loadDataCentre();
+</script>
+{% endblock %}

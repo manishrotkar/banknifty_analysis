@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "prediction_store.apps.PredictionStoreConfig",
     "rl_prediction.apps.RlPredictionConfig",
     "historical_options_store.apps.HistoricalOptionsStoreConfig",
+    "nifty_suite.apps.NiftySuiteConfig",
 ]
 
 MIDDLEWARE = [
@@ -121,6 +122,7 @@ if _missing_db_vars and _aws_lite_mode:
             "rl",
             "historical_options",
             "backtest",
+            "nifty",
         )
     }
 else:
@@ -231,6 +233,17 @@ else:
             "CONN_MAX_AGE": 60,
         },
 
+        # Completely isolated NIFTY 50 database (`nifty`: Spot, Futures, Options, India VIX).
+        "nifty": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("NIFTY_PGDATABASE", "nifty"),
+            "USER": os.environ.get("NIFTY_PGUSER", os.environ["PGUSER"]),
+            "PASSWORD": os.environ.get("NIFTY_PGPASSWORD", os.environ["PGPASSWORD"]),
+            "HOST": os.environ.get("NIFTY_PGHOST", os.environ.get("PGHOST", "127.0.0.1")),
+            "PORT": os.environ.get("NIFTY_PGPORT", os.environ.get("PGPORT", "5432")),
+            "CONN_MAX_AGE": 60,
+        },
+
     }
 
 # Each independent data app is routed to its own database.
@@ -239,6 +252,7 @@ DATABASE_ROUTERS = [
     "isoquant_django.db_routers.PredictionStoreRouter",
     "isoquant_django.db_routers.RLAgentRouter",
     "isoquant_django.db_routers.HistoricalOptionsRouter",
+    "isoquant_django.db_routers.NiftySuiteRouter",
 ]
 
 LANGUAGE_CODE = "en-us"

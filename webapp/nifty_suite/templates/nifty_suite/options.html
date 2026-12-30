@@ -1,0 +1,126 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY 50 Option Chain{% endblock %}
+{% block extra_head %}
+<style>
+    tr.atm-row td { background: rgba(56, 189, 248, 0.16) !important; font-weight: 700; }
+    td.itm-ce { background: rgba(34, 197, 94, 0.08); }
+    td.itm-pe { background: rgba(239, 68, 68, 0.08); }
+    td.strike-col { background: var(--nf-card-2); font-weight: 800; color: var(--nf-accent); border-left: 1px solid var(--nf-border); border-right: 1px solid var(--nf-border); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="nf-controls">
+    <select id="o-expiry" class="nf-select"><option value="">Loading expiries...</option></select>
+    <button type="button" class="nf-btn" id="o-auto-btn">⏱ Auto 3m: ON (3:00)</button>
+    <span class="nf-kpi-sub" id="o-captured">—</span>
+</div>
+
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><div class="nf-kpi-label">NIFTY Spot / Futures</div><div class="nf-kpi-val" style="font-size:20px;" id="ok-spot">—</div><div class="nf-kpi-sub" id="ok-vix">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">PCR (OI / Volume)</div><div class="nf-kpi-val" style="font-size:20px;" id="ok-pcr">—</div><div class="nf-kpi-sub" id="ok-oi-tot">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">ATM Straddle &amp; Avg IV</div><div class="nf-kpi-val" style="font-size:20px;" id="ok-straddle">—</div><div class="nf-kpi-sub" id="ok-iv">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Max Pain &amp; OI Walls</div><div class="nf-kpi-val" style="font-size:20px;" id="ok-maxpain">—</div><div class="nf-kpi-sub" id="ok-walls">—</div></div>
+</div>
+
+<div class="nf-card" style="padding:0;">
+    <div class="nf-table-wrap" style="max-height:680px;">
+        <table class="nf-table">
+            <thead>
+                <tr>
+                    <th colspan="7" class="center" style="color:var(--nf-good);">CALLS (CE)</th>
+                    <th class="center">STRIKE</th>
+                    <th colspan="7" class="center" style="color:var(--nf-bad);">PUTS (PE)</th>
+                </tr>
+                <tr>
+                    <th>OI</th><th>OI Chg</th><th>Vol</th><th>IV%</th><th>Delta</th><th>Theta</th><th>LTP</th>
+                    <th class="center">Strike</th>
+                    <th>LTP</th><th>Theta</th><th>Delta</th><th>IV%</th><th>Vol</th><th>OI Chg</th><th>OI</th>
+                </tr>
+            </thead>
+            <tbody id="o-tbody"><tr><td colspan="15" class="center">Loading NIFTY Option Chain...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let oAutoOn = true, oSecs = 180;
+let initialExpiry = new URLSearchParams(window.location.search).get("expiry") || "";
+
+async function loadOptions(chosenExp) {
+    const sel = document.getElementById("o-expiry");
+    const exp = chosenExp !== undefined ? chosenExp : (sel.value || initialExpiry);
+    const url = exp ? `/nifty/api/options/?expiry=${encodeURIComponent(exp)}` : "/nifty/api/options/";
+    const resp = await fetch(url);
+    const data = await resp.json();
+
+    if (!data.available) {
+        document.getElementById("o-tbody").innerHTML = `<tr><td colspan="15" class="center">No NIFTY option snapshots yet. Click Refresh NIFTY Data.</td></tr>`;
+        return;
+    }
+
+    // Populate expiry dropdown
+    sel.innerHTML = (data.expiries || []).map(e =>
+        `<option value="${e.expiry_date}" ${e.expiry_date === data.selected_expiry ? "selected" : ""}>${e.expiry_date} (${e.expiry_type}) — PCR ${NF_UTILS.fmtNum(e.pcr_oi, 2)}</option>`
+    ).join("");
+    initialExpiry = data.selected_expiry;
+
+    const s = data.summary || {};
+    const vr = s.vix_regime || {};
+    document.getElementById("o-captured").innerHTML = `Captured: <b>${data.captured_at_ist}</b> • Expiry: <b>${data.selected_expiry} (${data.expiry_type})</b>`;
+    document.getElementById("ok-spot").textContent = `₹${NF_UTILS.fmtNum(s.spot_price)}`;
+    document.getElementById("ok-vix").innerHTML = `Fut: ₹${NF_UTILS.fmtNum(s.futures_price)} • VIX: <b>${NF_UTILS.fmtNum(s.india_vix)}</b> <span class="nf-pill ${vr.tone || "muted"}">${vr.label || ""}</span>`;
+    document.getElementById("ok-pcr").textContent = `${NF_UTILS.fmtNum(s.pcr_oi, 2)} / ${NF_UTILS.fmtNum(s.pcr_volume, 2)}`;
+    document.getElementById("ok-oi-tot").textContent = `CE OI: ${NF_UTILS.fmtInt(s.ce_total_oi)} • PE OI: ${NF_UTILS.fmtInt(s.pe_total_oi)}`;
+    document.getElementById("ok-straddle").textContent = `₹${NF_UTILS.fmtNum(s.atm_straddle_price, 1)} (${NF_UTILS.fmtInt(s.atm_strike)})`;
+    document.getElementById("ok-iv").textContent = `Avg ATM IV (BS): ${s.avg_atm_iv ? NF_UTILS.fmtNum(s.avg_atm_iv, 2) + "%" : "—"}`;
+    document.getElementById("ok-maxpain").textContent = NF_UTILS.fmtInt(s.max_pain_strike);
+    document.getElementById("ok-walls").textContent = `CE Resistance: ${NF_UTILS.fmtInt(s.ce_max_oi_strike)} • PE Support: ${NF_UTILS.fmtInt(s.pe_max_oi_strike)}`;
+
+    const spot = Number(s.spot_price || 0);
+    document.getElementById("o-tbody").innerHTML = (data.rows || []).map(r => {
+        const ce = r.ce || {};
+        const pe = r.pe || {};
+        const ceItm = r.strike < spot ? "itm-ce" : "";
+        const peItm = r.strike > spot ? "itm-pe" : "";
+        return `<tr class="${r.is_atm ? "atm-row" : ""}">
+            <td class="${ceItm}">${NF_UTILS.fmtInt(ce.oi)}</td>
+            <td class="${ceItm}">${NF_UTILS.fmtSigned(ce.oi_change, 0)}</td>
+            <td class="${ceItm}">${NF_UTILS.fmtInt(ce.volume)}</td>
+            <td class="${ceItm}">${ce.iv ? NF_UTILS.fmtNum(ce.iv, 1) : "—"}</td>
+            <td class="${ceItm}">${ce.delta !== null && ce.delta !== undefined ? NF_UTILS.fmtNum(ce.delta, 2) : "—"}</td>
+            <td class="${ceItm}">${ce.theta !== null && ce.theta !== undefined ? NF_UTILS.fmtNum(ce.theta, 1) : "—"}</td>
+            <td class="${ceItm}"><b>${NF_UTILS.fmtNum(ce.ltp)}</b></td>
+            <td class="center strike-col">${NF_UTILS.fmtInt(r.strike)}${r.is_atm ? " ★" : ""}</td>
+            <td class="${peItm}"><b>${NF_UTILS.fmtNum(pe.ltp)}</b></td>
+            <td class="${peItm}">${pe.theta !== null && pe.theta !== undefined ? NF_UTILS.fmtNum(pe.theta, 1) : "—"}</td>
+            <td class="${peItm}">${pe.delta !== null && pe.delta !== undefined ? NF_UTILS.fmtNum(pe.delta, 2) : "—"}</td>
+            <td class="${peItm}">${pe.iv ? NF_UTILS.fmtNum(pe.iv, 1) : "—"}</td>
+            <td class="${peItm}">${NF_UTILS.fmtInt(pe.volume)}</td>
+            <td class="${peItm}">${NF_UTILS.fmtSigned(pe.oi_change, 0)}</td>
+            <td class="${peItm}">${NF_UTILS.fmtInt(pe.oi)}</td>
+        </tr>`;
+    }).join("");
+}
+
+function updateOAuto() {
+    const m = Math.floor(oSecs / 60), s = String(oSecs % 60).padStart(2, "0");
+    document.getElementById("o-auto-btn").textContent = oAutoOn ? `⏱ Auto 3m: ON (${m}:${s})` : "⏱ Auto 3m: OFF";
+}
+document.getElementById("o-auto-btn").addEventListener("click", () => { oAutoOn = !oAutoOn; oSecs = 180; updateOAuto(); });
+document.getElementById("o-expiry").addEventListener("change", (e) => loadOptions(e.target.value));
+setInterval(() => {
+    if (!oAutoOn) return;
+    oSecs -= 1;
+    if (oSecs <= 0) {
+        oSecs = 180;
+        NF_UTILS.triggerRefresh(() => loadOptions());
+    }
+    updateOAuto();
+}, 1000);
+
+window.__NF_ON_REFRESH__ = () => loadOptions();
+loadOptions(initialExpiry);
+</script>
+{% endblock %}

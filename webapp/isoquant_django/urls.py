@@ -26,6 +26,8 @@ urlpatterns = [
         name="strategy-skeleton",
     ),
     path("api/", include("chain.urls")),
+    # Completely Isolated NIFTY 50 Suite (separate `nifty` PostgreSQL database)
+    path("nifty/", include("nifty_suite.urls")),
 
     # Broad-based 5-Second Market Overview
     path(

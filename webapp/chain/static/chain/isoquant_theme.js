@@ -165,14 +165,42 @@
         return wrap;
     }
 
+    function createNiftyLinkElement() {
+        const a = document.createElement("a");
+        a.href = "/nifty/";
+        a.className = "iq-nifty-nav-pill";
+        a.textContent = "📈 NIFTY 50";
+        a.title = "Open isolated NIFTY 50 Suite (Spot, Futures, Weekly/Monthly Options & India VIX)";
+        a.style.cssText =
+            "display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;" +
+            "font-size:12px;font-weight:700;text-decoration:none;margin-left:4px;" +
+            "background:rgba(14,165,233,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.42);white-space:nowrap;";
+        return a;
+    }
+
+    function mountNiftyLink(nav) {
+        if (!nav) return;
+        if (window.location.pathname.startsWith("/nifty")) return;
+        if (nav.querySelector(".iq-nifty-nav-pill")) return;
+        const switcher = nav.querySelector(".iq-theme-switcher");
+        if (switcher) {
+            nav.insertBefore(createNiftyLinkElement(), switcher);
+        } else {
+            nav.appendChild(createNiftyLinkElement());
+        }
+    }
+
     function mountSwitcher() {
         if (document.querySelector(".iq-theme-switcher")) {
+            const nav = document.querySelector("nav.nav, nav.top-nav, nav.navigation");
+            mountNiftyLink(nav);
             syncSwitcherButtons(getTheme());
             return;
         }
         // Prefer mounting cleanly at the right end of any top nav bar
         const nav = document.querySelector("nav.nav, nav.top-nav, nav.navigation");
         if (nav) {
+            mountNiftyLink(nav);
             nav.appendChild(createSwitcherElement(false));
         } else {
             document.body.appendChild(createSwitcherElement(true));
@@ -210,8 +238,11 @@
             const existing = document.querySelector(".iq-theme-switcher");
             if (nav && (!existing || existing.classList.contains("iq-theme-floating"))) {
                 if (existing) existing.remove();
+                mountNiftyLink(nav);
                 nav.appendChild(createSwitcherElement(false));
                 syncSwitcherButtons(getTheme());
+            } else if (nav) {
+                mountNiftyLink(nav);
             }
             if (window.Chart && window.Chart.instances && !chartTimer) {
                 chartTimer = setTimeout(() => {

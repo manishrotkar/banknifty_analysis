@@ -1,0 +1,190 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY 50 Overview{% endblock %}
+{% block content %}
+<div class="nf-status-bar" id="ov-status">Loading NIFTY 50 Spot, Futures, India VIX &amp; Option Chain summary from isolated <code>nifty</code> DB...</div>
+
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card">
+        <div class="nf-kpi-label">NIFTY 50 Spot Index</div>
+        <div class="nf-kpi-val" id="k-spot-ltp">—</div>
+        <div class="nf-kpi-sub" id="k-spot-sub">—</div>
+    </div>
+    <div class="nf-card">
+        <div class="nf-kpi-label" id="k-fut-label">NIFTY Current Futures</div>
+        <div class="nf-kpi-val" id="k-fut-ltp">—</div>
+        <div class="nf-kpi-sub" id="k-fut-sub">—</div>
+    </div>
+    <div class="nf-card">
+        <div class="nf-kpi-label">India VIX &amp; Volatility Regime</div>
+        <div class="nf-kpi-val" id="k-vix-ltp">—</div>
+        <div class="nf-kpi-sub" id="k-vix-sub">—</div>
+    </div>
+    <div class="nf-card">
+        <div class="nf-kpi-label">15m Trend &amp; Strategy Readiness</div>
+        <div style="margin:6px 0;" id="k-tech-badge">—</div>
+        <div class="nf-kpi-sub" id="k-tech-sub">—</div>
+    </div>
+</div>
+
+<div class="nf-grid nf-grid-2" style="margin-bottom:14px;">
+    <div class="nf-card">
+        <h3>NIFTY 50 Futures vs India VIX (15m Intraday Trend)</h3>
+        <div class="chart-box"><canvas id="ov-chart"></canvas></div>
+    </div>
+    <div class="nf-card">
+        <h3>Weekly &amp; Monthly Option Chain Pulse</h3>
+        <div id="ov-opt-cards" class="nf-grid" style="gap:10px;">Loading option summaries...</div>
+    </div>
+</div>
+
+<div class="nf-card">
+    <h3>All NIFTY 50 Subpages (Mirroring BankNifty Suite — Isolated `nifty` DB)</h3>
+    <div class="nf-grid nf-grid-4" style="margin-top:10px;">
+        <a class="nf-card" href="/nifty/futures/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill good">LIVE • Phase 1</span>
+            <h3 style="margin-top:8px;">Futures, Spot &amp; India VIX</h3>
+            <div class="nf-kpi-sub">1m/5m/15m/1h/1d charts, Futures Basis, OI &amp; VIX overlay with 3m auto-refresh.</div>
+        </a>
+        <a class="nf-card" href="/nifty/options/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill good">LIVE • Phase 1</span>
+            <h3 style="margin-top:8px;">Weekly &amp; Monthly Option Chain</h3>
+            <div class="nf-kpi-sub">Live CE/PE OI, OI Change, Black-Scholes IV &amp; Greeks, PCR, Max Pain &amp; ATM Straddle.</div>
+        </a>
+        <a class="nf-card" href="/nifty/indicators/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill good">LIVE • Phase 1</span>
+            <h3 style="margin-top:8px;">Technical Indicators + VIX</h3>
+            <div class="nf-kpi-sub">EMA 9/21/50, Supertrend(10,3), ADX(14), RSI(14), MACD, Bollinger &amp; VWAP.</div>
+        </a>
+        <a class="nf-card" href="/nifty/data-centre/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill good">LIVE • Phase 1</span>
+            <h3 style="margin-top:8px;">NIFTY Data Centre</h3>
+            <div class="nf-kpi-sub">`nifty` DB health, expiry rollover monitor, refresh logs &amp; CSV exports.</div>
+        </a>
+        <a class="nf-card" href="/nifty/strategy/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill warn">Phase 2 Ready</span>
+            <h3 style="margin-top:8px;">Strategy Builder &amp; Paper</h3>
+            <div class="nf-kpi-sub">NIFTY Weekly/Monthly Payoff Builder, OI/IV charts &amp; Paper Portfolio.</div>
+        </a>
+        <a class="nf-card" href="/nifty/backtesting/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill warn">Phase 2 Ready</span>
+            <h3 style="margin-top:8px;">Futures &amp; Option Backtesting</h3>
+            <div class="nf-kpi-sub">Technical &amp; Option Strategy backtesters with India VIX filters.</div>
+        </a>
+        <a class="nf-card" href="/nifty/paper-trading/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill muted">Phase 3 Ready</span>
+            <h3 style="margin-top:8px;">RL Adaptive Paper Trading</h3>
+            <div class="nf-kpi-sub">VIX + Options-Aware Adaptive Brain live paper signals &amp; guards.</div>
+        </a>
+        <a class="nf-card" href="/nifty/rl-prediction/" style="text-decoration:none; color:inherit;">
+            <span class="nf-pill muted">Phase 3 Ready</span>
+            <h3 style="margin-top:8px;">RL Agent &amp; PPO Prediction</h3>
+            <div class="nf-kpi-sub">Independent NIFTY PPO training with Spot, Futures, Options &amp; India VIX.</div>
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let ovChart = null;
+async function loadOverview() {
+    const [ovResp, cResp] = await Promise.all([
+        fetch("/nifty/api/overview/"),
+        fetch("/nifty/api/candles/?role=FUT_CURRENT&tf=15m&limit=120"),
+    ]);
+    const ov = await ovResp.json();
+    const cd = await cResp.json();
+
+    const sp = ov.spot || {};
+    const fc = ov.fut_current || {};
+    const fn = ov.fut_next || {};
+    const vx = ov.india_vix || {};
+    const tk = ov.technical_15m || {};
+
+    document.getElementById("k-spot-ltp").innerHTML = sp.available ? `₹${NF_UTILS.fmtNum(sp.ltp)}` : "—";
+    document.getElementById("k-spot-sub").innerHTML = sp.available
+        ? `${NF_UTILS.fmtSigned(sp.change)} (${NF_UTILS.fmtSigned(sp.change_pct, 2, "%")}) • H ${NF_UTILS.fmtNum(sp.day_high)} / L ${NF_UTILS.fmtNum(sp.day_low)} • ${sp.time_ist}`
+        : "No spot candles yet";
+
+    document.getElementById("k-fut-label").textContent = fc.symbol ? `${fc.symbol} (Exp ${fc.expiry_date || "—"})` : "NIFTY Current Futures";
+    document.getElementById("k-fut-ltp").innerHTML = fc.available ? `₹${NF_UTILS.fmtNum(fc.ltp)}` : "—";
+    const basisTxt = ov.basis !== null ? `Basis: ${NF_UTILS.fmtSigned(ov.basis)} (${NF_UTILS.fmtSigned(ov.basis_pct, 2, "%")})` : "";
+    const nxtTxt = fn.available ? ` • Next (${fn.symbol}): ₹${NF_UTILS.fmtNum(fn.ltp)}` : "";
+    document.getElementById("k-fut-sub").innerHTML = fc.available
+        ? `${NF_UTILS.fmtSigned(fc.change)} (${NF_UTILS.fmtSigned(fc.change_pct, 2, "%")}) • ${basisTxt} • OI ${NF_UTILS.fmtInt(fc.oi)}${nxtTxt}`
+        : "No futures candles yet";
+
+    document.getElementById("k-vix-ltp").innerHTML = vx.available ? `${NF_UTILS.fmtNum(vx.ltp)}` : "—";
+    const reg = vx.regime || {};
+    document.getElementById("k-vix-sub").innerHTML = vx.available
+        ? `<span class="nf-pill ${reg.tone || "muted"}">${reg.label || "—"}</span> ${NF_UTILS.fmtSigned(vx.change)} (${NF_UTILS.fmtSigned(vx.change_pct, 2, "%")})<div style="margin-top:4px;">${reg.note || ""}</div>`
+        : "No India VIX candles yet";
+
+    document.getElementById("k-tech-badge").innerHTML = tk.trend_bias
+        ? `<span class="nf-pill ${tk.trend_tone || "muted"}">${tk.trend_bias}</span>`
+        : `<span class="nf-pill muted">Waiting for data</span>`;
+    document.getElementById("k-tech-sub").innerHTML = tk.close
+        ? `RSI(14): <b>${NF_UTILS.fmtNum(tk.rsi14, 1)}</b> • ADX(14): <b>${NF_UTILS.fmtNum(tk.adx14, 1)}</b> • ST(10,3): <b>${tk.supertrend_dir === 1 ? "UP" : "DOWN"}</b> (₹${NF_UTILS.fmtNum(tk.supertrend)}) • ATR: ₹${NF_UTILS.fmtNum(tk.atr14)}`
+        : "—";
+
+    const optEl = document.getElementById("ov-opt-cards");
+    const sums = ov.option_summaries || [];
+    if (!sums.length) {
+        optEl.innerHTML = `<div class="nf-kpi-sub">No option chain snapshot saved yet. Click <b>Refresh NIFTY Data</b>.</div>`;
+    } else {
+        optEl.innerHTML = sums.map(s => `
+            <div style="padding:11px 12px; border-radius:10px; background:var(--nf-card-2); border:1px solid var(--nf-border);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                    <div>
+                        <b>${s.expiry_date}</b>
+                        <span class="nf-pill ${s.expiry_type === "MONTHLY" ? "warn" : ""}" style="margin-left:6px;">${s.expiry_type}</span>
+                    </div>
+                    <a href="/nifty/options/?expiry=${s.expiry_date}" class="nf-btn" style="padding:3px 9px; font-size:11px;">Open Chain →</a>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; font-size:12px;">
+                    <div><div class="nf-kpi-label">PCR (OI)</div><b>${NF_UTILS.fmtNum(s.pcr_oi, 2)}</b></div>
+                    <div><div class="nf-kpi-label">ATM Straddle</div><b>₹${NF_UTILS.fmtNum(s.atm_straddle_price, 1)}</b> <span style="color:var(--nf-muted);">(${NF_UTILS.fmtInt(s.atm_strike)})</span></div>
+                    <div><div class="nf-kpi-label">Max Pain</div><b>${NF_UTILS.fmtInt(s.max_pain_strike)}</b></div>
+                    <div><div class="nf-kpi-label">ATM IV</div><b>${s.avg_atm_iv ? NF_UTILS.fmtNum(s.avg_atm_iv, 1) + "%" : "—"}</b></div>
+                </div>
+                <div style="font-size:11.5px; color:var(--nf-muted); margin-top:6px;">
+                    CE Wall: <b>${NF_UTILS.fmtInt(s.ce_max_oi_strike)}</b> (${NF_UTILS.fmtInt(s.ce_total_oi)} OI) • PE Wall: <b>${NF_UTILS.fmtInt(s.pe_max_oi_strike)}</b> (${NF_UTILS.fmtInt(s.pe_total_oi)} OI)
+                </div>
+            </div>
+        `).join("");
+    }
+
+    const lr = ov.last_refresh;
+    document.getElementById("ov-status").innerHTML = lr
+        ? `<span>Last NIFTY Sync (${lr.trigger}): <b>${lr.finished_at_ist}</b> — ${lr.message}</span><span>DB: <b>nifty</b> (Isolated)</span>`
+        : `<span>Connected to isolated <b>nifty</b> database.</span>`;
+
+    // Render Futures vs India VIX chart
+    const candles = cd.candles || [];
+    const pal = window.ISOQUANT_THEME ? window.ISOQUANT_THEME.getChartPalette() : { series: ["#38bdf8", "#f59e0b"], axisText: "#cbd5e1", grid: "rgba(148,163,184,0.14)" };
+    if (ovChart) ovChart.destroy();
+    const ctx = document.getElementById("ov-chart").getContext("2d");
+    ovChart = new Chart(ctx, {
+        type: "line",
+        data: {
+            labels: candles.map(c => c.time_ist.slice(5, 16)),
+            datasets: [
+                { label: cd.symbol || "NIFTY Fut", data: candles.map(c => c.close), borderColor: pal.series[0], backgroundColor: "rgba(56,189,248,0.10)", borderWidth: 2, pointRadius: 0, fill: true, yAxisID: "y" },
+                { label: "India VIX", data: candles.map(c => c.vix), borderColor: pal.series[2] || "#f59e0b", borderWidth: 1.8, borderDash: [4, 3], pointRadius: 0, fill: false, yAxisID: "y1" },
+            ],
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+                x: { ticks: { maxTicksLimit: 8, color: pal.axisText }, grid: { color: pal.grid } },
+                y: { position: "left", ticks: { color: pal.axisText }, grid: { color: pal.grid } },
+                y1: { position: "right", ticks: { color: pal.series[2] || "#f59e0b" }, grid: { drawOnChartArea: false } },
+            },
+        },
+    });
+}
+window.__NF_ON_REFRESH__ = loadOverview;
+loadOverview();
+</script>
+{% endblock %}

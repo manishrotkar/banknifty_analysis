@@ -1,0 +1,682 @@
+"""Views and read-only JSON APIs for the completely isolated NIFTY 50 Suite (`nifty` DB)."""
+
+from __future__ import annotations
+
+import csv
+import io
+from datetime import datetime
+from typing import Any
+
+from django.db import connections
+from django.db.models import Count, Max, Min
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_POST
+from zoneinfo import ZoneInfo
+
+from nifty_suite.models import (
+    NiftyAggregateCandle,
+    NiftyCandle1m,
+    NiftyInstrument,
+    NiftyOptionChainSummary,
+    NiftyOptionSnapshot,
+    NiftyRefreshRun,
+)
+from nifty_suite.services.collector import run_nifty_refresh
+from nifty_suite.services.indicators import classify_vix_regime, compute_indicator_pack
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def _fmt_ist(dt: datetime | None) -> str:
+    if dt is None:
+        return ""
+    return dt.astimezone(IST).strftime("%Y-%m-%d %H:%M IST")
+
+
+def _get_active_instruments() -> dict[str, NiftyInstrument | None]:
+    active = list(
+        NiftyInstrument.objects.using("nifty")
+        .filter(is_active=True)
+        .order_by("role", "expiry_date")
+    )
+    by_role: dict[str, NiftyInstrument | None] = {
+        "SPOT": None,
+        "VIX": None,
+        "FUT_CURRENT": None,
+        "FUT_NEXT": None,
+    }
+    for inst in active:
+        if inst.role in by_role and by_role[inst.role] is None:
+            by_role[inst.role] = inst
+    return by_role
+
+
+def _latest_quote(inst: NiftyInstrument | None) -> dict[str, Any]:
+    if inst is None:
+        return {"available": False}
+    last_two = list(
+        NiftyCandle1m.objects.using("nifty")
+        .filter(instrument=inst)
+        .order_by("-timestamp")
+        .values("timestamp", "open", "high", "low", "close", "volume", "open_interest")[:2]
+    )
+    if not last_two:
+        return {
+            "available": False,
+            "symbol": inst.fyers_symbol,
+            "expiry_date": str(inst.expiry_date) if inst.expiry_date else None,
+            "lot_size": inst.lot_size,
+        }
+    latest = last_two[0]
+    latest_date_ist = latest["timestamp"].astimezone(IST).date()
+
+    # Previous trading day close from 1d aggregate (fallback to day open)
+    daily_bars = list(
+        NiftyAggregateCandle.objects.using("nifty")
+        .filter(instrument=inst, timeframe="1d")
+        .order_by("-timestamp")
+        .values("timestamp", "open", "high", "low", "close")[:2]
+    )
+    prev_close = None
+    day_high = float(latest["high"])
+    day_low = float(latest["low"])
+    day_open = float(latest["open"])
+    if daily_bars:
+        cur_day = daily_bars[0]
+        if cur_day["timestamp"].astimezone(IST).date() == latest_date_ist:
+            day_open = float(cur_day["open"])
+            day_high = float(cur_day["high"])
+            day_low = float(cur_day["low"])
+            if len(daily_bars) >= 2:
+                prev_close = float(daily_bars[1]["close"])
+        else:
+            prev_close = float(cur_day["close"])
+
+    ltp = float(latest["close"])
+    ref_close = prev_close if prev_close else day_open
+    chg = ltp - ref_close
+    chg_pct = (chg / ref_close * 100.0) if ref_close else 0.0
+
+    return {
+        "available": True,
+        "role": inst.role,
+        "symbol": inst.fyers_symbol,
+        "expiry_date": str(inst.expiry_date) if inst.expiry_date else None,
+        "lot_size": inst.lot_size,
+        "ltp": round(ltp, 2),
+        "change": round(chg, 2),
+        "change_pct": round(chg_pct, 2),
+        "day_open": round(day_open, 2),
+        "day_high": round(day_high, 2),
+        "day_low": round(day_low, 2),
+        "prev_close": round(ref_close, 2),
+        "volume": int(latest["volume"] or 0),
+        "oi": int(latest["open_interest"] or 0),
+        "time_ist": _fmt_ist(latest["timestamp"]),
+    }
+
+
+def _fetch_series(inst: NiftyInstrument, tf: str, limit: int) -> list[dict[str, Any]]:
+    limit = max(20, min(int(limit), 2000))
+    if tf == "1m":
+        qs = (
+            NiftyCandle1m.objects.using("nifty")
+            .filter(instrument=inst)
+            .order_by("-timestamp")
+            .values("timestamp", "open", "high", "low", "close", "volume", "open_interest")[:limit]
+        )
+    else:
+        qs = (
+            NiftyAggregateCandle.objects.using("nifty")
+            .filter(instrument=inst, timeframe=tf)
+            .order_by("-timestamp")
+            .values("timestamp", "open", "high", "low", "close", "volume", "open_interest")[:limit]
+        )
+    rows = list(qs)
+    rows.reverse()
+    return [
+        {
+            "timestamp": r["timestamp"].isoformat(),
+            "time_ist": _fmt_ist(r["timestamp"]),
+            "open": float(r["open"]),
+            "high": float(r["high"]),
+            "low": float(r["low"]),
+            "close": float(r["close"]),
+            "volume": int(r["volume"] or 0),
+            "oi": int(r["open_interest"] or 0),
+        }
+        for r in rows
+    ]
+
+
+# ---------------------------------------------------------------------------
+# HTML Subpages (All Mirroring BankNifty Structure Under /nifty/)
+# ---------------------------------------------------------------------------
+@ensure_csrf_cookie
+def nifty_overview_page(request):
+    return render(request, "nifty_suite/overview.html", {"active_tab": "overview"})
+
+
+@ensure_csrf_cookie
+def nifty_futures_page(request):
+    return render(request, "nifty_suite/futures.html", {"active_tab": "futures"})
+
+
+@ensure_csrf_cookie
+def nifty_options_page(request):
+    return render(request, "nifty_suite/options.html", {"active_tab": "options"})
+
+
+@ensure_csrf_cookie
+def nifty_indicators_page(request):
+    return render(request, "nifty_suite/indicators.html", {"active_tab": "indicators"})
+
+
+@ensure_csrf_cookie
+def nifty_data_centre_page(request):
+    return render(request, "nifty_suite/data_centre.html", {"active_tab": "data_centre"})
+
+
+def _render_phase_preview(request, tab: str, title: str, phase: str, description: str, features: list[str]):
+    return render(
+        request,
+        "nifty_suite/phase_preview.html",
+        {
+            "active_tab": tab,
+            "page_title": title,
+            "phase_label": phase,
+            "description": description,
+            "features": features,
+        },
+    )
+
+
+@ensure_csrf_cookie
+def nifty_strategy_page(request):
+    return _render_phase_preview(
+        request,
+        tab="strategy",
+        title="NIFTY 50 Advanced Strategy Builder & Paper Portfolio",
+        phase="Phase 2 — Ready to Build",
+        description="Dedicated NIFTY weekly & monthly payoff builder, OI/IV/Straddle charts, and Paper Portfolio stored exclusively in the `nifty` database.",
+        features=[
+            "Live NIFTY Weekly & Monthly Option Payoff Builder (Spot + VIX aware)",
+            "OI, Multi-Strike OI, IV Skew & ATM Straddle-Strangle Analytics",
+            "Strategy No.1 / Playbook Paper Portfolio (strictly Paper Only, zero live broker orders)",
+            "Automatic lot-size & margin tracking isolated in `nifty_paper_position`",
+        ],
+    )
+
+
+@ensure_csrf_cookie
+def nifty_backtesting_page(request):
+    return _render_phase_preview(
+        request,
+        tab="backtesting",
+        title="NIFTY 50 Futures & Technical Backtesting",
+        phase="Phase 2 — Ready to Build",
+        description="Run multi-scenario technical backtests on NIFTY Spot & Futures with India VIX regime filters stored inside `nifty_backtest_run`.",
+        features=[
+            "ADX(14) + Supertrend(10,3) + RSI + EMA + India VIX regime filter",
+            "Exact slippage, brokerage & drawdown reporting",
+            "Saved run history & CSV trade export isolated in `nifty` DB",
+        ],
+    )
+
+
+@ensure_csrf_cookie
+def nifty_option_backtesting_page(request):
+    return _render_phase_preview(
+        request,
+        tab="option_backtesting",
+        title="NIFTY 50 Option Strategy Backtesting & Optimizer",
+        phase="Phase 2 — Ready to Build",
+        description="Backtest NIFTY Weekly & Monthly option buying/selling strategies with India VIX & ATM IV filters in `nifty` DB.",
+        features=[
+            "Weekly (Tuesday/Thursday) & Monthly expiry option strategy simulator",
+            "India VIX regime gating (Low / Normal / Elevated / Fear)",
+            "Auto-optimizer for SL %, Target %, and DTE window",
+        ],
+    )
+
+
+@ensure_csrf_cookie
+def nifty_paper_trading_page(request):
+    return _render_phase_preview(
+        request,
+        tab="paper_trading",
+        title="NIFTY 50 RL Adaptive Brain Paper Trading",
+        phase="Phase 3 — Ready to Build",
+        description="Live 1h/15m/5m/1d NIFTY paper trading board powered by Spot, Futures, Options PCR/IV, and India VIX with hard stale-candle & 1.5×ATR SL guards.",
+        features=[
+            "Adaptive Bayesian Brain combining Technicals, Futures OI, Options PCR & India VIX",
+            "Hard Stale-Candle Safety Guard + 1.5×ATR Stop-Loss enforcement",
+            "Optional Telegram alerts (@mrquant_bn_alert_bot) — Paper Only",
+        ],
+    )
+
+
+@ensure_csrf_cookie
+def nifty_rl_agent_page(request):
+    return _render_phase_preview(
+        request,
+        tab="rl_agent",
+        title="NIFTY 50 RL Agent Dashboard",
+        phase="Phase 3 — Ready to Build",
+        description="Multi-factor RL signal monitor for NIFTY 50 incorporating Spot, Futures Basis, Option Chain OI walls, and India VIX.",
+        features=[
+            "Real-time NIFTY Futures + Spot + Options + India VIX feature scoring",
+            "Completely independent from BankNifty RL models",
+        ],
+    )
+
+
+@ensure_csrf_cookie
+def nifty_rl_prediction_page(request):
+    return _render_phase_preview(
+        request,
+        tab="rl_prediction",
+        title="NIFTY 50 VIX + Options-Aware PPO RL Prediction",
+        phase="Phase 3 — Ready to Build",
+        description="Train and evaluate independent NIFTY PPO agents using Spot, Futures, Weekly/Monthly Options, and India VIX features saved inside `nifty_rl_run`.",
+        features=[
+            "Dedicated NIFTY PPO v2 environment with India VIX & Basis features",
+            "Zero overlap with BankNifty `isoquant_rl` or `isoquant_prediction` DBs",
+        ],
+    )
+
+
+# ---------------------------------------------------------------------------
+# JSON APIs (Strictly Querying `DATABASES['nifty']`)
+# ---------------------------------------------------------------------------
+@require_GET
+def api_nifty_overview(request):
+    insts = _get_active_instruments()
+    spot_q = _latest_quote(insts["SPOT"])
+    vix_q = _latest_quote(insts["VIX"])
+    fut_cur_q = _latest_quote(insts["FUT_CURRENT"])
+    fut_nxt_q = _latest_quote(insts["FUT_NEXT"])
+
+    basis = None
+    basis_pct = None
+    if spot_q.get("available") and fut_cur_q.get("available"):
+        basis = round(fut_cur_q["ltp"] - spot_q["ltp"], 2)
+        basis_pct = round(basis / spot_q["ltp"] * 100.0, 3) if spot_q["ltp"] else None
+
+    vix_regime = classify_vix_regime(vix_q.get("ltp") if vix_q.get("available") else None)
+
+    # Latest option chain summaries (one per expiry from most recent capture)
+    opt_summaries = []
+    latest_cap = (
+        NiftyOptionChainSummary.objects.using("nifty")
+        .aggregate(mx=Max("captured_at"))
+        .get("mx")
+    )
+    if latest_cap:
+        sums = (
+            NiftyOptionChainSummary.objects.using("nifty")
+            .filter(captured_at=latest_cap)
+            .order_by("expiry_date")
+        )
+        for s in sums:
+            opt_summaries.append(
+                {
+                    "expiry_date": str(s.expiry_date),
+                    "expiry_type": s.expiry_type,
+                    "captured_at_ist": _fmt_ist(s.captured_at),
+                    "atm_strike": float(s.atm_strike) if s.atm_strike is not None else None,
+                    "atm_straddle_price": float(s.atm_straddle_price) if s.atm_straddle_price is not None else None,
+                    "ce_total_oi": s.ce_total_oi,
+                    "pe_total_oi": s.pe_total_oi,
+                    "ce_oi_change": s.ce_oi_change,
+                    "pe_oi_change": s.pe_oi_change,
+                    "pcr_oi": float(s.pcr_oi) if s.pcr_oi is not None else None,
+                    "pcr_volume": float(s.pcr_volume) if s.pcr_volume is not None else None,
+                    "max_pain_strike": float(s.max_pain_strike) if s.max_pain_strike is not None else None,
+                    "ce_max_oi_strike": float(s.ce_max_oi_strike) if s.ce_max_oi_strike is not None else None,
+                    "pe_max_oi_strike": float(s.pe_max_oi_strike) if s.pe_max_oi_strike is not None else None,
+                    "avg_atm_iv": float(s.avg_atm_iv) if s.avg_atm_iv is not None else None,
+                    "contract_count": s.contract_count,
+                }
+            )
+
+    # 15m technical snapshot on Current Futures (fallback Spot)
+    tech_inst = insts["FUT_CURRENT"] or insts["SPOT"]
+    tech_latest = {}
+    if tech_inst:
+        bars = _fetch_series(tech_inst, "15m", 160)
+        if bars:
+            tech_latest = compute_indicator_pack(bars)["latest"]
+
+    last_run = NiftyRefreshRun.objects.using("nifty").first()
+
+    return JsonResponse(
+        {
+            "status": "ok",
+            "database": "nifty",
+            "spot": spot_q,
+            "india_vix": {**vix_q, "regime": vix_regime},
+            "fut_current": fut_cur_q,
+            "fut_next": fut_nxt_q,
+            "basis": basis,
+            "basis_pct": basis_pct,
+            "option_summaries": opt_summaries,
+            "technical_15m": tech_latest,
+            "last_refresh": {
+                "status": last_run.status,
+                "trigger": last_run.trigger,
+                "finished_at_ist": _fmt_ist(last_run.finished_at or last_run.started_at),
+                "message": last_run.message,
+            }
+            if last_run
+            else None,
+        }
+    )
+
+
+@require_GET
+def api_nifty_candles(request):
+    role = str(request.GET.get("role", "FUT_CURRENT")).upper()
+    tf = str(request.GET.get("tf", "5m")).lower()
+    if tf not in ("1m", "5m", "15m", "1h", "1d"):
+        tf = "5m"
+    try:
+        limit = int(request.GET.get("limit", 250))
+    except ValueError:
+        limit = 250
+
+    insts = _get_active_instruments()
+    inst = insts.get(role) or insts.get("FUT_CURRENT") or insts.get("SPOT")
+    if inst is None:
+        return JsonResponse({"status": "error", "message": "No NIFTY instruments found in `nifty` DB."}, status=404)
+
+    candles = _fetch_series(inst, tf, limit)
+    vix_inst = insts.get("VIX")
+    vix_series = _fetch_series(vix_inst, tf, limit) if vix_inst else []
+
+    # Align India VIX by IST timestamp so charts can overlay VIX cleanly
+    vix_by_time = {c["time_ist"]: c["close"] for c in vix_series}
+    last_vix = vix_series[0]["close"] if vix_series else None
+    for c in candles:
+        if c["time_ist"] in vix_by_time:
+            last_vix = vix_by_time[c["time_ist"]]
+        c["vix"] = last_vix
+
+    return JsonResponse(
+        {
+            "status": "ok",
+            "role": inst.role,
+            "symbol": inst.fyers_symbol,
+            "expiry_date": str(inst.expiry_date) if inst.expiry_date else None,
+            "lot_size": inst.lot_size,
+            "timeframe": tf,
+            "count": len(candles),
+            "quote": _latest_quote(inst),
+            "vix_quote": _latest_quote(vix_inst),
+            "candles": candles,
+            "instruments": [
+                {
+                    "role": k,
+                    "symbol": v.fyers_symbol,
+                    "expiry_date": str(v.expiry_date) if v.expiry_date else None,
+                }
+                for k, v in insts.items()
+                if v is not None
+            ],
+        }
+    )
+
+
+@require_GET
+def api_nifty_options(request):
+    req_expiry = str(request.GET.get("expiry") or "").strip()
+
+    latest_cap = (
+        NiftyOptionChainSummary.objects.using("nifty")
+        .aggregate(mx=Max("captured_at"))
+        .get("mx")
+    )
+    if not latest_cap:
+        return JsonResponse({"status": "ok", "available": False, "expiries": [], "rows": []})
+
+    summaries = list(
+        NiftyOptionChainSummary.objects.using("nifty")
+        .filter(captured_at=latest_cap)
+        .order_by("expiry_date")
+    )
+    expiries = [
+        {
+            "expiry_date": str(s.expiry_date),
+            "expiry_type": s.expiry_type,
+            "pcr_oi": float(s.pcr_oi) if s.pcr_oi is not None else None,
+            "atm_straddle_price": float(s.atm_straddle_price) if s.atm_straddle_price is not None else None,
+            "max_pain_strike": float(s.max_pain_strike) if s.max_pain_strike is not None else None,
+        }
+        for s in summaries
+    ]
+
+    selected_sum = summaries[0]
+    if req_expiry:
+        for s in summaries:
+            if str(s.expiry_date) == req_expiry:
+                selected_sum = s
+                break
+
+    snaps = list(
+        NiftyOptionSnapshot.objects.using("nifty")
+        .filter(captured_at=latest_cap, expiry_date=selected_sum.expiry_date)
+        .order_by("strike_price", "option_type")
+    )
+
+    by_strike: dict[float, dict[str, Any]] = {}
+    for sn in snaps:
+        k = float(sn.strike_price)
+        row = by_strike.setdefault(
+            k,
+            {
+                "strike": k,
+                "is_atm": selected_sum.atm_strike is not None and abs(k - float(selected_sum.atm_strike)) < 0.01,
+                "ce": None,
+                "pe": None,
+            },
+        )
+        side_data = {
+            "symbol": sn.fyers_symbol,
+            "ltp": float(sn.ltp),
+            "change": float(sn.ltp_change),
+            "change_pct": float(sn.ltp_change_pct),
+            "bid": float(sn.bid),
+            "ask": float(sn.ask),
+            "oi": sn.oi,
+            "oi_change": sn.oi_change,
+            "volume": sn.volume,
+            "iv": float(sn.iv) if sn.iv is not None else None,
+            "delta": float(sn.delta) if sn.delta is not None else None,
+            "gamma": float(sn.gamma) if sn.gamma is not None else None,
+            "theta": float(sn.theta) if sn.theta is not None else None,
+            "vega": float(sn.vega) if sn.vega is not None else None,
+        }
+        if sn.option_type == "CE":
+            row["ce"] = side_data
+        else:
+            row["pe"] = side_data
+
+    rows = [by_strike[k] for k in sorted(by_strike.keys())]
+    vix_val = float(selected_sum.india_vix) if selected_sum.india_vix is not None else None
+
+    return JsonResponse(
+        {
+            "status": "ok",
+            "available": True,
+            "captured_at_ist": _fmt_ist(selected_sum.captured_at),
+            "selected_expiry": str(selected_sum.expiry_date),
+            "expiry_type": selected_sum.expiry_type,
+            "expiries": expiries,
+            "summary": {
+                "spot_price": float(selected_sum.spot_price),
+                "futures_price": float(selected_sum.futures_price) if selected_sum.futures_price is not None else None,
+                "india_vix": vix_val,
+                "vix_regime": classify_vix_regime(vix_val),
+                "atm_strike": float(selected_sum.atm_strike) if selected_sum.atm_strike is not None else None,
+                "atm_straddle_price": float(selected_sum.atm_straddle_price) if selected_sum.atm_straddle_price is not None else None,
+                "ce_total_oi": selected_sum.ce_total_oi,
+                "pe_total_oi": selected_sum.pe_total_oi,
+                "ce_oi_change": selected_sum.ce_oi_change,
+                "pe_oi_change": selected_sum.pe_oi_change,
+                "pcr_oi": float(selected_sum.pcr_oi) if selected_sum.pcr_oi is not None else None,
+                "pcr_volume": float(selected_sum.pcr_volume) if selected_sum.pcr_volume is not None else None,
+                "max_pain_strike": float(selected_sum.max_pain_strike) if selected_sum.max_pain_strike is not None else None,
+                "ce_max_oi_strike": float(selected_sum.ce_max_oi_strike) if selected_sum.ce_max_oi_strike is not None else None,
+                "pe_max_oi_strike": float(selected_sum.pe_max_oi_strike) if selected_sum.pe_max_oi_strike is not None else None,
+                "avg_atm_iv": float(selected_sum.avg_atm_iv) if selected_sum.avg_atm_iv is not None else None,
+            },
+            "rows": rows,
+        }
+    )
+
+
+@require_GET
+def api_nifty_indicators(request):
+    role = str(request.GET.get("role", "FUT_CURRENT")).upper()
+    tf = str(request.GET.get("tf", "15m")).lower()
+    if tf not in ("5m", "15m", "1h", "1d"):
+        tf = "15m"
+    try:
+        limit = int(request.GET.get("limit", 220))
+    except ValueError:
+        limit = 220
+
+    insts = _get_active_instruments()
+    inst = insts.get(role) or insts.get("FUT_CURRENT") or insts.get("SPOT")
+    if inst is None:
+        return JsonResponse({"status": "error", "message": "No NIFTY instruments available."}, status=404)
+
+    bars = _fetch_series(inst, tf, max(limit, 80))
+    pack = compute_indicator_pack(bars)
+    vix_q = _latest_quote(insts.get("VIX"))
+    vix_val = vix_q.get("ltp") if vix_q.get("available") else None
+
+    return JsonResponse(
+        {
+            "status": "ok",
+            "role": inst.role,
+            "symbol": inst.fyers_symbol,
+            "timeframe": tf,
+            "latest": pack["latest"],
+            "series": pack["series"][-limit:],
+            "india_vix": {**vix_q, "regime": classify_vix_regime(vix_val)},
+        }
+    )
+
+
+@require_GET
+def api_nifty_data_centre(request):
+    db_size = "N/A"
+    try:
+        with connections["nifty"].cursor() as cur:
+            cur.execute("SELECT pg_size_pretty(pg_database_size(current_database()))")
+            row = cur.fetchone()
+            if row:
+                db_size = row[0]
+    except Exception:
+        pass
+
+    instruments_info = []
+    for inst in NiftyInstrument.objects.using("nifty").all().order_by("role", "expiry_date"):
+        agg1m = NiftyCandle1m.objects.using("nifty").filter(instrument=inst).aggregate(
+            cnt=Count("id"), mn=Min("timestamp"), mx=Max("timestamp")
+        )
+        agg_multi = NiftyAggregateCandle.objects.using("nifty").filter(instrument=inst).count()
+        instruments_info.append(
+            {
+                "role": inst.role,
+                "symbol": inst.fyers_symbol,
+                "expiry_date": str(inst.expiry_date) if inst.expiry_date else "—",
+                "lot_size": inst.lot_size,
+                "is_active": inst.is_active,
+                "candles_1m": agg1m["cnt"] or 0,
+                "aggregates": agg_multi,
+                "first_ist": _fmt_ist(agg1m["mn"]),
+                "latest_ist": _fmt_ist(agg1m["mx"]),
+            }
+        )
+
+    opt_rows = NiftyOptionSnapshot.objects.using("nifty").count()
+    opt_summaries = NiftyOptionChainSummary.objects.using("nifty").count()
+    opt_latest = NiftyOptionChainSummary.objects.using("nifty").aggregate(mx=Max("captured_at")).get("mx")
+
+    runs = [
+        {
+            "id": r.id,
+            "started_at_ist": _fmt_ist(r.started_at),
+            "finished_at_ist": _fmt_ist(r.finished_at),
+            "status": r.status,
+            "trigger": r.trigger,
+            "candles_1m_saved": r.candles_1m_saved,
+            "aggregates_saved": r.aggregates_saved,
+            "options_saved": r.options_saved,
+            "current_fut": r.current_fut_symbol,
+            "next_fut": r.next_fut_symbol,
+            "message": r.message,
+        }
+        for r in NiftyRefreshRun.objects.using("nifty").all()[:15]
+    ]
+
+    return JsonResponse(
+        {
+            "status": "ok",
+            "database_name": "nifty",
+            "database_size": db_size,
+            "total_1m_candles": NiftyCandle1m.objects.using("nifty").count(),
+            "total_aggregates": NiftyAggregateCandle.objects.using("nifty").count(),
+            "total_option_rows": opt_rows,
+            "total_option_captures": opt_summaries,
+            "latest_option_ist": _fmt_ist(opt_latest),
+            "instruments": instruments_info,
+            "recent_runs": runs,
+        }
+    )
+
+
+@require_POST
+def api_nifty_refresh(request):
+    try:
+        days = int(request.GET.get("days", 5))
+    except ValueError:
+        days = 5
+    days = max(1, min(days, 60))
+    res = run_nifty_refresh(days=days, trigger="MANUAL", force_master=False, include_options=True)
+    status_code = 200 if res.get("status") == "ok" else 500
+    return JsonResponse(res, status=status_code)
+
+
+@require_GET
+def api_nifty_export_csv(request):
+    role = str(request.GET.get("role", "FUT_CURRENT")).upper()
+    tf = str(request.GET.get("tf", "15m")).lower()
+    if tf not in ("1m", "5m", "15m", "1h", "1d"):
+        tf = "15m"
+    try:
+        limit = int(request.GET.get("limit", 1000))
+    except ValueError:
+        limit = 1000
+
+    insts = _get_active_instruments()
+    inst = insts.get(role) or insts.get("FUT_CURRENT") or insts.get("SPOT")
+    if inst is None:
+        return HttpResponse("No NIFTY instrument found.", status=404)
+
+    rows = _fetch_series(inst, tf, limit)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["symbol", "timeframe", "time_ist", "open", "high", "low", "close", "volume", "open_interest"])
+    for r in rows:
+        writer.writerow(
+            [inst.fyers_symbol, tf, r["time_ist"], r["open"], r["high"], r["low"], r["close"], r["volume"], r["oi"]]
+        )
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv")
+    safe_name = inst.fyers_symbol.replace(":", "_")
+    resp["Content-Disposition"] = f'attachment; filename="{safe_name}_{tf}.csv"'
+    return resp

@@ -1,0 +1,129 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY Futures, Spot &amp; India VIX{% endblock %}
+{% block content %}
+<div class="nf-controls">
+    <select id="f-role" class="nf-select">
+        <option value="FUT_CURRENT">NIFTY Current-Month Futures</option>
+        <option value="FUT_NEXT">NIFTY Next-Month Futures</option>
+        <option value="SPOT">NIFTY 50 Spot Index</option>
+        <option value="VIX">India VIX Index</option>
+    </select>
+    <select id="f-tf" class="nf-select">
+        <option value="1m">1 Minute</option>
+        <option value="5m" selected>5 Minutes</option>
+        <option value="15m">15 Minutes</option>
+        <option value="1h">1 Hour</option>
+        <option value="1d">1 Day</option>
+    </select>
+    <select id="f-limit" class="nf-select">
+        <option value="150">Last 150 bars</option>
+        <option value="300" selected>Last 300 bars</option>
+        <option value="600">Last 600 bars</option>
+    </select>
+    <button type="button" class="nf-btn" id="f-auto-btn">⏱ Auto 3m: ON (3:00)</button>
+    <a class="nf-btn" id="f-csv-link" href="/nifty/api/export.csv?role=FUT_CURRENT&tf=5m&limit=500">⬇ Export CSV</a>
+</div>
+
+<div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+    <div class="nf-card"><div class="nf-kpi-label">Active Instrument</div><div class="nf-kpi-val" style="font-size:18px;" id="fk-sym">—</div><div class="nf-kpi-sub" id="fk-exp">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Last Price</div><div class="nf-kpi-val" id="fk-ltp">—</div><div class="nf-kpi-sub" id="fk-chg">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Day Range / Open</div><div class="nf-kpi-val" style="font-size:18px;" id="fk-hl">—</div><div class="nf-kpi-sub" id="fk-open">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Open Interest / India VIX</div><div class="nf-kpi-val" style="font-size:19px;" id="fk-oi">—</div><div class="nf-kpi-sub" id="fk-vix">—</div></div>
+</div>
+
+<div class="nf-card" style="margin-bottom:14px;">
+    <h3 id="f-chart-title">Price Action</h3>
+    <div class="chart-box"><canvas id="f-price-chart"></canvas></div>
+</div>
+
+<div class="nf-grid nf-grid-2">
+    <div class="nf-card">
+        <h3>Volume &amp; Open Interest</h3>
+        <div class="chart-box-sm"><canvas id="f-vol-chart"></canvas></div>
+    </div>
+    <div class="nf-card">
+        <h3>Synchronized India VIX</h3>
+        <div class="chart-box-sm"><canvas id="f-vix-chart"></canvas></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let priceChart = null, volChart = null, vixChart = null;
+let autoOn = true, secsLeft = 180;
+
+async function loadFutures() {
+    const role = document.getElementById("f-role").value;
+    const tf = document.getElementById("f-tf").value;
+    const limit = document.getElementById("f-limit").value;
+    document.getElementById("f-csv-link").href = `/nifty/api/export.csv?role=${role}&tf=${tf}&limit=${limit}`;
+
+    const resp = await fetch(`/nifty/api/candles/?role=${role}&tf=${tf}&limit=${limit}`);
+    const data = await resp.json();
+    const q = data.quote || {};
+    const vx = data.vix_quote || {};
+    const candles = data.candles || [];
+
+    document.getElementById("fk-sym").textContent = data.symbol || "—";
+    document.getElementById("fk-exp").textContent = data.expiry_date ? `Expiry: ${data.expiry_date} • Lot: ${data.lot_size}` : `Index Series • ${data.count} bars loaded`;
+    document.getElementById("fk-ltp").textContent = q.available ? (role === "VIX" ? NF_UTILS.fmtNum(q.ltp) : `₹${NF_UTILS.fmtNum(q.ltp)}`) : "—";
+    document.getElementById("fk-chg").innerHTML = q.available ? `${NF_UTILS.fmtSigned(q.change)} (${NF_UTILS.fmtSigned(q.change_pct, 2, "%")}) • ${q.time_ist}` : "—";
+    document.getElementById("fk-hl").textContent = q.available ? `${NF_UTILS.fmtNum(q.day_low)} — ${NF_UTILS.fmtNum(q.day_high)}` : "—";
+    document.getElementById("fk-open").textContent = q.available ? `Open: ${NF_UTILS.fmtNum(q.day_open)} • Prev Close: ${NF_UTILS.fmtNum(q.prev_close)}` : "—";
+    document.getElementById("fk-oi").textContent = q.oi ? NF_UTILS.fmtInt(q.oi) : (role === "VIX" ? "Volatility Index" : "Spot Index");
+    document.getElementById("fk-vix").innerHTML = vx.available ? `India VIX: <b>${NF_UTILS.fmtNum(vx.ltp)}</b> (${NF_UTILS.fmtSigned(vx.change_pct, 2, "%")})` : "—";
+    document.getElementById("f-chart-title").textContent = `${data.symbol || "NIFTY"} — ${tf.toUpperCase()} Close History (${candles.length} bars)`;
+
+    const labels = candles.map(c => c.time_ist.slice(5, 16));
+    const pal = window.ISOQUANT_THEME ? window.ISOQUANT_THEME.getChartPalette() : { series: ["#38bdf8", "#22c55e", "#f59e0b"], axisText: "#cbd5e1", grid: "rgba(148,163,184,0.14)" };
+
+    if (priceChart) priceChart.destroy();
+    priceChart = new Chart(document.getElementById("f-price-chart"), {
+        type: "line",
+        data: { labels, datasets: [{ label: data.symbol, data: candles.map(c => c.close), borderColor: pal.series[0], backgroundColor: "rgba(56,189,248,0.12)", borderWidth: 2, pointRadius: 0, fill: true }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, scales: { x: { ticks: { maxTicksLimit: 10, color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+
+    if (volChart) volChart.destroy();
+    volChart = new Chart(document.getElementById("f-vol-chart"), {
+        type: "bar",
+        data: {
+            labels,
+            datasets: [
+                { label: "Volume", data: candles.map(c => c.volume), backgroundColor: "rgba(56,189,248,0.45)", yAxisID: "y" },
+                { label: "Open Interest", type: "line", data: candles.map(c => c.oi), borderColor: pal.series[1] || "#22c55e", borderWidth: 1.8, pointRadius: 0, yAxisID: "y1" },
+            ],
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 6, color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } }, y1: { position: "right", ticks: { color: pal.series[1] || "#22c55e" }, grid: { drawOnChartArea: false } } } },
+    });
+
+    if (vixChart) vixChart.destroy();
+    vixChart = new Chart(document.getElementById("f-vix-chart"), {
+        type: "line",
+        data: { labels, datasets: [{ label: "India VIX", data: candles.map(c => c.vix), borderColor: pal.series[2] || "#f59e0b", backgroundColor: "rgba(245,158,11,0.12)", borderWidth: 2, pointRadius: 0, fill: true }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 6, color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+}
+
+function updateAutoBtn() {
+    const m = Math.floor(secsLeft / 60), s = String(secsLeft % 60).padStart(2, "0");
+    document.getElementById("f-auto-btn").textContent = autoOn ? `⏱ Auto 3m: ON (${m}:${s})` : "⏱ Auto 3m: OFF";
+}
+document.getElementById("f-auto-btn").addEventListener("click", () => { autoOn = !autoOn; secsLeft = 180; updateAutoBtn(); });
+["f-role", "f-tf", "f-limit"].forEach(id => document.getElementById(id).addEventListener("change", loadFutures));
+
+setInterval(() => {
+    if (!autoOn) return;
+    secsLeft -= 1;
+    if (secsLeft <= 0) {
+        secsLeft = 180;
+        NF_UTILS.triggerRefresh(loadFutures);
+    }
+    updateAutoBtn();
+}, 1000);
+
+window.__NF_ON_REFRESH__ = loadFutures;
+loadFutures();
+</script>
+{% endblock %}

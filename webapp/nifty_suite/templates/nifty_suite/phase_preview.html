@@ -1,0 +1,22 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | {{ page_title }}{% endblock %}
+{% block content %}
+<div class="nf-card" style="max-width:860px;">
+    <span class="nf-pill warn">{{ phase_label }}</span>
+    <h2 style="margin:10px 0 6px;">{{ page_title }}</h2>
+    <p style="color:var(--nf-muted); margin-top:0;">{{ description }}</p>
+    <div style="margin:14px 0; padding:12px 14px; border-radius:10px; background:var(--nf-card-2); border:1px solid var(--nf-border);">
+        <div class="nf-kpi-label" style="margin-bottom:6px;">Included Architecture &amp; Isolation Guarantees</div>
+        <ul style="margin:0; padding-left:18px; line-height:1.7;">
+            {% for f in features %}
+            <li>{{ f }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+        <a class="nf-btn primary" href="/nifty/">← Back to NIFTY Overview</a>
+        <a class="nf-btn" href="/nifty/options/">Open Live NIFTY Option Chain</a>
+        <a class="nf-btn" href="/nifty/futures/">Open NIFTY Futures &amp; VIX Terminal</a>
+    </div>
+</div>
+{% endblock %}
