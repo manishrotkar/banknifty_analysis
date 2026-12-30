@@ -1,0 +1,396 @@
+{% extends "nifty_suite/base.html" %}
+{% block title %}Isoquant | NIFTY 50 Strategy Builder &amp; Paper Portfolio{% endblock %}
+{% block extra_head %}
+<style>
+    .st-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .st-tab { padding: 8px 14px; border-radius: 9px; font-weight: 700; font-size: 13px; cursor: pointer; background: var(--nf-card); color: var(--nf-muted); border: 1px solid var(--nf-border); }
+    .st-tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .st-panel { display: none; }
+    .st-panel.active { display: block; }
+    .preset-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .preset-btn { padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--nf-card-2); color: var(--nf-text); border: 1px solid var(--nf-border); }
+    .preset-btn:hover { border-color: var(--nf-accent); }
+    .leg-row { display: grid; grid-template-columns: 80px 100px 75px 65px 95px 1fr 44px; gap: 8px; align-items: center; padding: 7px 9px; border-radius: 8px; background: var(--nf-card-2); border: 1px solid var(--nf-border); margin-bottom: 7px; font-size: 12px; }
+    @media (max-width: 820px) { .leg-row { grid-template-columns: 1fr 1fr 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="nf-controls">
+    <select id="s-expiry" class="nf-select"><option value="">Loading expiries...</option></select>
+    <span class="nf-kpi-sub" id="s-meta">Loading live NIFTY chain from <code>nifty</code> DB...</span>
+</div>
+
+<div class="st-tabs">
+    <button type="button" class="st-tab active" data-panel="panel-payoff">1. Payoff Builder &amp; Wizard</button>
+    <button type="button" class="st-tab" data-panel="panel-oi">2. OI Walls, IV Skew &amp; Straddle</button>
+    <button type="button" class="st-tab" data-panel="panel-paper">3. NIFTY Paper Portfolio (<span id="s-open-badge">0</span> Open)</button>
+</div>
+
+<!-- PANEL 1: PAYOFF BUILDER & WIZARD -->
+<div id="panel-payoff" class="st-panel active">
+    <div class="nf-card" style="margin-bottom:14px;">
+        <h3>1-Click Strategy Wizard (Pre-Filled with Live NIFTY Strikes • Lot <span id="s-lot-lbl">65</span>)</h3>
+        <div class="preset-grid" id="s-presets">Loading presets...</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <input id="s-strat-name" class="nf-select" style="min-width:210px;" value="Short ATM Straddle" placeholder="Strategy name">
+                <button type="button" class="nf-btn" id="s-add-leg">+ Add Custom Leg</button>
+                <label style="font-size:12px; color:var(--nf-muted);">IV Shift: <b id="s-iv-lbl">0%</b>
+                    <input type="range" id="s-iv-shift" min="-5" max="5" step="0.5" value="0" style="vertical-align:middle;">
+                </label>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="nf-btn primary" id="s-calc-btn">Calculate Payoff</button>
+                <button type="button" class="nf-btn" id="s-send-paper-btn" style="border-color:var(--nf-good); color:var(--nf-good);">📋 Send to Paper Portfolio</button>
+            </div>
+        </div>
+        <div id="s-legs-box"></div>
+    </div>
+
+    <div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+        <div class="nf-card"><div class="nf-kpi-label">Net Credit / Debit</div><div class="nf-kpi-val" style="font-size:20px;" id="pk-net">—</div><div class="nf-kpi-sub" id="pk-pop">POP: —</div></div>
+        <div class="nf-card"><div class="nf-kpi-label">Max Profit</div><div class="nf-kpi-val pos" style="font-size:20px;" id="pk-maxp">—</div><div class="nf-kpi-sub" id="pk-be">Breakevens: —</div></div>
+        <div class="nf-card"><div class="nf-kpi-label">Max Loss</div><div class="nf-kpi-val neg" style="font-size:20px;" id="pk-maxl">—</div><div class="nf-kpi-sub">At Expiry</div></div>
+        <div class="nf-card"><div class="nf-kpi-label">Net Greeks (Position)</div><div class="nf-kpi-val" style="font-size:16px;" id="pk-greeks">—</div><div class="nf-kpi-sub" id="pk-tv">—</div></div>
+    </div>
+
+    <div class="nf-card">
+        <h3>Payoff Diagram (Expiry Curve + Live T+0 Black–Scholes Curve)</h3>
+        <div class="chart-box"><canvas id="s-payoff-chart"></canvas></div>
+    </div>
+</div>
+
+<!-- PANEL 2: OI, IV SKEW & STRADDLE -->
+<div id="panel-oi" class="st-panel">
+    <div class="nf-grid nf-grid-2" style="margin-bottom:14px;">
+        <div class="nf-card"><h3>Strike-Wise Open Interest (CE vs PE Walls)</h3><div class="chart-box"><canvas id="s-oi-chart"></canvas></div></div>
+        <div class="nf-card"><h3>Intraday OI Change (CE vs PE Additions)</h3><div class="chart-box"><canvas id="s-oich-chart"></canvas></div></div>
+    </div>
+    <div class="nf-grid nf-grid-2">
+        <div class="nf-card"><h3>Implied Volatility Skew (CE &amp; PE Smile)</h3><div class="chart-box-sm"><canvas id="s-iv-chart"></canvas></div></div>
+        <div class="nf-card"><h3>ATM Straddle Premium &amp; PCR Evolution</h3><div class="chart-box-sm"><canvas id="s-straddle-chart"></canvas></div></div>
+    </div>
+</div>
+
+<!-- PANEL 3: NIFTY PAPER PORTFOLIO -->
+<div id="panel-paper" class="st-panel">
+    <div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
+        <div class="nf-card"><div class="nf-kpi-label">Open Unrealized MTM</div><div class="nf-kpi-val" id="pp-unreal">—</div><div class="nf-kpi-sub" id="pp-open-cnt">0 Open Legs</div></div>
+        <div class="nf-card"><div class="nf-kpi-label">Closed Realized P&amp;L</div><div class="nf-kpi-val" id="pp-real">—</div><div class="nf-kpi-sub" id="pp-wr">Win Rate: —</div></div>
+        <div class="nf-card"><div class="nf-kpi-label">Total Net P&amp;L</div><div class="nf-kpi-val" id="pp-tot">—</div><div class="nf-kpi-sub">Isolated in <code>nifty</code> DB</div></div>
+        <div class="nf-card">
+            <div class="nf-kpi-label">Portfolio Actions</div>
+            <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                <button type="button" class="nf-btn" onclick="loadPaperPortfolio()">⟳ Refresh MTM</button>
+                <a class="nf-btn" href="/nifty/api/paper/export.csv">⬇ Export CSV</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="nf-card" style="margin-bottom:14px;">
+        <h3>Open Paper Positions (Paper Only — Zero Live Broker Orders)</h3>
+        <div class="nf-table-wrap">
+            <table class="nf-table">
+                <thead><tr><th>ID</th><th class="left">Strategy</th><th class="left">Contract</th><th>Side</th><th>Qty</th><th>Entry</th><th>Live LTP</th><th>MTM P&amp;L</th><th>Actions</th></tr></thead>
+                <tbody id="pp-open-body"><tr><td colspan="9" class="center">No open paper positions.</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="nf-card">
+        <h3>Closed Paper History</h3>
+        <div class="nf-table-wrap">
+            <table class="nf-table">
+                <thead><tr><th>ID</th><th class="left">Strategy</th><th class="left">Contract</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Realized P&amp;L</th><th class="left">Closed At</th></tr></thead>
+                <tbody id="pp-closed-body"><tr><td colspan="9" class="center">No closed paper positions yet.</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let analyticsData = null;
+let currentLegs = [];
+let payoffChart = null, oiChart = null, oichChart = null, ivChart = null, straddleChart = null;
+
+document.querySelectorAll(".st-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".st-tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".st-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.panel).classList.add("active");
+    });
+});
+
+function renderLegs() {
+    const box = document.getElementById("s-legs-box");
+    const strikes = (analyticsData?.chain_rows || []).map(r => r.strike);
+    if (!currentLegs.length) {
+        box.innerHTML = `<div class="nf-kpi-sub" style="padding:8px;">Click any Strategy Wizard preset above or "+ Add Custom Leg".</div>`;
+        return;
+    }
+    box.innerHTML = currentLegs.map((lg, idx) => `
+        <div class="leg-row">
+            <select class="nf-select" onchange="updateLeg(${idx}, 'side', this.value)">
+                <option value="BUY" ${lg.side === "BUY" ? "selected" : ""}>BUY</option>
+                <option value="SELL" ${lg.side === "SELL" ? "selected" : ""}>SELL</option>
+            </select>
+            <select class="nf-select" onchange="updateLegStrike(${idx}, Number(this.value))">
+                ${strikes.map(k => `<option value="${k}" ${Number(lg.strike) === Number(k) ? "selected" : ""}>${k}</option>`).join("")}
+            </select>
+            <select class="nf-select" onchange="updateLegType(${idx}, this.value)">
+                <option value="CE" ${lg.option_type === "CE" ? "selected" : ""}>CE</option>
+                <option value="PE" ${lg.option_type === "PE" ? "selected" : ""}>PE</option>
+            </select>
+            <input type="number" min="1" max="50" class="nf-select" value="${lg.lots || 1}" onchange="updateLeg(${idx}, 'lots', Number(this.value))" title="Lots">
+            <input type="number" step="0.05" class="nf-select" value="${lg.premium}" onchange="updateLeg(${idx}, 'premium', Number(this.value))" title="Premium ₹">
+            <span style="color:var(--nf-muted); overflow:hidden; text-overflow:ellipsis;">${lg.symbol || ""} (IV ${NF_UTILS.fmtNum(lg.iv, 1)}%)</span>
+            <button type="button" class="nf-btn" style="padding:4px 8px; color:var(--nf-bad);" onclick="removeLeg(${idx})">✕</button>
+        </div>
+    `).join("");
+}
+
+function lookupChainLeg(strike, otype) {
+    const row = (analyticsData?.chain_rows || []).find(r => Number(r.strike) === Number(strike));
+    return row ? row[otype.toLowerCase()] : null;
+}
+window.updateLeg = (i, k, v) => { currentLegs[i][k] = v; runPayoff(); };
+window.updateLegStrike = (i, k) => {
+    currentLegs[i].strike = k;
+    const hit = lookupChainLeg(k, currentLegs[i].option_type);
+    if (hit) { currentLegs[i].premium = hit.ltp; currentLegs[i].iv = hit.iv || 13.5; currentLegs[i].symbol = hit.symbol; }
+    renderLegs(); runPayoff();
+};
+window.updateLegType = (i, t) => {
+    currentLegs[i].option_type = t;
+    const hit = lookupChainLeg(currentLegs[i].strike, t);
+    if (hit) { currentLegs[i].premium = hit.ltp; currentLegs[i].iv = hit.iv || 13.5; currentLegs[i].symbol = hit.symbol; }
+    renderLegs(); runPayoff();
+};
+window.removeLeg = (i) => { currentLegs.splice(i, 1); renderLegs(); if (currentLegs.length) runPayoff(); };
+
+async function runPayoff() {
+    if (!analyticsData || !currentLegs.length) return;
+    const ivShift = Number(document.getElementById("s-iv-shift").value || 0);
+    const resp = await fetch("/nifty/api/strategy/payoff/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+        body: JSON.stringify({
+            legs: currentLegs,
+            spot: analyticsData.summary.spot,
+            expiry_date: analyticsData.selected_expiry,
+            lot_size: analyticsData.lot_size,
+            iv_shift_pct: ivShift,
+        }),
+    });
+    const d = await resp.json();
+    if (d.status !== "ok") return;
+
+    document.getElementById("pk-net").innerHTML = `${d.net_premium >= 0 ? "Credit" : "Debit"} ${NF_UTILS.fmtSigned(d.net_premium, 0)} ₹`;
+    document.getElementById("pk-pop").textContent = `Est. Probability of Profit: ${d.pop_pct}%`;
+    document.getElementById("pk-maxp").textContent = typeof d.max_profit === "number" ? `₹${NF_UTILS.fmtInt(d.max_profit)}` : d.max_profit;
+    document.getElementById("pk-maxl").textContent = typeof d.max_loss === "number" ? `₹${NF_UTILS.fmtInt(d.max_loss)}` : d.max_loss;
+    document.getElementById("pk-be").textContent = `Breakevens: ${(d.breakevens || []).length ? d.breakevens.join(" / ") : "None"}`;
+    const g = d.greeks || {};
+    document.getElementById("pk-greeks").textContent = `Δ ${g.delta}  |  Γ ${g.gamma}`;
+    document.getElementById("pk-tv").textContent = `Theta: ₹${NF_UTILS.fmtNum(g.theta)}/day • Vega: ₹${NF_UTILS.fmtNum(g.vega)}/1% IV`;
+
+    const curve = d.curve || [];
+    const pal = window.ISOQUANT_THEME ? window.ISOQUANT_THEME.getChartPalette() : { profit: "#22c55e", t0Curve: "#38bdf8", axisText: "#cbd5e1", grid: "rgba(148,163,184,0.14)" };
+    if (payoffChart) payoffChart.destroy();
+    payoffChart = new Chart(document.getElementById("s-payoff-chart"), {
+        type: "line",
+        data: {
+            labels: curve.map(c => c.price),
+            datasets: [
+                { label: "Expiry P&L (₹)", data: curve.map(c => c.expiry_pnl), borderColor: pal.profit, backgroundColor: "rgba(34,197,94,0.12)", borderWidth: 2.2, pointRadius: 0, fill: true },
+                { label: `T+0 Live P&L (IV ${ivShift >= 0 ? "+" : ""}${ivShift}%)`, data: curve.map(c => c.t0_pnl), borderColor: pal.t0Curve, borderWidth: 1.8, borderDash: [5, 3], pointRadius: 0 },
+            ],
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+                x: { ticks: { maxTicksLimit: 11, color: pal.axisText }, grid: { color: pal.grid } },
+                y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } },
+            },
+        },
+    });
+}
+
+function renderAnalyticsCharts(d) {
+    const pal = window.ISOQUANT_THEME ? window.ISOQUANT_THEME.getChartPalette() : { ceBar: "#ef4444", peBar: "#22c55e", series: ["#38bdf8", "#f59e0b"], axisText: "#cbd5e1", grid: "rgba(148,163,184,0.14)" };
+    const oi = d.oi_chart || [];
+    const labels = oi.map(x => x.strike);
+
+    if (oiChart) oiChart.destroy();
+    oiChart = new Chart(document.getElementById("s-oi-chart"), {
+        type: "bar",
+        data: { labels, datasets: [
+            { label: "CE OI (Resistance)", data: oi.map(x => x.ce_oi), backgroundColor: pal.ceBar },
+            { label: "PE OI (Support)", data: oi.map(x => x.pe_oi), backgroundColor: pal.peBar },
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+
+    if (oichChart) oichChart.destroy();
+    oichChart = new Chart(document.getElementById("s-oich-chart"), {
+        type: "bar",
+        data: { labels, datasets: [
+            { label: "CE OI Change", data: oi.map(x => x.ce_oich), backgroundColor: "rgba(239,68,68,0.72)" },
+            { label: "PE OI Change", data: oi.map(x => x.pe_oich), backgroundColor: "rgba(34,197,94,0.72)" },
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+
+    const sk = d.iv_skew || [];
+    if (ivChart) ivChart.destroy();
+    ivChart = new Chart(document.getElementById("s-iv-chart"), {
+        type: "line",
+        data: { labels: sk.map(x => x.strike), datasets: [
+            { label: "CE IV %", data: sk.map(x => x.ce_iv), borderColor: pal.ceBar, borderWidth: 2, pointRadius: 2 },
+            { label: "PE IV %", data: sk.map(x => x.pe_iv), borderColor: pal.peBar, borderWidth: 2, pointRadius: 2 },
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } } } },
+    });
+
+    const sh = d.straddle_history || [];
+    if (straddleChart) straddleChart.destroy();
+    straddleChart = new Chart(document.getElementById("s-straddle-chart"), {
+        type: "line",
+        data: { labels: sh.map(x => x.time_ist), datasets: [
+            { label: "ATM Straddle (₹)", data: sh.map(x => x.straddle), borderColor: pal.series[0], borderWidth: 2, yAxisID: "y" },
+            { label: "PCR (OI)", data: sh.map(x => x.pcr_oi), borderColor: pal.series[1] || "#f59e0b", borderWidth: 1.8, yAxisID: "y1" },
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: pal.axisText }, grid: { color: pal.grid } }, y: { ticks: { color: pal.axisText }, grid: { color: pal.grid } }, y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } } } },
+    });
+}
+
+async function loadAnalytics(exp) {
+    const url = exp ? `/nifty/api/strategy/analytics/?expiry=${encodeURIComponent(exp)}` : "/nifty/api/strategy/analytics/";
+    const resp = await fetch(url);
+    const d = await resp.json();
+    if (!d.available) return;
+    analyticsData = d;
+
+    const sel = document.getElementById("s-expiry");
+    sel.innerHTML = (d.expiries || []).map(e =>
+        `<option value="${e.expiry_date}" ${e.expiry_date === d.selected_expiry ? "selected" : ""}>${e.expiry_date} (${e.expiry_type})</option>`
+    ).join("");
+    document.getElementById("s-lot-lbl").textContent = d.lot_size;
+    const sm = d.summary;
+    document.getElementById("s-meta").innerHTML =
+        `Spot: <b>₹${NF_UTILS.fmtNum(sm.spot)}</b> • ATM: <b>${NF_UTILS.fmtInt(sm.atm_strike)}</b> • Straddle: <b>₹${NF_UTILS.fmtNum(sm.atm_straddle,1)}</b> • India VIX: <b>${NF_UTILS.fmtNum(sm.india_vix)}</b> <span class="nf-pill ${(sm.vix_regime||{}).tone||'muted'}">${(sm.vix_regime||{}).label||''}</span>`;
+
+    const pbox = document.getElementById("s-presets");
+    pbox.innerHTML = (d.presets || []).map((p, idx) =>
+        `<button type="button" class="preset-btn" onclick="applyPreset(${idx})">${p.name} <span style="opacity:.65;">(${p.tag})</span></button>`
+    ).join("");
+
+    renderAnalyticsCharts(d);
+    if (!currentLegs.length && d.presets && d.presets.length) {
+        applyPreset(Math.min(4, d.presets.length - 1));
+    } else {
+        renderLegs(); runPayoff();
+    }
+}
+
+window.applyPreset = (idx) => {
+    const p = analyticsData.presets[idx];
+    if (!p) return;
+    document.getElementById("s-strat-name").value = p.name;
+    currentLegs = JSON.parse(JSON.stringify(p.legs));
+    renderLegs();
+    runPayoff();
+};
+
+document.getElementById("s-add-leg").addEventListener("click", () => {
+    if (!analyticsData) return;
+    const atm = analyticsData.summary.atm_strike;
+    const hit = lookupChainLeg(atm, "CE") || { ltp: 150, iv: 13.5, symbol: "NSE:NIFTY_CE" };
+    currentLegs.push({ strike: atm, option_type: "CE", side: "BUY", lots: 1, premium: hit.ltp, iv: hit.iv || 13.5, symbol: hit.symbol });
+    renderLegs(); runPayoff();
+});
+document.getElementById("s-iv-shift").addEventListener("input", (e) => {
+    document.getElementById("s-iv-lbl").textContent = `${e.target.value >= 0 ? "+" : ""}${e.target.value}%`;
+    runPayoff();
+});
+document.getElementById("s-calc-btn").addEventListener("click", runPayoff);
+document.getElementById("s-expiry").addEventListener("change", (e) => { currentLegs = []; loadAnalytics(e.target.value); });
+
+document.getElementById("s-send-paper-btn").addEventListener("click", async () => {
+    if (!currentLegs.length) return;
+    const resp = await fetch("/nifty/api/paper/open/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+        body: JSON.stringify({
+            strategy_name: document.getElementById("s-strat-name").value || "NIFTY Strategy",
+            legs: currentLegs.map(l => ({ ...l, lot_size: analyticsData.lot_size })),
+        }),
+    });
+    const r = await resp.json();
+    if (r.status === "ok") {
+        NF_UTILS.showToast(`📋 Opened ${r.count} paper leg(s) in isolated NIFTY Paper Portfolio (Paper Only).`);
+        loadPaperPortfolio();
+    } else {
+        NF_UTILS.showToast(`❌ ${r.message}`, true);
+    }
+});
+
+async function loadPaperPortfolio() {
+    const resp = await fetch("/nifty/api/paper/portfolio/");
+    const d = await resp.json();
+    const s = d.summary || {};
+    document.getElementById("s-open-badge").textContent = s.open_count || 0;
+    document.getElementById("pp-unreal").innerHTML = `₹${NF_UTILS.fmtSigned(s.unrealized_pnl, 2)}`;
+    document.getElementById("pp-open-cnt").textContent = `${s.open_count} Open Leg(s) • Lot ${d.lot_size}`;
+    document.getElementById("pp-real").innerHTML = `₹${NF_UTILS.fmtSigned(s.realized_pnl, 2)}`;
+    document.getElementById("pp-wr").textContent = `Win Rate: ${s.win_rate_pct}% (${s.closed_count} closed)`;
+    document.getElementById("pp-tot").innerHTML = `₹${NF_UTILS.fmtSigned(s.total_pnl, 2)}`;
+
+    const ob = document.getElementById("pp-open-body");
+    ob.innerHTML = (d.open_positions || []).length ? d.open_positions.map(p => `
+        <tr>
+            <td>#${p.id}</td><td class="left"><b>${p.strategy_name}</b></td><td class="left">${p.symbol}</td>
+            <td><span class="nf-pill ${p.side === "BUY" ? "good" : "bad"}">${p.side}</span></td>
+            <td>${p.qty} (${p.lots}L)</td><td>₹${NF_UTILS.fmtNum(p.entry_price)}</td><td>₹${NF_UTILS.fmtNum(p.ltp)}</td>
+            <td>₹${NF_UTILS.fmtSigned(p.mtm_pnl)}</td>
+            <td>
+                <button type="button" class="nf-btn" style="padding:3px 8px;" onclick="closePaper(${p.id})">Close</button>
+                <button type="button" class="nf-btn" style="padding:3px 8px; color:var(--nf-bad);" onclick="deletePaper(${p.id})">Del</button>
+            </td>
+        </tr>
+    `).join("") : `<tr><td colspan="9" class="center">No open NIFTY paper positions. Build a strategy in Tab 1 and click "Send to Paper Portfolio".</td></tr>`;
+
+    const cb = document.getElementById("pp-closed-body");
+    cb.innerHTML = (d.closed_positions || []).length ? d.closed_positions.map(p => `
+        <tr>
+            <td>#${p.id}</td><td class="left">${p.strategy_name}</td><td class="left">${p.symbol}</td>
+            <td>${p.side}</td><td>${p.qty}</td><td>₹${NF_UTILS.fmtNum(p.entry_price)}</td><td>₹${NF_UTILS.fmtNum(p.exit_price)}</td>
+            <td>₹${NF_UTILS.fmtSigned(p.realized_pnl)}</td><td class="left">${p.updated_at_ist}</td>
+        </tr>
+    `).join("") : `<tr><td colspan="9" class="center">No closed paper trades yet.</td></tr>`;
+}
+
+window.closePaper = async (id) => {
+    await fetch("/nifty/api/paper/close/", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+        body: JSON.stringify({ id }),
+    });
+    loadPaperPortfolio();
+};
+window.deletePaper = async (id) => {
+    await fetch("/nifty/api/paper/delete/", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+        body: JSON.stringify({ id }),
+    });
+    loadPaperPortfolio();
+};
+
+window.__NF_ON_REFRESH__ = () => { loadAnalytics(document.getElementById("s-expiry").value); loadPaperPortfolio(); };
+loadAnalytics("");
+loadPaperPortfolio();
+</script>
+{% endblock %}

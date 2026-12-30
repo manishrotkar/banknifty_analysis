@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from datetime import datetime
 from typing import Any
 
@@ -17,14 +18,28 @@ from zoneinfo import ZoneInfo
 
 from nifty_suite.models import (
     NiftyAggregateCandle,
+    NiftyBacktestRun,
     NiftyCandle1m,
     NiftyInstrument,
     NiftyOptionChainSummary,
     NiftyOptionSnapshot,
+    NiftyPaperPosition,
     NiftyRefreshRun,
+)
+from nifty_suite.services.backtest_engine import (
+    optimize_nifty_option_strategy,
+    run_nifty_option_backtest,
+    run_nifty_technical_backtest,
 )
 from nifty_suite.services.collector import run_nifty_refresh
 from nifty_suite.services.indicators import classify_vix_regime, compute_indicator_pack
+from nifty_suite.services.strategy_engine import (
+    close_nifty_paper_position,
+    compute_payoff_analysis,
+    get_nifty_paper_portfolio,
+    get_strategy_analytics,
+    open_nifty_paper_positions,
+)
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -195,51 +210,17 @@ def _render_phase_preview(request, tab: str, title: str, phase: str, description
 
 @ensure_csrf_cookie
 def nifty_strategy_page(request):
-    return _render_phase_preview(
-        request,
-        tab="strategy",
-        title="NIFTY 50 Advanced Strategy Builder & Paper Portfolio",
-        phase="Phase 2 — Ready to Build",
-        description="Dedicated NIFTY weekly & monthly payoff builder, OI/IV/Straddle charts, and Paper Portfolio stored exclusively in the `nifty` database.",
-        features=[
-            "Live NIFTY Weekly & Monthly Option Payoff Builder (Spot + VIX aware)",
-            "OI, Multi-Strike OI, IV Skew & ATM Straddle-Strangle Analytics",
-            "Strategy No.1 / Playbook Paper Portfolio (strictly Paper Only, zero live broker orders)",
-            "Automatic lot-size & margin tracking isolated in `nifty_paper_position`",
-        ],
-    )
+    return render(request, "nifty_suite/strategy.html", {"active_tab": "strategy"})
 
 
 @ensure_csrf_cookie
 def nifty_backtesting_page(request):
-    return _render_phase_preview(
-        request,
-        tab="backtesting",
-        title="NIFTY 50 Futures & Technical Backtesting",
-        phase="Phase 2 — Ready to Build",
-        description="Run multi-scenario technical backtests on NIFTY Spot & Futures with India VIX regime filters stored inside `nifty_backtest_run`.",
-        features=[
-            "ADX(14) + Supertrend(10,3) + RSI + EMA + India VIX regime filter",
-            "Exact slippage, brokerage & drawdown reporting",
-            "Saved run history & CSV trade export isolated in `nifty` DB",
-        ],
-    )
+    return render(request, "nifty_suite/backtesting.html", {"active_tab": "backtesting"})
 
 
 @ensure_csrf_cookie
 def nifty_option_backtesting_page(request):
-    return _render_phase_preview(
-        request,
-        tab="option_backtesting",
-        title="NIFTY 50 Option Strategy Backtesting & Optimizer",
-        phase="Phase 2 — Ready to Build",
-        description="Backtest NIFTY Weekly & Monthly option buying/selling strategies with India VIX & ATM IV filters in `nifty` DB.",
-        features=[
-            "Weekly (Tuesday/Thursday) & Monthly expiry option strategy simulator",
-            "India VIX regime gating (Low / Normal / Elevated / Fear)",
-            "Auto-optimizer for SL %, Target %, and DTE window",
-        ],
-    )
+    return render(request, "nifty_suite/option_backtesting.html", {"active_tab": "option_backtesting"})
 
 
 @ensure_csrf_cookie
@@ -679,4 +660,146 @@ def api_nifty_export_csv(request):
     resp = HttpResponse(buf.getvalue(), content_type="text/csv")
     safe_name = inst.fyers_symbol.replace(":", "_")
     resp["Content-Disposition"] = f'attachment; filename="{safe_name}_{tf}.csv"'
+    return resp
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 JSON APIs — Strategy, Payoff, Paper Portfolio & Backtesters (`nifty` DB)
+# ---------------------------------------------------------------------------
+def _read_json_body(request) -> dict[str, Any]:
+    try:
+        return json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return {}
+
+
+@require_GET
+def api_nifty_strategy_analytics(request):
+    expiry = str(request.GET.get("expiry") or "").strip()
+    return JsonResponse(get_strategy_analytics(req_expiry=expiry))
+
+
+@require_POST
+def api_nifty_strategy_payoff(request):
+    body = _read_json_body(request)
+    res = compute_payoff_analysis(
+        legs=body.get("legs") or [],
+        spot=float(body.get("spot") or 0),
+        expiry_date_str=str(body.get("expiry_date") or ""),
+        lot_size=int(body.get("lot_size") or 65),
+        iv_shift_pct=float(body.get("iv_shift_pct") or 0.0),
+    )
+    return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
+
+
+@require_GET
+def api_nifty_paper_portfolio(request):
+    return JsonResponse(get_nifty_paper_portfolio())
+
+
+@require_POST
+def api_nifty_paper_open(request):
+    body = _read_json_body(request)
+    res = open_nifty_paper_positions(body)
+    return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
+
+
+@require_POST
+def api_nifty_paper_close(request):
+    body = _read_json_body(request)
+    try:
+        pid = int(body.get("id"))
+    except Exception:
+        return JsonResponse({"status": "error", "message": "Invalid position id."}, status=400)
+    exit_px = body.get("exit_price")
+    res = close_nifty_paper_position(pid, float(exit_px) if exit_px not in (None, "") else None)
+    return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
+
+
+@require_POST
+def api_nifty_paper_delete(request):
+    body = _read_json_body(request)
+    try:
+        pid = int(body.get("id"))
+    except Exception:
+        return JsonResponse({"status": "error", "message": "Invalid position id."}, status=400)
+    deleted, _ = NiftyPaperPosition.objects.using("nifty").filter(id=pid).delete()
+    return JsonResponse({"status": "ok", "deleted": deleted})
+
+
+@require_GET
+def api_nifty_paper_export_csv(request):
+    rows = list(NiftyPaperPosition.objects.using("nifty").all()[:500])
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["id", "created_ist", "strategy", "symbol", "side", "lots", "lot_size", "entry", "exit", "status", "realized_pnl", "notes"])
+    for r in rows:
+        w.writerow([
+            r.id, _fmt_ist(r.created_at), r.strategy_name, r.instrument_symbol,
+            r.side, r.lots, r.lot_size, r.entry_price, r.exit_price or "",
+            r.status, r.realized_pnl, r.notes,
+        ])
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv")
+    resp["Content-Disposition"] = 'attachment; filename="nifty_paper_portfolio.csv"'
+    return resp
+
+
+@require_POST
+def api_nifty_backtest_technical_run(request):
+    body = _read_json_body(request)
+    res = run_nifty_technical_backtest(body, save_run=True)
+    return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
+
+
+@require_POST
+def api_nifty_backtest_option_run(request):
+    body = _read_json_body(request)
+    res = run_nifty_option_backtest(body, save_run=True)
+    return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
+
+
+@require_POST
+def api_nifty_backtest_option_optimize(request):
+    body = _read_json_body(request)
+    res = optimize_nifty_option_strategy(body)
+    return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
+
+
+@require_GET
+def api_nifty_backtest_history(request):
+    engine = str(request.GET.get("engine") or "").upper()
+    qs = NiftyBacktestRun.objects.using("nifty").all()
+    if engine in ("TECHNICAL", "OPTION"):
+        qs = qs.filter(engine=engine)
+    runs = [
+        {
+            "id": r.id,
+            "created_at_ist": _fmt_ist(r.created_at),
+            "engine": r.engine,
+            "strategy_name": r.strategy_name,
+            "timeframe": r.timeframe,
+            "params": r.params_json,
+            "metrics": r.metrics_json,
+        }
+        for r in qs[:25]
+    ]
+    return JsonResponse({"status": "ok", "runs": runs})
+
+
+@require_GET
+def api_nifty_backtest_export_csv(request, run_id: int):
+    run = NiftyBacktestRun.objects.using("nifty").filter(id=run_id).first()
+    if not run:
+        return HttpResponse("Backtest run not found.", status=404)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["side", "entry_time", "exit_time", "entry_price", "exit_price", "vix_at_entry", "qty", "gross_pnl", "net_pnl", "reason"])
+    for t in run.trades_json or []:
+        w.writerow([
+            t.get("side"), t.get("entry_time"), t.get("exit_time"),
+            t.get("entry_price"), t.get("exit_price"), t.get("vix_at_entry"),
+            t.get("qty"), t.get("gross_pnl"), t.get("net_pnl"), t.get("reason"),
+        ])
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv")
+    resp["Content-Disposition"] = f'attachment; filename="nifty_backtest_run_{run_id}.csv"'
     return resp

@@ -127,3 +127,82 @@ class NiftyIsolationAndSuiteTests(unittest.TestCase):
         csv_resp = self.client.get("/nifty/api/export.csv?role=FUT_CURRENT&tf=15m&limit=10")
         self.assertEqual(csv_resp.status_code, 200)
         self.assertIn("NSE:NIFTY", csv_resp.content.decode("utf-8"))
+
+    def test_phase2_strategy_payoff_paper_and_backtest_apis(self):
+        import json
+        from nifty_suite.models import NiftyBacktestRun, NiftyPaperPosition
+
+        # 1. Strategy analytics & live payoff calculation
+        an = self.client.get("/nifty/api/strategy/analytics/").json()
+        self.assertEqual(an["status"], "ok")
+        self.assertTrue(an["available"])
+        self.assertGreater(len(an["presets"]), 4)
+
+        preset = an["presets"][0]
+        pay = self.client.post(
+            "/nifty/api/strategy/payoff/",
+            data=json.dumps({
+                "legs": preset["legs"],
+                "spot": an["summary"]["spot"],
+                "expiry_date": an["selected_expiry"],
+                "lot_size": an["lot_size"],
+            }),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(pay["status"], "ok")
+        self.assertEqual(len(pay["curve"]), 81)
+        self.assertIn("delta", pay["greeks"])
+
+        # 2. Paper Portfolio open -> portfolio -> close -> delete (zero pollution left behind)
+        opened = self.client.post(
+            "/nifty/api/paper/open/",
+            data=json.dumps({
+                "strategy_name": "UnitTest NIFTY Paper",
+                "legs": [preset["legs"][0]],
+            }),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(opened["status"], "ok")
+        pid = opened["created_ids"][0]
+        try:
+            port = self.client.get("/nifty/api/paper/portfolio/").json()
+            self.assertTrue(port["paper_only"])
+            self.assertTrue(any(p["id"] == pid for p in port["open_positions"]))
+            closed = self.client.post(
+                "/nifty/api/paper/close/",
+                data=json.dumps({"id": pid, "exit_price": preset["legs"][0]["premium"] + 5}),
+                content_type="application/json",
+            ).json()
+            self.assertEqual(closed["status"], "ok")
+            self.assertGreater(closed["realized_pnl"], 0)
+        finally:
+            NiftyPaperPosition.objects.using("nifty").filter(id=pid).delete()
+
+        # 3. Technical & Option Backtesters + Optimizer (clean up test run rows)
+        bt_tech = self.client.post(
+            "/nifty/api/backtest/technical/run/",
+            data=json.dumps({"strategy": "strategy_no1_trend", "timeframe": "15m", "lots": 1}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(bt_tech["status"], "ok")
+        self.assertIn("metrics", bt_tech)
+        if bt_tech.get("run_id"):
+            NiftyBacktestRun.objects.using("nifty").filter(id=bt_tech["run_id"]).delete()
+
+        bt_opt = self.client.post(
+            "/nifty/api/backtest/option/run/",
+            data=json.dumps({"strategy": "strategy_no1_atm_buyer", "expiry_cycle": "WEEKLY", "timeframe": "5m"}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(bt_opt["status"], "ok")
+        self.assertIn("metrics", bt_opt)
+        if bt_opt.get("run_id"):
+            NiftyBacktestRun.objects.using("nifty").filter(id=bt_opt["run_id"]).delete()
+
+        opt_res = self.client.post(
+            "/nifty/api/backtest/option/optimize/",
+            data=json.dumps({"strategy": "strategy_no1_atm_buyer", "expiry_cycle": "WEEKLY", "timeframe": "15m"}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(opt_res["status"], "ok")
+        self.assertGreater(len(opt_res["top_configs"]), 0)

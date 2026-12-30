@@ -24,4 +24,17 @@ urlpatterns = [
     path("api/data-centre/", views.api_nifty_data_centre, name="nifty-api-data-centre"),
     path("api/refresh/", views.api_nifty_refresh, name="nifty-api-refresh"),
     path("api/export.csv", views.api_nifty_export_csv, name="nifty-api-export-csv"),
+    # Phase 2 APIs — Strategy Builder, Payoff, Paper Portfolio & Backtesting
+    path("api/strategy/analytics/", views.api_nifty_strategy_analytics, name="nifty-api-strategy-analytics"),
+    path("api/strategy/payoff/", views.api_nifty_strategy_payoff, name="nifty-api-strategy-payoff"),
+    path("api/paper/portfolio/", views.api_nifty_paper_portfolio, name="nifty-api-paper-portfolio"),
+    path("api/paper/open/", views.api_nifty_paper_open, name="nifty-api-paper-open"),
+    path("api/paper/close/", views.api_nifty_paper_close, name="nifty-api-paper-close"),
+    path("api/paper/delete/", views.api_nifty_paper_delete, name="nifty-api-paper-delete"),
+    path("api/paper/export.csv", views.api_nifty_paper_export_csv, name="nifty-api-paper-export-csv"),
+    path("api/backtest/technical/run/", views.api_nifty_backtest_technical_run, name="nifty-api-bt-tech-run"),
+    path("api/backtest/option/run/", views.api_nifty_backtest_option_run, name="nifty-api-bt-opt-run"),
+    path("api/backtest/option/optimize/", views.api_nifty_backtest_option_optimize, name="nifty-api-bt-opt-opt"),
+    path("api/backtest/history/", views.api_nifty_backtest_history, name="nifty-api-bt-history"),
+    path("api/backtest/export/<int:run_id>.csv", views.api_nifty_backtest_export_csv, name="nifty-api-bt-export-csv"),
 ]
