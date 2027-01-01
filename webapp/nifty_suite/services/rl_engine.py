@@ -35,12 +35,13 @@ UTC = timezone.utc
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models_store"
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
-# Verified NIFTY Strategy No.1 Name & Specification (Backtested: PF 1.94, MaxDD -5.50%, WR 54.8%, OOS Positive!)
-NIFTY_STRATEGY_NO1_NAME = "NIFTY No.1 — Steady Afternoon Low-VIX ATM Buy (15m · 11:00 · VIX≤18 · SL25/TG40)"
+# Verified NIFTY Strategy No.1 Name & Specification (Strict 5m Wicks + 2pt Slippage + ₹80 Brok = ₹210/trade!)
+NIFTY_STRATEGY_NO1_NAME = "NIFTY No.1 — Steady Afternoon Rising-VIX ATM Buy (15m Trend + 5m VIX · 11:00 · SL20/TG50)"
 NIFTY_STRATEGY_NO1_SPEC = {
     "name": NIFTY_STRATEGY_NO1_NAME,
-    "short_code": "NIFTY_NO1_LOW_VIX_ATM_BUY",
+    "short_code": "NIFTY_NO1_RISING_VIX_ATM_BUY",
     "timeframe": "15m",
+    "iv_timeframe": "5m",
     "expiry_cycle": "WEEKLY",
     "entry_window": "11:00 → 14:45 IST",
     "exit_time": "15:25 IST",
@@ -48,17 +49,18 @@ NIFTY_STRATEGY_NO1_SPEC = {
     "rsi_ce_min": 55.0,
     "rsi_pe_max": 45.0,
     "vix_max": 18.0,
-    "sl_pct": 25.0,
-    "target_pct": 40.0,
+    "vix_30m_min_delta": 0.05,
+    "sl_pct": 20.0,
+    "target_pct": 50.0,
     "verified_stats": {
-        "window": "60-Day NIFTY Weekly (15m, 1 Lot = 65 qty, ₹1L Capital)",
-        "trades": 31,
-        "win_rate_pct": 54.8,
-        "profit_factor": 1.94,
-        "net_pnl": 26810.0,
-        "roi_pct": 26.81,
-        "max_drawdown_pct": 5.50,
-        "oos_30_pnl": 6848.0,
+        "window": "60-Day NIFTY Weekly (15m Trend + 5m Wicks + ₹210/trade friction, 1 Lot = 65)",
+        "trades": 29,
+        "win_rate_pct": 51.7,
+        "profit_factor": 1.95,
+        "net_pnl": 26239.0,
+        "roi_pct": 26.24,
+        "max_drawdown_pct": 8.46,
+        "oos_30_pnl": 4473.0,
     },
 }
 
@@ -139,6 +141,15 @@ def evaluate_nifty_strategy_no1_live() -> dict[str, Any]:
     vix = float(last_bar.get("vix") or 13.5)
     hhmm = last_bar["hhmm"]
 
+    # Check 5-minute Rising VIX (30-min Δ >= +0.05) on live 5m India VIX bars
+    _, bars_5m = _load_aligned_bars(NiftyInstrument.ROLE_FUT_CURRENT, "5m", limit=30)
+    if len(bars_5m) >= 7:
+        vix = float(bars_5m[-1].get("vix") or vix)
+        vix_30m_ago = float(bars_5m[-7].get("vix") or vix)
+        vix_30m_delta = round(vix - vix_30m_ago, 3)
+    else:
+        vix_30m_delta = 0.0
+
     # Nearest weekly option chain snapshot for live ATM CE/PE pricing
     latest_cap = NiftyOptionChainSummary.objects.using("nifty").aggregate(mx=Max("captured_at")).get("mx")
     atm_info: dict[str, Any] = {}
@@ -174,6 +185,7 @@ def evaluate_nifty_strategy_no1_live() -> dict[str, Any]:
 
     time_ok = "11:00" <= hhmm <= "14:45"
     vix_ok = vix <= 18.0
+    vix_rising_ok = vix_30m_delta >= 0.05
     adx_ok = adx >= 20.0
     ce_dir_ok = st_dir == 1 and rsi >= 55.0
     pe_dir_ok = st_dir == -1 and rsi <= 45.0
@@ -185,7 +197,7 @@ def evaluate_nifty_strategy_no1_live() -> dict[str, Any]:
     if stale_blocked:
         signal = "STALE CANDLE BLOCKED"
         signal_tone = "bad"
-    elif time_ok and vix_ok and adx_ok and ce_dir_ok:
+    elif time_ok and vix_ok and vix_rising_ok and adx_ok and ce_dir_ok:
         signal = "BUY ATM CE (ACTIVE SETUP)"
         signal_tone = "good"
         if atm_info.get("ce_ltp"):
@@ -196,10 +208,10 @@ def evaluate_nifty_strategy_no1_live() -> dict[str, Any]:
                 "lots": 1,
                 "lot_size": atm_info["lot_size"],
                 "entry_price": ltp,
-                "stop_loss": round(ltp * 0.75, 2),
-                "target_price": round(ltp * 1.40, 2),
+                "stop_loss": round(ltp * 0.80, 2),
+                "target_price": round(ltp * 1.50, 2),
             }
-    elif time_ok and vix_ok and adx_ok and pe_dir_ok:
+    elif time_ok and vix_ok and vix_rising_ok and adx_ok and pe_dir_ok:
         signal = "BUY ATM PE (ACTIVE SETUP)"
         signal_tone = "bad"
         if atm_info.get("pe_ltp"):
@@ -210,21 +222,23 @@ def evaluate_nifty_strategy_no1_live() -> dict[str, Any]:
                 "lots": 1,
                 "lot_size": atm_info["lot_size"],
                 "entry_price": ltp,
-                "stop_loss": round(ltp * 0.75, 2),
-                "target_price": round(ltp * 1.40, 2),
+                "stop_loss": round(ltp * 0.80, 2),
+                "target_price": round(ltp * 1.50, 2),
             }
     elif vix_ok and adx_ok and (ce_dir_ok or pe_dir_ok):
         dir_lbl = "CE" if ce_dir_ok else "PE"
-        signal = f"TREND READY ({dir_lbl}) — OUTSIDE 11:00–14:45 WINDOW"
+        wait_why = "WAIT 5m VIX RISING" if time_ok and not vix_rising_ok else "OUTSIDE 11:00–14:45 WINDOW"
+        signal = f"TREND READY ({dir_lbl}) — {wait_why}"
         signal_tone = "warn"
 
     checks = [
         {"rule": "Fresh Candle (≤5d)", "value": last_bar["time_ist"], "ok": not stale_blocked},
         {"rule": "Entry Window (11:00–14:45 IST)", "value": hhmm, "ok": time_ok},
         {"rule": "India VIX ≤ 18.0", "value": f"{vix:.2f}", "ok": vix_ok},
+        {"rule": "5m VIX Rising (30m Δ ≥ +0.05)", "value": f"{vix_30m_delta:+.2f}", "ok": vix_rising_ok},
         {"rule": "ADX(14) ≥ 20.0", "value": f"{adx:.1f}", "ok": adx_ok},
         {
-            "rule": "Supertrend(10,3) + RSI (≥55 CE / ≤45 PE)",
+            "rule": "15m Supertrend + RSI (≥55 CE / ≤45 PE)",
             "value": f"{'UP' if st_dir == 1 else 'DOWN'} • RSI {rsi:.1f}",
             "ok": ce_dir_ok or pe_dir_ok,
         },

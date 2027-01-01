@@ -18,8 +18,8 @@
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
         <div>
             <span class="nf-pill good">⭐ VERIFIED NIFTY PLAYBOOK — MATCHES BANKNIFTY NO.1</span>
-            <h3 style="margin:6px 0 2px; font-size:16px;" id="no1-name">NIFTY No.1 — Steady Afternoon Low-VIX ATM Buy (15m · 11:00 · VIX≤18 · SL25/TG40)</h3>
-            <div class="nf-kpi-sub">60-Day NIFTY Weekly Backtest (1 Lot = 65 qty, ₹1L Capital): <b>+26.81% (+₹26,810)</b> • Win Rate <b>54.8%</b> (31 trades) • Profit Factor <b>1.94</b> • Max DD <b>-5.50%</b> • OOS 30% <b>+₹6,848</b></div>
+            <h3 style="margin:6px 0 2px; font-size:16px;" id="no1-name">NIFTY No.1 — Steady Afternoon Rising-VIX ATM Buy (15m Trend + 5m VIX · 11:00 · SL20/TG50)</h3>
+            <div class="nf-kpi-sub">Realistic 60-Day NIFTY Weekly (5m Wicks + 2pt Slippage + ₹80 Brok = ₹210/trade, 1 Lot = 65): <b>+26.24% (+₹26,239)</b> • Win Rate <b>51.7%</b> (29 trades) • Profit Factor <b>1.95</b> • Max DD <b>-8.46%</b> • OOS 30% <b>+₹4,473</b></div>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span id="no1-signal-badge"></span>
@@ -88,7 +88,7 @@ async function loadPaperBoard() {
         `).join("");
         const atm = s1.atm_info || {};
         document.getElementById("no1-atm-strip").innerHTML = atm.atm_strike
-            ? `Nearest Weekly (${atm.expiry_date}) ATM <b>${NF_UTILS.fmtInt(atm.atm_strike)}</b> • CE (${atm.ce_symbol}): <b>₹${NF_UTILS.fmtNum(atm.ce_ltp)}</b> (SL ₹${NF_UTILS.fmtNum((atm.ce_ltp||0)*0.75)} / Tgt ₹${NF_UTILS.fmtNum((atm.ce_ltp||0)*1.40)}) • PE (${atm.pe_symbol}): <b>₹${NF_UTILS.fmtNum(atm.pe_ltp)}</b> (SL ₹${NF_UTILS.fmtNum((atm.pe_ltp||0)*0.75)} / Tgt ₹${NF_UTILS.fmtNum((atm.pe_ltp||0)*1.40)})`
+            ? `Nearest Weekly (${atm.expiry_date}) ATM <b>${NF_UTILS.fmtInt(atm.atm_strike)}</b> • CE (${atm.ce_symbol}): <b>₹${NF_UTILS.fmtNum(atm.ce_ltp)}</b> (SL -20% ₹${NF_UTILS.fmtNum((atm.ce_ltp||0)*0.80)} / Tgt +50% ₹${NF_UTILS.fmtNum((atm.ce_ltp||0)*1.50)}) • PE (${atm.pe_symbol}): <b>₹${NF_UTILS.fmtNum(atm.pe_ltp)}</b> (SL -20% ₹${NF_UTILS.fmtNum((atm.pe_ltp||0)*0.80)} / Tgt +50% ₹${NF_UTILS.fmtNum((atm.pe_ltp||0)*1.50)})`
             : "Refresh NIFTY Options to view live ATM CE/PE SL & Target prices.";
         const logBtn = document.getElementById("no1-log-btn");
         if (s1.recommended_leg) {

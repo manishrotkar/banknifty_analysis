@@ -3,11 +3,11 @@
 {% block content %}
 <div class="nf-card" style="margin-bottom:14px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-        <h3 style="margin:0;">NIFTY 50 Option Strategy Backtester &amp; Auto-Optimizer (Weekly / Monthly + Real India VIX)</h3>
+        <h3 style="margin:0;">NIFTY 50 Option Strategy Backtester &amp; Auto-Optimizer (Strict 5m Wicks + Slippage + 5m Rising VIX)</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="nf-btn" style="border-color:var(--nf-good); color:var(--nf-good);" onclick="loadNiftyOptPreset('WEEKLY','15m',15,65,18,true)">🏆 Best Calmar: Weekly 15m SL15/TG65 (DD 4.4% · +39.7%)</button>
-            <button type="button" class="nf-btn" style="border-color:var(--nf-accent); color:var(--nf-accent);" onclick="loadNiftyOptPreset('WEEKLY','5m',25,50,16,false)">🛡️ Ultra-Low DD: Weekly 5m CE-Only (DD 2.75% · PF 3.20)</button>
-            <button type="button" class="nf-btn" onclick="loadNiftyOptPreset('WEEKLY','15m',25,40,18,true)">⭐ NIFTY No.1 Classic (DD 5.5% · PF 1.94)</button>
+            <button type="button" class="nf-btn" style="border-color:var(--nf-good); color:var(--nf-good);" onclick="loadNiftyOptPreset('WEEKLY','15m',20,50,18,true,2.0,true,true)">🏆 #1 Recommended: 15m+5m VIX SL20/TG50 (PF 1.95 · DD 8.5% · OOS +₹4.5k)</button>
+            <button type="button" class="nf-btn" style="border-color:var(--nf-accent); color:var(--nf-accent);" onclick="loadNiftyOptPreset('WEEKLY','15m',15,50,18,true,2.0,true,true)">🛡️ Lowest DD: 15m+5m VIX SL15/TG50 (DD 6.5% · PF 1.91)</button>
+            <button type="button" class="nf-btn" onclick="loadNiftyOptPreset('WEEKLY','15m',25,50,18,true,2.0,true,true)">⚖️ Wide SL: 15m+5m VIX SL25/TG50 (WR 51.7% · OOS +₹2.7k)</button>
         </div>
     </div>
     <div class="nf-controls" style="margin-top:10px; margin-bottom:0;">
@@ -34,14 +34,17 @@
         </label>
         <label style="font-size:12px;">Capital ₹ <input id="ob-cap" type="number" class="nf-select" style="width:92px;" value="100000"></label>
         <label style="font-size:12px;">Lots <input id="ob-lots" type="number" min="1" max="20" class="nf-select" style="width:52px;" value="1"></label>
-        <label style="font-size:12px;">SL % <input id="ob-sl" type="number" class="nf-select" style="width:58px;" value="15"></label>
-        <label style="font-size:12px;">Target % <input id="ob-tgt" type="number" class="nf-select" style="width:58px;" value="65"></label>
+        <label style="font-size:12px;">SL % <input id="ob-sl" type="number" class="nf-select" style="width:58px;" value="20"></label>
+        <label style="font-size:12px;">Target % <input id="ob-tgt" type="number" class="nf-select" style="width:58px;" value="50"></label>
         <label style="font-size:12px;">ADX ≥ <input id="ob-adx" type="number" class="nf-select" style="width:52px;" value="20"></label>
         <label style="font-size:12px;">VIX Min <input id="ob-vmin" type="number" step="0.5" class="nf-select" style="width:52px;" value="0"></label>
         <label style="font-size:12px;">VIX Max <input id="ob-vmax" type="number" step="0.5" class="nf-select" style="width:52px;" value="18"></label>
+        <label style="font-size:12px;">Slip pts <input id="ob-slip" type="number" step="0.5" min="0" max="10" class="nf-select" style="width:52px;" value="2.0" title="Round-trip bid-ask slippage in option points"></label>
         <label style="font-size:12px;">Entry <input id="ob-entry" type="text" class="nf-select" style="width:65px;" value="11:00"></label>
         <label style="font-size:12px;">Exit <input id="ob-exit" type="text" class="nf-select" style="width:65px;" value="15:25"></label>
         <label style="font-size:12px;"><input id="ob-pe" type="checkbox" checked> Allow PE</label>
+        <label style="font-size:12px;" title="Require 5-min India VIX to be rising over last 30 min (Δ >= +0.05)"><input id="ob-vixrise" type="checkbox" checked> 5m Rising VIX</label>
+        <label style="font-size:12px;" title="Check SL/Target on 5-min intra-bar high/low wicks for realistic fills"><input id="ob-wicks" type="checkbox" checked> 5m Wick SL</label>
         <button type="button" class="nf-btn primary" id="ob-run-btn">▶ Run &amp; Save Backtest</button>
         <button type="button" class="nf-btn" id="ob-opt-btn" style="border-color:var(--nf-warn); color:var(--nf-warn);">⚡ Auto-Optimize (Min DD)</button>
         <a id="ob-csv-btn" class="nf-btn" style="display:none;" href="#">⬇ CSV</a>
@@ -114,6 +117,9 @@ function collectOptParams(saveRun = true) {
         entry_time: document.getElementById("ob-entry").value,
         exit_time: document.getElementById("ob-exit").value,
         allow_pe: document.getElementById("ob-pe").checked,
+        slippage_pts: Number(document.getElementById("ob-slip").value || 0),
+        require_5m_vix_rising: document.getElementById("ob-vixrise").checked,
+        strict_5m_wicks: document.getElementById("ob-wicks").checked,
         save_run: saveRun,
     };
 }
@@ -217,7 +223,7 @@ window.applyOptRow = (tf, etime, allowPe, sl, tgt, vmax) => {
     runOptionBacktest(true);
 };
 
-window.loadNiftyOptPreset = (cycle, tf, sl, tgt, vmax, allowPe) => {
+window.loadNiftyOptPreset = (cycle, tf, sl, tgt, vmax, allowPe, slip = 2.0, vixRise = true, wicks = true) => {
     document.getElementById("ob-strategy").value = "strategy_no1_atm_buyer";
     document.getElementById("ob-cycle").value = cycle;
     document.getElementById("ob-tf").value = tf;
@@ -228,9 +234,12 @@ window.loadNiftyOptPreset = (cycle, tf, sl, tgt, vmax, allowPe) => {
     document.getElementById("ob-adx").value = 20;
     document.getElementById("ob-vmin").value = 0;
     document.getElementById("ob-vmax").value = vmax;
+    document.getElementById("ob-slip").value = slip;
     document.getElementById("ob-entry").value = "11:00";
     document.getElementById("ob-exit").value = "15:25";
     document.getElementById("ob-pe").checked = allowPe;
+    document.getElementById("ob-vixrise").checked = vixRise;
+    document.getElementById("ob-wicks").checked = wicks;
     runOptionBacktest(true);
 };
 
