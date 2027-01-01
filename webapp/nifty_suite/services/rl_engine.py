@@ -122,16 +122,27 @@ def _build_feature_matrix(bars: list[dict[str, Any]], series: list[dict[str, Any
 # ---------------------------------------------------------------------------
 # Live NIFTY Strategy No.1 Readiness Checker (15m · 11:00 · VIX≤18 · SL25/TG40)
 # ---------------------------------------------------------------------------
+def _filter_completed_bars(bars: list[dict[str, Any]], tf: str, now_utc: datetime | None = None) -> list[dict[str, Any]]:
+    """Drop any currently forming/incomplete candle so live signals NEVER repaint mid-bar."""
+    if not bars:
+        return []
+    now = now_utc or datetime.now(UTC)
+    tf_secs = {"5m": 300, "15m": 900, "1h": 3600, "1d": 22500}.get(tf, 900)
+    completed = [b for b in bars if (now - b["timestamp"]).total_seconds() >= tf_secs]
+    return completed if len(completed) >= 55 else bars
+
+
 def evaluate_nifty_strategy_no1_live() -> dict[str, Any]:
-    """Check every rule of NIFTY No.1 live on the latest `15m` bar + India VIX + Weekly Option Chain."""
-    inst, bars = _load_aligned_bars(NiftyInstrument.ROLE_FUT_CURRENT, "15m", limit=200)
+    """Check every rule of NIFTY No.1 live on the latest COMPLETED `15m` bar + 5m VIX + Weekly Option Chain."""
+    now_utc = datetime.now(UTC)
+    inst, raw_bars = _load_aligned_bars(NiftyInstrument.ROLE_FUT_CURRENT, "15m", limit=220)
+    bars = _filter_completed_bars(raw_bars, "15m", now_utc)
     if not inst or len(bars) < 55:
         return {"available": False, "spec": NIFTY_STRATEGY_NO1_SPEC, "signal": "NO DATA"}
 
     pack = compute_indicator_pack(bars)
     latest = pack["latest"]
     last_bar = bars[-1]
-    now_utc = datetime.now(UTC)
     age_days = (now_utc - last_bar["timestamp"]).total_seconds() / 86400.0
     stale_blocked = age_days > 5.0
 
@@ -141,14 +152,19 @@ def evaluate_nifty_strategy_no1_live() -> dict[str, Any]:
     vix = float(last_bar.get("vix") or 13.5)
     hhmm = last_bar["hhmm"]
 
-    # Check 5-minute Rising VIX (30-min Δ >= +0.05) on live 5m India VIX bars
-    _, bars_5m = _load_aligned_bars(NiftyInstrument.ROLE_FUT_CURRENT, "5m", limit=30)
-    if len(bars_5m) >= 7:
-        vix = float(bars_5m[-1].get("vix") or vix)
-        vix_30m_ago = float(bars_5m[-7].get("vix") or vix)
-        vix_30m_delta = round(vix - vix_30m_ago, 3)
-    else:
-        vix_30m_delta = 0.0
+    # Check 5-minute Rising VIX (exact 30-min Δ >= +0.05 on COMPLETED same-day 5m India VIX bars)
+    _, raw_bars_5m = _load_aligned_bars(NiftyInstrument.ROLE_FUT_CURRENT, "5m", limit=80)
+    bars_5m = _filter_completed_bars(raw_bars_5m, "5m", now_utc)
+    vix_30m_delta = 0.0
+    if bars_5m:
+        latest_5m = bars_5m[-1]
+        vix = float(latest_5m.get("vix") or vix)
+        same_day_5m = [b for b in bars_5m if b["date_ist"] == latest_5m["date_ist"]]
+        target_ts = latest_5m["timestamp"].timestamp() - 1800.0  # exact 30 minutes earlier
+        ref_candidates = [b for b in same_day_5m if b["timestamp"].timestamp() <= target_ts + 120.0]
+        if ref_candidates:
+            ref_bar = min(ref_candidates, key=lambda b: abs(b["timestamp"].timestamp() - target_ts))
+            vix_30m_delta = round(vix - float(ref_bar.get("vix") or vix), 3)
 
     # Nearest weekly option chain snapshot for live ATM CE/PE pricing
     latest_cap = NiftyOptionChainSummary.objects.using("nifty").aggregate(mx=Max("captured_at")).get("mx")
@@ -776,7 +792,8 @@ def build_nifty_paper_board(tf: str = "1h") -> dict[str, Any]:
     if agent.get("status") != "ok":
         return agent
 
-    inst, bars = _load_aligned_bars(NiftyInstrument.ROLE_FUT_CURRENT, tf, limit=180)
+    inst, raw_bars = _load_aligned_bars(NiftyInstrument.ROLE_FUT_CURRENT, tf, limit=180)
+    bars = _filter_completed_bars(raw_bars, tf)
     last_bar = bars[-1]
     pack = compute_indicator_pack(bars)
     latest = pack["latest"]
