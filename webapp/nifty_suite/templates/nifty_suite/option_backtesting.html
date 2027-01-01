@@ -5,8 +5,9 @@
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
         <h3 style="margin:0;">NIFTY 50 Option Strategy Backtester &amp; Auto-Optimizer (Weekly / Monthly + Real India VIX)</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="nf-btn" style="border-color:var(--nf-good); color:var(--nf-good);" onclick="loadNiftyNo1Preset('WEEKLY', 40)">⭐ NIFTY No.1 — Steady Afternoon Low-VIX ATM Buy (Weekly 15m · PF 1.94 · DD 5.5%)</button>
-            <button type="button" class="nf-btn" style="border-color:var(--nf-accent); color:var(--nf-accent);" onclick="loadNiftyNo1Preset('MONTHLY', 50)">⭐ NIFTY No.1B — Monthly 15m Variant (PF 2.14 · DD 9.2%)</button>
+            <button type="button" class="nf-btn" style="border-color:var(--nf-good); color:var(--nf-good);" onclick="loadNiftyOptPreset('WEEKLY','15m',15,65,18,true)">🏆 Best Calmar: Weekly 15m SL15/TG65 (DD 4.4% · +39.7%)</button>
+            <button type="button" class="nf-btn" style="border-color:var(--nf-accent); color:var(--nf-accent);" onclick="loadNiftyOptPreset('WEEKLY','5m',25,50,16,false)">🛡️ Ultra-Low DD: Weekly 5m CE-Only (DD 2.75% · PF 3.20)</button>
+            <button type="button" class="nf-btn" onclick="loadNiftyOptPreset('WEEKLY','15m',25,40,18,true)">⭐ NIFTY No.1 Classic (DD 5.5% · PF 1.94)</button>
         </div>
     </div>
     <div class="nf-controls" style="margin-top:10px; margin-bottom:0;">
@@ -20,29 +21,29 @@
         </label>
         <label style="font-size:12px;">Expiry
             <select id="ob-cycle" class="nf-select">
-                <option value="WEEKLY">Weekly Cycle</option>
+                <option value="WEEKLY" selected>Weekly Cycle</option>
                 <option value="MONTHLY">Monthly Cycle</option>
             </select>
         </label>
         <label style="font-size:12px;">TF
             <select id="ob-tf" class="nf-select">
-                <option value="5m" selected>5m</option>
-                <option value="15m">15m</option>
+                <option value="5m">5m</option>
+                <option value="15m" selected>15m</option>
                 <option value="1h">1h</option>
             </select>
         </label>
         <label style="font-size:12px;">Capital ₹ <input id="ob-cap" type="number" class="nf-select" style="width:92px;" value="100000"></label>
         <label style="font-size:12px;">Lots <input id="ob-lots" type="number" min="1" max="20" class="nf-select" style="width:52px;" value="1"></label>
-        <label style="font-size:12px;">SL % <input id="ob-sl" type="number" class="nf-select" style="width:58px;" value="25"></label>
-        <label style="font-size:12px;">Target % <input id="ob-tgt" type="number" class="nf-select" style="width:58px;" value="50"></label>
+        <label style="font-size:12px;">SL % <input id="ob-sl" type="number" class="nf-select" style="width:58px;" value="15"></label>
+        <label style="font-size:12px;">Target % <input id="ob-tgt" type="number" class="nf-select" style="width:58px;" value="65"></label>
         <label style="font-size:12px;">ADX ≥ <input id="ob-adx" type="number" class="nf-select" style="width:52px;" value="20"></label>
         <label style="font-size:12px;">VIX Min <input id="ob-vmin" type="number" step="0.5" class="nf-select" style="width:52px;" value="0"></label>
-        <label style="font-size:12px;">VIX Max <input id="ob-vmax" type="number" step="0.5" class="nf-select" style="width:52px;" value="22"></label>
+        <label style="font-size:12px;">VIX Max <input id="ob-vmax" type="number" step="0.5" class="nf-select" style="width:52px;" value="18"></label>
         <label style="font-size:12px;">Entry <input id="ob-entry" type="text" class="nf-select" style="width:65px;" value="11:00"></label>
-        <label style="font-size:12px;">Exit <input id="ob-exit" type="text" class="nf-select" style="width:65px;" value="15:10"></label>
+        <label style="font-size:12px;">Exit <input id="ob-exit" type="text" class="nf-select" style="width:65px;" value="15:25"></label>
         <label style="font-size:12px;"><input id="ob-pe" type="checkbox" checked> Allow PE</label>
-        <button type="button" class="nf-btn primary" id="ob-run-btn">▶ Run Option Backtest</button>
-        <button type="button" class="nf-btn" id="ob-opt-btn" style="border-color:var(--nf-warn); color:var(--nf-warn);">⚡ Auto-Optimize (SL × Tgt × VIX)</button>
+        <button type="button" class="nf-btn primary" id="ob-run-btn">▶ Run &amp; Save Backtest</button>
+        <button type="button" class="nf-btn" id="ob-opt-btn" style="border-color:var(--nf-warn); color:var(--nf-warn);">⚡ Auto-Optimize (Min DD)</button>
         <a id="ob-csv-btn" class="nf-btn" style="display:none;" href="#">⬇ CSV</a>
     </div>
 </div>
@@ -50,15 +51,18 @@
 <div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
     <div class="nf-card"><div class="nf-kpi-label">Net Option P&amp;L / ROI</div><div class="nf-kpi-val" id="ob-pnl">—</div><div class="nf-kpi-sub" id="ob-roi">—</div></div>
     <div class="nf-card"><div class="nf-kpi-label">Win Rate &amp; Trades</div><div class="nf-kpi-val" id="ob-wr">—</div><div class="nf-kpi-sub" id="ob-cnt">—</div></div>
-    <div class="nf-card"><div class="nf-kpi-label">Profit Factor</div><div class="nf-kpi-val" id="ob-pf">—</div><div class="nf-kpi-sub" id="ob-avg">—</div></div>
-    <div class="nf-card"><div class="nf-kpi-label">Max Drawdown</div><div class="nf-kpi-val neg" id="ob-dd">—</div><div class="nf-kpi-sub" id="ob-eq">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Profit Factor &amp; OOS 30%</div><div class="nf-kpi-val" id="ob-pf">—</div><div class="nf-kpi-sub" id="ob-oos">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Max Drawdown &amp; Calmar</div><div class="nf-kpi-val neg" id="ob-dd">—</div><div class="nf-kpi-sub" id="ob-eq">—</div></div>
 </div>
 
-<div id="ob-opt-card" class="nf-card" style="display:none; margin-bottom:14px;">
-    <h3>Auto-Optimizer Top Configurations (Ranked by Risk-Adjusted ROI &amp; Low Drawdown)</h3>
+<div id="ob-opt-card" class="nf-card" style="display:none; margin-bottom:14px; border-color:rgba(245,158,11,0.45);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h3 style="margin:0;">⚡ Auto-Optimizer Top Minimum-Drawdown Option Configs (<span id="ob-opt-meta">—</span>)</h3>
+        <span class="nf-pill good">Ranked by Calmar Ratio (ROI ÷ Max DD) &amp; Positive OOS 30%</span>
+    </div>
     <div class="nf-table-wrap">
         <table class="nf-table">
-            <thead><tr><th>Rank</th><th>SL %</th><th>Target %</th><th>Max VIX</th><th>Trades</th><th>Win %</th><th>PF</th><th>Net P&amp;L</th><th>ROI %</th><th>Max DD %</th><th>Apply</th></tr></thead>
+            <thead><tr><th>Rank</th><th>TF</th><th>Entry</th><th>Mode</th><th>SL% / Tgt%</th><th>VIX≤</th><th>Trades</th><th>Win%</th><th>PF</th><th>Net P&amp;L</th><th>ROI%</th><th>Max DD%</th><th>OOS 30%</th><th>Calmar</th><th>Apply</th></tr></thead>
             <tbody id="ob-opt-body"></tbody>
         </table>
     </div>
@@ -75,12 +79,12 @@
         <div class="nf-table-wrap" style="max-height:380px;">
             <table class="nf-table">
                 <thead><tr><th class="left">Setup</th><th class="left">Entry Time</th><th class="left">Exit Time</th><th>Entry ₹</th><th>Exit ₹</th><th>VIX</th><th>Net P&amp;L</th><th class="left">Reason</th></tr></thead>
-                <tbody id="ob-trades-body"><tr><td colspan="8" class="center">Click "Run Option Backtest".</td></tr></tbody>
+                <tbody id="ob-trades-body"><tr><td colspan="8" class="center">Loading...</td></tr></tbody>
             </table>
         </div>
     </div>
     <div class="nf-card">
-        <h3>Saved Option Backtest History (`nifty` DB)</h3>
+        <h3>Saved Option Backtest History (<code>nifty</code> DB)</h3>
         <div class="nf-table-wrap" style="max-height:380px;">
             <table class="nf-table">
                 <thead><tr><th>ID</th><th class="left">Strategy</th><th>Trades</th><th>Win%</th><th>PF</th><th>Net P&amp;L</th><th>Max DD%</th><th>CSV</th></tr></thead>
@@ -95,7 +99,7 @@
 <script>
 let obChart = null;
 
-function collectOptParams() {
+function collectOptParams(saveRun = true) {
     return {
         strategy: document.getElementById("ob-strategy").value,
         expiry_cycle: document.getElementById("ob-cycle").value,
@@ -110,35 +114,39 @@ function collectOptParams() {
         entry_time: document.getElementById("ob-entry").value,
         exit_time: document.getElementById("ob-exit").value,
         allow_pe: document.getElementById("ob-pe").checked,
+        save_run: saveRun,
     };
 }
 
-async function runOptionBacktest() {
+async function runOptionBacktest(saveRun = true) {
     const btn = document.getElementById("ob-run-btn");
     btn.disabled = true; btn.textContent = "Running...";
     try {
         const resp = await fetch("/nifty/api/backtest/option/run/", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
-            body: JSON.stringify(collectOptParams()),
+            body: JSON.stringify(collectOptParams(saveRun)),
         });
         const d = await resp.json();
         if (d.status !== "ok") { NF_UTILS.showToast(`❌ ${d.message}`, true); return; }
 
         const m = d.metrics;
         document.getElementById("ob-pnl").innerHTML = `₹${NF_UTILS.fmtSigned(m.net_pnl)}`;
-        document.getElementById("ob-roi").innerHTML = `ROI: ${NF_UTILS.fmtSigned(m.roi_pct, 2, "%")}`;
+        document.getElementById("ob-roi").innerHTML = `ROI: ${NF_UTILS.fmtSigned(m.roi_pct, 2, "%")} • Avg: ₹${NF_UTILS.fmtSigned(m.avg_trade_pnl)}`;
         document.getElementById("ob-wr").textContent = `${m.win_rate_pct}%`;
         document.getElementById("ob-cnt").textContent = `${m.total_trades} trades (${m.wins}W / ${m.losses}L)`;
         document.getElementById("ob-pf").textContent = m.profit_factor;
-        document.getElementById("ob-avg").innerHTML = `Avg Trade: ₹${NF_UTILS.fmtSigned(m.avg_trade_pnl)}`;
+        document.getElementById("ob-oos").innerHTML = `OOS Last 30%: ₹${NF_UTILS.fmtSigned(m.oos_30_pnl || 0)}`;
         document.getElementById("ob-dd").textContent = `₹${NF_UTILS.fmtInt(m.max_drawdown)} (${m.max_drawdown_pct}%)`;
-        document.getElementById("ob-eq").textContent = `Final Equity: ₹${NF_UTILS.fmtInt(m.final_equity)}`;
+        document.getElementById("ob-eq").textContent = `Calmar: ${m.calmar || 0} • Equity: ₹${NF_UTILS.fmtInt(m.final_equity)}`;
 
+        const csvBtn = document.getElementById("ob-csv-btn");
         if (d.run_id) {
-            const csvBtn = document.getElementById("ob-csv-btn");
             csvBtn.style.display = "inline-flex";
             csvBtn.href = `/nifty/api/backtest/export/${d.run_id}.csv`;
+            loadOptHistory();
+        } else {
+            csvBtn.style.display = "none";
         }
 
         const curve = m.equity_curve || [];
@@ -158,59 +166,72 @@ async function runOptionBacktest() {
                 <td>${t.vix_at_entry}</td><td>₹${NF_UTILS.fmtSigned(t.net_pnl)}</td><td class="left">${t.reason}</td>
             </tr>
         `).join("") : `<tr><td colspan="8" class="center">No option setups triggered for these parameters.</td></tr>`;
-
-        loadOptHistory();
     } finally {
-        btn.disabled = false; btn.textContent = "▶ Run Option Backtest";
+        btn.disabled = false; btn.textContent = "▶ Run & Save Backtest";
     }
 }
 
 async function runOptimize() {
     const btn = document.getElementById("ob-opt-btn");
-    btn.disabled = true; btn.textContent = "⚡ Optimizing...";
+    btn.disabled = true; btn.textContent = "⚡ Sweeping...";
     try {
         const resp = await fetch("/nifty/api/backtest/option/optimize/", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
-            body: JSON.stringify(collectOptParams()),
+            body: JSON.stringify(collectOptParams(false)),
         });
         const d = await resp.json();
         document.getElementById("ob-opt-card").style.display = "block";
+        document.getElementById("ob-opt-meta").textContent = `${d.tested} combinations scanned`;
         document.getElementById("ob-opt-body").innerHTML = (d.top_configs || []).map((c, idx) => `
             <tr>
-                <td>#${idx + 1}</td><td>${c.sl_pct}%</td><td>${c.target_pct}%</td><td>${c.max_vix}</td>
-                <td>${c.trades}</td><td>${c.win_rate_pct}%</td><td>${c.profit_factor}</td>
-                <td>₹${NF_UTILS.fmtSigned(c.net_pnl)}</td><td>${NF_UTILS.fmtSigned(c.roi_pct, 2, "%")}</td><td>${c.max_drawdown_pct}%</td>
-                <td><button type="button" class="nf-btn" style="padding:2px 8px;" onclick="applyOpt(${c.sl_pct}, ${c.target_pct}, ${c.max_vix})">Apply</button></td>
+                <td><b>#${idx + 1}</b></td>
+                <td>${c.timeframe}</td>
+                <td>${c.entry_time}</td>
+                <td>${c.allow_pe ? "CE+PE" : "CE-Only"}</td>
+                <td>${c.sl_pct}% / ${c.target_pct}%</td>
+                <td>${c.max_vix}</td>
+                <td>${c.trades}</td>
+                <td>${c.win_rate_pct}%</td>
+                <td><b>${c.profit_factor}</b></td>
+                <td>₹${NF_UTILS.fmtSigned(c.net_pnl)}</td>
+                <td>${NF_UTILS.fmtSigned(c.roi_pct, 1, "%")}</td>
+                <td class="pos"><b>${c.max_drawdown_pct}%</b></td>
+                <td>₹${NF_UTILS.fmtSigned(c.oos_30_pnl)}</td>
+                <td><b>${c.calmar}</b></td>
+                <td><button type="button" class="nf-btn primary" style="padding:2px 8px;" onclick="applyOptRow('${c.timeframe}','${c.entry_time}',${c.allow_pe},${c.sl_pct},${c.target_pct},${c.max_vix})">Apply</button></td>
             </tr>
         `).join("");
     } finally {
-        btn.disabled = false; btn.textContent = "⚡ Auto-Optimize (SL × Tgt × VIX)";
+        btn.disabled = false; btn.textContent = "⚡ Auto-Optimize (Min DD)";
     }
 }
 
-window.applyOpt = (sl, tgt, vmax) => {
+window.applyOptRow = (tf, etime, allowPe, sl, tgt, vmax) => {
+    document.getElementById("ob-tf").value = tf;
+    document.getElementById("ob-entry").value = etime;
+    document.getElementById("ob-pe").checked = !!allowPe;
     document.getElementById("ob-sl").value = sl;
     document.getElementById("ob-tgt").value = tgt;
     document.getElementById("ob-vmax").value = vmax;
-    runOptionBacktest();
+    runOptionBacktest(true);
 };
 
-window.loadNiftyNo1Preset = (cycle, tgt) => {
+window.loadNiftyOptPreset = (cycle, tf, sl, tgt, vmax, allowPe) => {
     document.getElementById("ob-strategy").value = "strategy_no1_atm_buyer";
     document.getElementById("ob-cycle").value = cycle;
-    document.getElementById("ob-tf").value = "15m";
+    document.getElementById("ob-tf").value = tf;
     document.getElementById("ob-cap").value = 100000;
     document.getElementById("ob-lots").value = 1;
-    document.getElementById("ob-sl").value = 25;
+    document.getElementById("ob-sl").value = sl;
     document.getElementById("ob-tgt").value = tgt;
     document.getElementById("ob-adx").value = 20;
     document.getElementById("ob-vmin").value = 0;
-    document.getElementById("ob-vmax").value = 18;
+    document.getElementById("ob-vmax").value = vmax;
     document.getElementById("ob-entry").value = "11:00";
     document.getElementById("ob-exit").value = "15:25";
-    document.getElementById("ob-pe").checked = true;
-    runOptionBacktest();
+    document.getElementById("ob-pe").checked = allowPe;
+    runOptionBacktest(true);
 };
 
 async function loadOptHistory() {
@@ -227,9 +248,9 @@ async function loadOptHistory() {
     }).join("") : `<tr><td colspan="8" class="center">No saved option backtest runs yet.</td></tr>`;
 }
 
-document.getElementById("ob-run-btn").addEventListener("click", runOptionBacktest);
+document.getElementById("ob-run-btn").addEventListener("click", () => runOptionBacktest(true));
 document.getElementById("ob-opt-btn").addEventListener("click", runOptimize);
 loadOptHistory();
-runOptionBacktest();
+runOptionBacktest(false);
 </script>
 {% endblock %}

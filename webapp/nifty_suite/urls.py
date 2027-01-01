@@ -33,6 +33,7 @@ urlpatterns = [
     path("api/paper/delete/", views.api_nifty_paper_delete, name="nifty-api-paper-delete"),
     path("api/paper/export.csv", views.api_nifty_paper_export_csv, name="nifty-api-paper-export-csv"),
     path("api/backtest/technical/run/", views.api_nifty_backtest_technical_run, name="nifty-api-bt-tech-run"),
+    path("api/backtest/technical/optimize/", views.api_nifty_backtest_technical_optimize, name="nifty-api-bt-tech-opt"),
     path("api/backtest/option/run/", views.api_nifty_backtest_option_run, name="nifty-api-bt-opt-run"),
     path("api/backtest/option/optimize/", views.api_nifty_backtest_option_optimize, name="nifty-api-bt-opt-opt"),
     path("api/backtest/history/", views.api_nifty_backtest_history, name="nifty-api-bt-history"),

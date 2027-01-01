@@ -28,6 +28,7 @@ from nifty_suite.models import (
 )
 from nifty_suite.services.backtest_engine import (
     optimize_nifty_option_strategy,
+    optimize_nifty_technical_strategy,
     run_nifty_option_backtest,
     run_nifty_technical_backtest,
 )
@@ -723,14 +724,23 @@ def api_nifty_paper_export_csv(request):
 @require_POST
 def api_nifty_backtest_technical_run(request):
     body = _read_json_body(request)
-    res = run_nifty_technical_backtest(body, save_run=True)
+    save_run = bool(body.get("save_run", True))
+    res = run_nifty_technical_backtest(body, save_run=save_run)
+    return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
+
+
+@require_POST
+def api_nifty_backtest_technical_optimize(request):
+    body = _read_json_body(request)
+    res = optimize_nifty_technical_strategy(body)
     return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
 
 
 @require_POST
 def api_nifty_backtest_option_run(request):
     body = _read_json_body(request)
-    res = run_nifty_option_backtest(body, save_run=True)
+    save_run = bool(body.get("save_run", True))
+    res = run_nifty_option_backtest(body, save_run=save_run)
     return JsonResponse(res, status=200 if res.get("status") == "ok" else 400)
 
 

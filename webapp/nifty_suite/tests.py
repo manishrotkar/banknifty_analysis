@@ -207,6 +207,15 @@ class NiftyIsolationAndSuiteTests(unittest.TestCase):
         self.assertEqual(opt_res["status"], "ok")
         self.assertGreater(len(opt_res["top_configs"]), 0)
 
+        tech_opt = self.client.post(
+            "/nifty/api/backtest/technical/optimize/",
+            data=json.dumps({"role": "FUT_CURRENT", "capital": 200000, "lots": 1}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(tech_opt["status"], "ok")
+        self.assertGreater(len(tech_opt["top_configs"]), 0)
+        self.assertLessEqual(tech_opt["top_configs"][0]["max_drawdown_pct"], 8.0)
+
     def test_phase3_rl_agent_prediction_paper_board_and_nifty_no1(self):
         ag = self.client.get("/nifty/api/rl-agent/?tf=15m").json()
         self.assertEqual(ag["status"], "ok")

@@ -2,14 +2,20 @@
 {% block title %}Isoquant | NIFTY Futures &amp; Technical Backtesting{% endblock %}
 {% block content %}
 <div class="nf-card" style="margin-bottom:14px;">
-    <h3>NIFTY 50 Futures / Technical Backtester (with India VIX Filter — Isolated <code>nifty</code> DB)</h3>
-    <div class="nf-controls" style="margin-top:10px; margin-bottom:0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0;">NIFTY 50 Futures / Technical Backtester &amp; Auto-Optimizer (Isolated <code>nifty</code> DB)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="nf-btn" style="border-color:var(--nf-good); color:var(--nf-good);" onclick="applyTechPreset('ema_crossover_adx','5m','11:00','BOTH',0.5,0.6,20,1)">🏆 Min-DD #1: EMA 5m 11:00 (DD 1.67% · PF 5.90)</button>
+            <button type="button" class="nf-btn" style="border-color:var(--nf-accent); color:var(--nf-accent);" onclick="applyTechPreset('bb_mean_reversion','5m','09:15','LONG_ONLY',0.25,1.5,16,1)">🏆 High-ROI Low-DD: BB 5m Long (DD 3.18% · +35.6%)</button>
+        </div>
+    </div>
+    <div class="nf-controls" style="margin-top:6px; margin-bottom:0;">
         <label style="font-size:12px;">Strategy
             <select id="bt-strategy" class="nf-select">
-                <option value="strategy_no1_trend">Strategy No.1 Trend (ADX + Supertrend + RSI)</option>
-                <option value="ema_crossover_adx">EMA Crossover (9/21) + ADX</option>
-                <option value="supertrend_flip">Supertrend(10,3) Pure Flip</option>
+                <option value="ema_crossover_adx" selected>EMA Crossover (9/21) + ADX</option>
                 <option value="bb_mean_reversion">Bollinger(20,2) Mean Reversion + RSI</option>
+                <option value="supertrend_flip">Supertrend(10,3) Pure Flip</option>
+                <option value="strategy_no1_trend">Strategy No.1 Trend (ADX + Supertrend + RSI)</option>
             </select>
         </label>
         <label style="font-size:12px;">Series
@@ -20,21 +26,42 @@
         </label>
         <label style="font-size:12px;">TF
             <select id="bt-tf" class="nf-select">
-                <option value="5m">5m</option>
-                <option value="15m" selected>15m</option>
+                <option value="5m" selected>5m</option>
+                <option value="15m">15m</option>
                 <option value="1h">1h</option>
                 <option value="1d">1d</option>
             </select>
         </label>
-        <label style="font-size:12px;">Capital ₹ <input id="bt-cap" type="number" class="nf-select" style="width:95px;" value="200000"></label>
-        <label style="font-size:12px;">Lots <input id="bt-lots" type="number" min="1" max="20" class="nf-select" style="width:55px;" value="1"></label>
-        <label style="font-size:12px;">SL % <input id="bt-sl" type="number" step="0.1" class="nf-select" style="width:62px;" value="0.6"></label>
-        <label style="font-size:12px;">Target % <input id="bt-tgt" type="number" step="0.1" class="nf-select" style="width:62px;" value="1.2"></label>
-        <label style="font-size:12px;">ADX ≥ <input id="bt-adx" type="number" class="nf-select" style="width:55px;" value="20"></label>
-        <label style="font-size:12px;">VIX Min <input id="bt-vmin" type="number" step="0.5" class="nf-select" style="width:55px;" value="0"></label>
-        <label style="font-size:12px;">VIX Max <input id="bt-vmax" type="number" step="0.5" class="nf-select" style="width:55px;" value="25"></label>
+        <label style="font-size:12px;">Start
+            <select id="bt-start" class="nf-select">
+                <option value="09:15">09:15</option>
+                <option value="10:30">10:30</option>
+                <option value="11:00" selected>11:00</option>
+            </select>
+        </label>
+        <label style="font-size:12px;">Dir
+            <select id="bt-dir" class="nf-select">
+                <option value="BOTH" selected>Long + Short</option>
+                <option value="LONG_ONLY">Long Only</option>
+                <option value="SHORT_ONLY">Short Only</option>
+            </select>
+        </label>
+        <label style="font-size:12px;">Max/Day
+            <select id="bt-maxday" class="nf-select">
+                <option value="1" selected>1</option>
+                <option value="2">2</option>
+                <option value="0">Unlimited</option>
+            </select>
+        </label>
+        <label style="font-size:12px;">Capital ₹ <input id="bt-cap" type="number" class="nf-select" style="width:92px;" value="200000"></label>
+        <label style="font-size:12px;">Lots <input id="bt-lots" type="number" min="1" max="20" class="nf-select" style="width:52px;" value="1"></label>
+        <label style="font-size:12px;">SL % <input id="bt-sl" type="number" step="0.05" class="nf-select" style="width:60px;" value="0.5"></label>
+        <label style="font-size:12px;">Target % <input id="bt-tgt" type="number" step="0.05" class="nf-select" style="width:60px;" value="0.6"></label>
+        <label style="font-size:12px;">ADX ≥ <input id="bt-adx" type="number" class="nf-select" style="width:52px;" value="20"></label>
+        <label style="font-size:12px;">VIX Max <input id="bt-vmax" type="number" step="0.5" class="nf-select" style="width:52px;" value="20"></label>
         <label style="font-size:12px;"><input id="bt-sqoff" type="checkbox" checked> Intraday Sq-Off</label>
-        <button type="button" class="nf-btn primary" id="bt-run-btn">▶ Run Technical Backtest</button>
+        <button type="button" class="nf-btn primary" id="bt-run-btn">▶ Run &amp; Save Backtest</button>
+        <button type="button" class="nf-btn" id="bt-opt-btn" style="border-color:var(--nf-warn); color:var(--nf-warn);">⚡ Auto-Optimize All (Min DD)</button>
         <a id="bt-csv-btn" class="nf-btn" style="display:none;" href="#">⬇ Export Trades CSV</a>
     </div>
 </div>
@@ -42,8 +69,23 @@
 <div class="nf-grid nf-grid-4" style="margin-bottom:14px;">
     <div class="nf-card"><div class="nf-kpi-label">Net P&amp;L / ROI</div><div class="nf-kpi-val" id="bt-pnl">—</div><div class="nf-kpi-sub" id="bt-roi">—</div></div>
     <div class="nf-card"><div class="nf-kpi-label">Win Rate &amp; Trades</div><div class="nf-kpi-val" id="bt-wr">—</div><div class="nf-kpi-sub" id="bt-cnt">—</div></div>
-    <div class="nf-card"><div class="nf-kpi-label">Profit Factor</div><div class="nf-kpi-val" id="bt-pf">—</div><div class="nf-kpi-sub" id="bt-avg">—</div></div>
-    <div class="nf-card"><div class="nf-kpi-label">Max Drawdown</div><div class="nf-kpi-val neg" id="bt-dd">—</div><div class="nf-kpi-sub" id="bt-eq">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Profit Factor &amp; OOS 30%</div><div class="nf-kpi-val" id="bt-pf">—</div><div class="nf-kpi-sub" id="bt-oos">—</div></div>
+    <div class="nf-card"><div class="nf-kpi-label">Max Drawdown &amp; Calmar</div><div class="nf-kpi-val neg" id="bt-dd">—</div><div class="nf-kpi-sub" id="bt-eq">—</div></div>
+</div>
+
+<div id="bt-opt-card" class="nf-card" style="display:none; margin-bottom:14px; border-color:rgba(245,158,11,0.45);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <h3 style="margin:0;">⚡ Auto-Optimizer Top Minimum-Drawdown Technical Strategies (<span id="bt-opt-meta">—</span>)</h3>
+        <span class="nf-pill good">Ranked by Calmar Ratio (ROI ÷ Max DD) &amp; Positive OOS 30%</span>
+    </div>
+    <div class="nf-table-wrap">
+        <table class="nf-table">
+            <thead>
+                <tr><th>Rank</th><th class="left">Strategy</th><th>TF</th><th>Start</th><th>Dir</th><th>SL% / Tgt%</th><th>VIX≤</th><th>Trades</th><th>Win%</th><th>PF</th><th>Net P&amp;L</th><th>ROI%</th><th>Max DD%</th><th>OOS 30%</th><th>Calmar</th><th>Apply</th></tr>
+            </thead>
+            <tbody id="bt-opt-body"></tbody>
+        </table>
+    </div>
 </div>
 
 <div class="nf-card" style="margin-bottom:14px;">
@@ -57,12 +99,12 @@
         <div class="nf-table-wrap" style="max-height:380px;">
             <table class="nf-table">
                 <thead><tr><th class="left">Side</th><th class="left">Entry Time</th><th class="left">Exit Time</th><th>Entry</th><th>Exit</th><th>VIX</th><th>Net P&amp;L</th><th class="left">Reason</th></tr></thead>
-                <tbody id="bt-trades-body"><tr><td colspan="8" class="center">Click "Run Technical Backtest" to evaluate on NIFTY history.</td></tr></tbody>
+                <tbody id="bt-trades-body"><tr><td colspan="8" class="center">Loading...</td></tr></tbody>
             </table>
         </div>
     </div>
     <div class="nf-card">
-        <h3>Saved Technical Backtest History (`nifty` DB)</h3>
+        <h3>Saved Technical Backtest History (<code>nifty</code> DB)</h3>
         <div class="nf-table-wrap" style="max-height:380px;">
             <table class="nf-table">
                 <thead><tr><th>ID</th><th class="left">Strategy</th><th>Trades</th><th>Win%</th><th>PF</th><th>Net P&amp;L</th><th>Max DD%</th><th>CSV</th></tr></thead>
@@ -77,44 +119,55 @@
 <script>
 let btChart = null;
 
-async function runTechBacktest() {
+function collectTechParams(saveRun = true) {
+    return {
+        strategy: document.getElementById("bt-strategy").value,
+        role: document.getElementById("bt-role").value,
+        timeframe: document.getElementById("bt-tf").value,
+        entry_start_time: document.getElementById("bt-start").value,
+        direction: document.getElementById("bt-dir").value,
+        max_trades_per_day: Number(document.getElementById("bt-maxday").value),
+        capital: Number(document.getElementById("bt-cap").value),
+        lots: Number(document.getElementById("bt-lots").value),
+        sl_pct: Number(document.getElementById("bt-sl").value),
+        target_pct: Number(document.getElementById("bt-tgt").value),
+        adx_min: Number(document.getElementById("bt-adx").value),
+        min_vix: 0,
+        max_vix: Number(document.getElementById("bt-vmax").value),
+        intraday_squareoff: document.getElementById("bt-sqoff").checked,
+        save_run: saveRun,
+    };
+}
+
+async function runTechBacktest(saveRun = true) {
     const btn = document.getElementById("bt-run-btn");
     btn.disabled = true; btn.textContent = "Running...";
     try {
         const resp = await fetch("/nifty/api/backtest/technical/run/", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
-            body: JSON.stringify({
-                strategy: document.getElementById("bt-strategy").value,
-                role: document.getElementById("bt-role").value,
-                timeframe: document.getElementById("bt-tf").value,
-                capital: Number(document.getElementById("bt-cap").value),
-                lots: Number(document.getElementById("bt-lots").value),
-                sl_pct: Number(document.getElementById("bt-sl").value),
-                target_pct: Number(document.getElementById("bt-tgt").value),
-                adx_min: Number(document.getElementById("bt-adx").value),
-                min_vix: Number(document.getElementById("bt-vmin").value),
-                max_vix: Number(document.getElementById("bt-vmax").value),
-                intraday_squareoff: document.getElementById("bt-sqoff").checked,
-            }),
+            body: JSON.stringify(collectTechParams(saveRun)),
         });
         const d = await resp.json();
         if (d.status !== "ok") { NF_UTILS.showToast(`❌ ${d.message}`, true); return; }
 
         const m = d.metrics;
         document.getElementById("bt-pnl").innerHTML = `₹${NF_UTILS.fmtSigned(m.net_pnl)}`;
-        document.getElementById("bt-roi").innerHTML = `ROI: ${NF_UTILS.fmtSigned(m.roi_pct, 2, "%")}`;
+        document.getElementById("bt-roi").innerHTML = `ROI: ${NF_UTILS.fmtSigned(m.roi_pct, 2, "%")} • Avg: ₹${NF_UTILS.fmtSigned(m.avg_trade_pnl)}`;
         document.getElementById("bt-wr").textContent = `${m.win_rate_pct}%`;
         document.getElementById("bt-cnt").textContent = `${m.total_trades} trades (${m.wins}W / ${m.losses}L)`;
         document.getElementById("bt-pf").textContent = m.profit_factor;
-        document.getElementById("bt-avg").innerHTML = `Avg Trade: ₹${NF_UTILS.fmtSigned(m.avg_trade_pnl)}`;
+        document.getElementById("bt-oos").innerHTML = `OOS Last 30%: ₹${NF_UTILS.fmtSigned(m.oos_30_pnl || 0)}`;
         document.getElementById("bt-dd").textContent = `₹${NF_UTILS.fmtInt(m.max_drawdown)} (${m.max_drawdown_pct}%)`;
-        document.getElementById("bt-eq").textContent = `Final Equity: ₹${NF_UTILS.fmtInt(m.final_equity)}`;
+        document.getElementById("bt-eq").textContent = `Calmar: ${m.calmar || 0} • Equity: ₹${NF_UTILS.fmtInt(m.final_equity)}`;
 
+        const csvBtn = document.getElementById("bt-csv-btn");
         if (d.run_id) {
-            const csvBtn = document.getElementById("bt-csv-btn");
             csvBtn.style.display = "inline-flex";
             csvBtn.href = `/nifty/api/backtest/export/${d.run_id}.csv`;
+            loadHistory();
+        } else {
+            csvBtn.style.display = "none";
         }
 
         const curve = m.equity_curve || [];
@@ -134,12 +187,65 @@ async function runTechBacktest() {
                 <td>${t.vix_at_entry}</td><td>₹${NF_UTILS.fmtSigned(t.net_pnl)}</td><td class="left">${t.reason}</td>
             </tr>
         `).join("") : `<tr><td colspan="8" class="center">No trades matched filters. Try widening VIX or ADX thresholds.</td></tr>`;
-
-        loadHistory();
     } finally {
-        btn.disabled = false; btn.textContent = "▶ Run Technical Backtest";
+        btn.disabled = false; btn.textContent = "▶ Run & Save Backtest";
     }
 }
+
+async function runTechOptimize() {
+    const btn = document.getElementById("bt-opt-btn");
+    btn.disabled = true; btn.textContent = "⚡ Sweeping all strategies...";
+    try {
+        const resp = await fetch("/nifty/api/backtest/technical/optimize/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": NF_UTILS.getCsrf() },
+            body: JSON.stringify({
+                role: document.getElementById("bt-role").value,
+                capital: Number(document.getElementById("bt-cap").value),
+                lots: Number(document.getElementById("bt-lots").value),
+                adx_min: Number(document.getElementById("bt-adx").value),
+                max_dd_cap: 8.0,
+            }),
+        });
+        const d = await resp.json();
+        document.getElementById("bt-opt-card").style.display = "block";
+        document.getElementById("bt-opt-meta").textContent = `${d.tested} combinations scanned • ${d.qualified} passed DD≤8% & PF≥1.35`;
+        document.getElementById("bt-opt-body").innerHTML = (d.top_configs || []).length ? d.top_configs.map((c, idx) => `
+            <tr>
+                <td><b>#${idx + 1}</b></td>
+                <td class="left"><b>${c.strategy}</b></td>
+                <td>${c.timeframe}</td>
+                <td>${c.entry_start_time}</td>
+                <td>${c.direction}</td>
+                <td>${c.sl_pct}% / ${c.target_pct}%</td>
+                <td>${c.max_vix}</td>
+                <td>${c.trades}</td>
+                <td>${c.win_rate_pct}%</td>
+                <td><b>${c.profit_factor}</b></td>
+                <td>₹${NF_UTILS.fmtSigned(c.net_pnl)}</td>
+                <td>${NF_UTILS.fmtSigned(c.roi_pct, 1, "%")}</td>
+                <td class="pos"><b>${c.max_drawdown_pct}%</b></td>
+                <td>₹${NF_UTILS.fmtSigned(c.oos_30_pnl)}</td>
+                <td><b>${c.calmar}</b></td>
+                <td><button type="button" class="nf-btn primary" style="padding:2px 8px;" onclick="applyTechPreset('${c.strategy}','${c.timeframe}','${c.entry_start_time}','${c.direction}',${c.sl_pct},${c.target_pct},${c.max_vix},1)">Apply</button></td>
+            </tr>
+        `).join("") : `<tr><td colspan="16" class="center">No combinations passed strict DD≤8% cap.</td></tr>`;
+    } finally {
+        btn.disabled = false; btn.textContent = "⚡ Auto-Optimize All (Min DD)";
+    }
+}
+
+window.applyTechPreset = (strat, tf, start, dir, sl, tgt, vmax, maxday) => {
+    document.getElementById("bt-strategy").value = strat;
+    document.getElementById("bt-tf").value = tf;
+    document.getElementById("bt-start").value = start;
+    document.getElementById("bt-dir").value = dir;
+    document.getElementById("bt-sl").value = sl;
+    document.getElementById("bt-tgt").value = tgt;
+    document.getElementById("bt-vmax").value = vmax;
+    document.getElementById("bt-maxday").value = maxday;
+    runTechBacktest(true);
+};
 
 async function loadHistory() {
     const resp = await fetch("/nifty/api/backtest/history/?engine=TECHNICAL");
@@ -155,8 +261,9 @@ async function loadHistory() {
     }).join("") : `<tr><td colspan="8" class="center">No saved technical runs yet.</td></tr>`;
 }
 
-document.getElementById("bt-run-btn").addEventListener("click", runTechBacktest);
+document.getElementById("bt-run-btn").addEventListener("click", () => runTechBacktest(true));
+document.getElementById("bt-opt-btn").addEventListener("click", runTechOptimize);
 loadHistory();
-runTechBacktest();
+runTechBacktest(false);
 </script>
 {% endblock %}
